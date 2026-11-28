@@ -1,6 +1,9 @@
 // Organic kingdom generator v2.1. Pure, deterministic; same 4-pixel grid as Crown.
 const IDS=[1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,17,18,19], HOMES=[1,5,9,8,14,19];
 const W=213,H=232,N=W*H,S=4;
+export const MAP_SIZES=Object.freeze([{name:'Barony',count:12},{name:'Duchy',count:18},{name:'Kingdom',count:30}]);
+const SMALL_IDS=[1,2,3,5,6,8,9,10,13,14,16,19], LARGE_IDS=[...IDS,...Array.from({length:12},(_,i)=>20+i)];
+function sizeIds(count){if(count===12)return SMALL_IDS;if(count===18)return IDS;if(count===30)return LARGE_IDS;throw Error('Invalid territory count: '+count);}
 function rng(seed){let t=seed>>>0;return()=>{t+=0x6D2B79F5;let z=Math.imul(t^(t>>>15),t|1);z^=z+Math.imul(z^(z>>>7),z|61);return ((z^(z>>>14))>>>0)/4294967296;};}
 const shuffle=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -44,11 +47,12 @@ function bendBorders(cells,points,phase,amplitude=1){
   }if(!changes)break;
  }
 }
-function generate(seed,attempt,custom=null){
+function generate(seed,attempt,custom=null,count=18){
+ const ids=sizeIds(count),large=count===30,artScale=large?.72:1;
  const r=rng((seed+Math.imul(attempt+1,0x9e3779b9))>>>0),style=Math.floor(r()*4),{land,points}=custom||landMask(r,style),ld=clearance(land);
  const pool=points.filter(i=>ld[i]>=(custom?5:7));if(pool.length<100)return null;
  let centers=[pool[Math.floor(r()*pool.length)]];
- for(let k=1;k<18;k++){let best=-1,bestScore=-1;for(let j=0;j<110;j++){let i=pool[Math.floor(r()*pool.length)],x=i%W,y=i/W|0;let dist=Math.min(...centers.map(q=>Math.hypot(x-q%W,y-(q/W|0))));let score=dist*(.85+.30*r());if(dist>=(custom?10:13)&&score>bestScore){best=i;bestScore=score;}}if(best<0)return null;centers.push(best);}
+ for(let k=1;k<count;k++){let best=-1,bestScore=-1;for(let j=0;j<110;j++){let i=pool[Math.floor(r()*pool.length)],x=i%W,y=i/W|0;let dist=Math.min(...centers.map(q=>Math.hypot(x-q%W,y-(q/W|0))));let score=dist*(.85+.30*r());if(dist>=(large?(custom?7:9):(custom?10:13))&&score>bestScore){best=i;bestScore=score;}}if(best<0)return null;centers.push(best);}
  const speeds=centers.map(()=>.86+.28*r()),ph=Array.from({length:6},()=>r()*6.283),noise=new Float32Array(N),axis=new Float32Array(N);
  for(const i of points){let x=i%W,y=i/W|0;noise[i]=Math.exp(.39*Math.sin(x*.14+y*.08+ph[0])+.31*Math.sin(y*.21-x*.11+ph[1])+.19*Math.sin(x*.31+y*.25+ph[2])+.09*Math.sin(x*.6-y*.49+ph[3]));axis[i]=.17*Math.sin(x*.11-y*.13+ph[4])+.10*Math.sin(y*.27+x*.19+ph[5]);}
  // Connected geodesic growth: every assigned pixel has a same-region parent.
@@ -56,38 +60,39 @@ function generate(seed,attempt,custom=null){
  while(heap.a.length){let [d,i,id]=heap.pop();if(cells[i]||d>dist[i]+.0001)continue;cells[i]=id;for(const delta of directions){const j=i+delta;if(!land[j]||cells[j])continue;let anisotropy=1+(Math.abs(delta)===1?1:-1)*(axis[i]+axis[j])*.5;let n=d+(noise[i]+noise[j])*.5*anisotropy/speeds[id-1];if(n<dist[j]){dist[j]=n;heap.push([n,j,id]);}}}
  if(points.some(i=>!cells[i]))return null;
  bendBorders(cells,points,ph,attempt<12?1:attempt<30?.75:.5);
- const region=Array.from({length:19},()=>[]),adj=Array.from({length:19},()=>new Set());for(const i of points){let v=cells[i];region[v].push(i);for(const d of [1,W]){let u=cells[i+d];if(u&&u!==v){adj[v].add(u);adj[u].add(v);}}}
- const areas=region.slice(1).map(a=>a.length),ratio=Math.max(...areas)/Math.min(...areas);if(Math.min(...areas)<(custom?140:320)||(!custom&&ratio<2.3)||ratio>(custom?12:6.5)||adj.slice(1).some(a=>a.size<1||a.size>8))return null;
+ const region=Array.from({length:count+1},()=>[]),adj=Array.from({length:count+1},()=>new Set());for(const i of points){let v=cells[i];region[v].push(i);for(const d of [1,W]){let u=cells[i+d];if(u&&u!==v){adj[v].add(u);adj[u].add(v);}}}
+ const areas=region.slice(1).map(a=>a.length),ratio=Math.max(...areas)/Math.min(...areas);if(Math.min(...areas)<(large?(custom?90:160):(custom?140:320))||(!custom&&ratio<(large?1.8:2.3))||ratio>(custom?12:6.5)||adj.slice(1).some(a=>a.size<1||a.size>8))return null;
  const clear=clearance(cells),castle={},horse={},validHomes=[];
- for(let k=1;k<=18;k++){
+ for(let k=1;k<=count;k++){
   const fits=(i,dx,dy1,dy2)=>{if(clear[i]>Math.max(dx,-dy1,dy2))return true;for(let y=dy1;y<=dy2;y++)for(let x=-dx;x<=dx;x++)if(cells[i+y*W+x]!==k)return false;return true;};
-  const cs=region[k].filter(i=>clear[i]>=5&&fits(i,4,-3,5)).sort((a,b)=>clear[b]-clear[a]);
-  const hs=region[k].filter(i=>clear[i]>=5&&fits(i,7,-5,5)).sort((a,b)=>clear[b]-clear[a]);
+  const cs=region[k].filter(i=>clear[i]>=(large?3:5)&&fits(i,Math.ceil(4*artScale),-Math.ceil(3*artScale),Math.ceil(5*artScale))).sort((a,b)=>clear[b]-clear[a]);
+  const hs=region[k].filter(i=>clear[i]>=(large?3:5)&&fits(i,Math.ceil(7*artScale),-Math.ceil(5*artScale),Math.ceil(5*artScale))).sort((a,b)=>clear[b]-clear[a]);
   const options=hs.slice(0,120).concat([...hs].sort((a,b)=>a%W-b%W).slice(0,12),[...hs].sort((a,b)=>b%W-a%W).slice(0,12),[...hs].sort((a,b)=>a-b).slice(0,12),[...hs].sort((a,b)=>b-a).slice(0,12));
   let pair=null,score=-Infinity;for(const c of cs)for(const h of options){
-    let dx=Math.abs(c%W-h%W),dy=(h/W|0)-(c/W|0);if(dx<11&&dy>-8&&dy<10)continue;
+    let dx=Math.abs(c%W-h%W),dy=(h/W|0)-(c/W|0);if(dx<11*artScale&&dy>-8*artScale&&dy<10*artScale)continue;
     let v=2*clear[c]+clear[h]-.08*Math.hypot(dx,dy);if(v>score){pair=[c,h];score=v;}
   }
-  if(pair)validHomes.push(k);else if(custom&&cs.length&&hs.length)pair=[cs[0],hs[0]];else if(custom&&cs.length)pair=[cs[0],cs[0]];else return null;castle[k]=[pair[0]%W,pair[0]/W|0];horse[k]=[pair[1]%W,pair[1]/W|0];
+  if(pair)validHomes.push(k);else if((custom||large)&&cs.length&&hs.length)pair=[cs[0],hs[0]];else if((custom||large)&&cs.length)pair=[cs[0],cs[0]];else return null;castle[k]=[pair[0]%W,pair[0]/W|0];horse[k]=[pair[1]%W,pair[1]/W|0];
  }
  // Disperse six home castles across the landmass, then randomly assign factions.
- if(custom&&validHomes.length<6)return null;
- let first=custom?validHomes[Math.floor(r()*validHomes.length)]:1+Math.floor(r()*18),homes=[first];while(homes.length<6){let rest=(custom?validHomes:Array.from({length:18},(_,i)=>i+1)).filter(k=>!homes.includes(k));rest.sort((a,b)=>Math.min(...homes.map(k=>near(castle[k],castle[b])))-Math.min(...homes.map(k=>near(castle[k],castle[a]))));homes.push(rest[0]);}
- const labels={},homeIds=shuffle(HOMES,r),others=shuffle(IDS.filter(id=>!HOMES.includes(id)),r);homes.forEach((k,i)=>labels[k]=homeIds[i]);let n=0;for(let k=1;k<=18;k++)if(!labels[k])labels[k]=others[n++];
+ if((custom||large)&&validHomes.length<6)return null;
+ let first=(custom||large)?validHomes[Math.floor(r()*validHomes.length)]:1+Math.floor(r()*count),homes=[first];while(homes.length<6){let rest=((custom||large)?validHomes:Array.from({length:count},(_,i)=>i+1)).filter(k=>!homes.includes(k));rest.sort((a,b)=>Math.min(...homes.map(k=>near(castle[k],castle[b])))-Math.min(...homes.map(k=>near(castle[k],castle[a]))));homes.push(rest[0]);}
+ const labels={},homeIds=shuffle(HOMES,r),others=shuffle(ids.filter(id=>!HOMES.includes(id)),r);homes.forEach((k,i)=>labels[k]=homeIds[i]);let n=0;for(let k=1;k<=count;k++)if(!labels[k])labels[k]=others[n++];
  // Forest footprint must stay inland and avoid starting castle/horse artwork.
- let forest=null,fs=-Infinity;for(const i of points){let x=i%W,y=i/W|0;if(ld[i]<13||x%3||y%3)continue;let pt=[x,y];if(homes.some(k=>near(pt,castle[k])<20||near(pt,horse[k])<20))continue;let v=Math.min(...Object.values(castle).map(q=>near(pt,q)))-.2*near(pt,[106,115]);if(v>fs){forest=pt;fs=v;}}
+ let forest=null,fs=-Infinity;for(const i of points){let x=i%W,y=i/W|0;if(ld[i]<(large?10:13)||x%3||y%3)continue;let pt=[x,y];if(homes.some(k=>near(pt,castle[k])<20*artScale||near(pt,horse[k])<20*artScale))continue;let v=Math.min(...Object.values(castle).map(q=>near(pt,q)))-.2*near(pt,[106,115]);if(v>fs){forest=pt;fs=v;}}
  if(!forest)return null;
- const out=new Uint8Array(N),neighbors={},castles={},horses={};for(const i of points)out[i]=labels[cells[i]];for(let k=1;k<=18;k++){let id=labels[k];neighbors[id]=[...adj[k]].map(u=>labels[u]).sort((a,b)=>a-b);castles[id]=castle[k].map(v=>v*S);horses[id]=horse[k].map(v=>v*S);}
- return {type:'random',seed,w:W,h:H,cells:[...out],neighbors,castles,horses,forest:forest.map(v=>v*S),style:['Elongated','Peninsular','Divided','Coastal'][style],attempt:attempt+1};
+ const out=new Uint8Array(N),neighbors={},castles={},horses={};for(const i of points)out[i]=labels[cells[i]];for(let k=1;k<=count;k++){let id=labels[k];neighbors[id]=[...adj[k]].map(u=>labels[u]).sort((a,b)=>a-b);castles[id]=castle[k].map(v=>v*S);horses[id]=horse[k].map(v=>v*S);}
+ return {type:'random',seed,territoryCount:count,artScale,w:W,h:H,cells:[...out],neighbors,castles,horses,forest:forest.map(v=>v*S),style:['Elongated','Peninsular','Divided','Coastal'][style],attempt:attempt+1};
 }
-export function randomMap(seed){for(let i=0;i<100;i++){let m=generate(seed>>>0,i);if(m)return m;}throw Error('Organic map generation exhausted retries: '+seed);}
+export function randomMap(seed,count=18){sizeIds(count);for(let i=0;i<160;i++){let m=generate(seed>>>0,i,null,count);if(m)return m;}throw Error('Organic map generation exhausted retries: '+seed);}
 
 // Custom land uses the same region-growing and placement engine. The original
 // random-map validation remains unchanged.
-export function uploadedMap(seed,mask){
+export function uploadedMap(seed,mask,count=18){
+ sizeIds(count);
  if(mask.length!==N)throw Error('Invalid map dimensions.');
  const land=Uint8Array.from(mask,v=>v?1:0),points=[];for(let i=0;i<N;i++)if(land[i])points.push(i);
- if(points.length<4500)throw Error('Island is too small or narrow for 18 territories.');
- for(let i=0;i<160;i++){const m=generate(seed>>>0,i,{land,points});if(m)return {...m,style:'Uploaded'};}
- throw Error('This outline cannot fit a playable kingdom. Try a wider island or smaller lake.');
+ if(points.length<(count===12?3000:count===30?6000:4500))throw Error('Island is too small or narrow for '+count+' territories. Try a smaller realm or a wider outline.');
+ for(let i=0;i<160;i++){const m=generate(seed>>>0,i,{land,points},count);if(m)return {...m,style:'Uploaded'};}
+ throw Error('This outline cannot fit a playable kingdom. Try a smaller realm, a wider island or smaller lake.');
 }

@@ -1,9 +1,9 @@
-import {randomMap,uploadedMap} from './random-map.js';
-import {CrownState,Rng,T,IDS,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES} from './engine.js?v=sherwood-34ce5e58';
+import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v1';
+import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES} from './engine.js?v=realm-sizes-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
-let mode='splash',state=null,options={character:null,difficulty:'easy',map:'england'},mapInfo=null;
+let mode='splash',state=null,options={character:null,difficulty:'easy',map:'england',randomSize:0},mapInfo=null;
 let selected=0,pendingTarget=null,attackingAlly=false,tactic='Stand and Fight',quantity={soldiers:0,knights:0,catapults:0},wantCastle=false,selectedCastle=null;
 let transferDraft={soldiers:0,knights:0,catapults:0},transferReturnMode='conquest';
 let message='',backMode='orders',scene='',sceneReturn='orders',sceneNotice='',sceneNoticeBack='',sceneOverlay='',story=[],storyEnd='orders',pendingMaiden=null,summary=[],reportScroll=0,flashId=0,flashVisible=false,visualOwners=null,visualHorsePos=null,visualAlive=null,guide='conquest',guideTarget=0,guideTicks=0;
@@ -12,7 +12,7 @@ let noticePortrait=null,englandSelectionMask=null,horseHitTargets=[];
 const outlineCache=new Map();
 let visualCastles=null,pressedKey=null,pressedPointer=null,pressedAt=0,reportTurn=0,reportMonth='',historyScroll=0,reportEntries=[];
 const homeCastleSprites={};
-let uploadLand=null,uploadPreview=null,acceptedUpload=null,uploadError='',uploadBusy=false,uploadTicket=0;
+let uploadLand=null,uploadPreview=null,acceptedUpload=null,uploadError='',uploadBusy=false,uploadTicket=0,uploadSize=1;
 function loadImage(file){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Failed loading '+file));im.src=A+(assetMap[file]||file);});}
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','lady_catherine.png','the_end.png','tournament_joust.png','tournament_trumpets.png','home_castle_under_attack.png','home_castle_fallen.png'];
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
@@ -113,7 +113,8 @@ function fallbackHomeCastle(ctx,x,y,saxon){
   else{tower(-16,-10,10,25);tower(5,-16,11,31);tower(-7,-5,13,20);ctx.fillStyle='#4b2c1c';ctx.fillRect(-2,7,5,8);}
   ctx.restore();
 }
-function drawMapCastle(ctx,id,x,y,home){
+function drawMapCastle(ctx,id,x,y,home,scaleFactor=mapInfo?.artScale||1){
+ if(scaleFactor!==1){ctx.save();ctx.translate(x,y);ctx.scale(scaleFactor,scaleFactor);drawMapCastle(ctx,id,0,0,home,1);ctx.restore();return;}
   if(!home){genericCastle(ctx,x,y);return;}
   // Architectural identity follows the original home territory, not its
   // current owner (including Saxon lords who turn Norman on harder settings).
@@ -124,9 +125,10 @@ function drawMapCastle(ctx,id,x,y,home){
 }
 // 32x25 pixel-art silhouette rendered at 80% of its previous 64x50 size.
 const HORSE_B = ["................................","....#..#........................","....#####.......................",".....#####......................","....#######.....................","...##.######....................","..##########....................",".####..######...................",".###...######...................",".......#######.....#####........",".......####################.....",".......#####################....",".......##################.###...",".......##################..##...","........################...##...","........################...##...","........#######....#####...##...",".......###.##.......#####...##..",".......##..##........#####...#..",".......#....#........#..##......","......##....#........#...#......","......##....#.......##...#......","......#....##.......#....##.....","....###...###......##...###.....",".....#.....##......#....##......"];
+const artScale=()=>mapInfo?.artScale||1;
 const HORSE_SCALE=1.6,HORSE_HALF_W=26,HORSE_HALF_H=20;
 function horse(x,y,rgb){
-  c.save();c.translate(Math.round(x-25.6),Math.round(y-20));
+  c.save();c.translate(Math.round(x-25.6*artScale()),Math.round(y-20*artScale()));c.scale(artScale(),artScale());
   c.fillStyle='#14110f';
   for(let py=0;py<HORSE_B.length;py++){
     const row=HORSE_B[py];
@@ -139,9 +141,9 @@ function horse(x,y,rgb){
 }
 const cachedCanvas=document.createElement('canvas');cachedCanvas.width=W;cachedCanvas.height=H;let cachedCtx=cachedCanvas.getContext('2d');
 function sherwoodCenter(){return mapInfo?.type==='random'?(mapInfo.forest||[474,330]):[474,330];}
-function drawSherwood(ctx,center=sherwoodCenter()){
+function drawSherwood(ctx,center=sherwoodCenter(),scaleFactor=artScale()){ 
   const [fx,fy]=center;
-  ctx.save();ctx.translate(Math.round(fx),Math.round(fy));
+  ctx.save();ctx.translate(Math.round(fx),Math.round(fy));ctx.scale(scaleFactor,scaleFactor);
   const px=(x,y,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(x,y,w,h);};
   px(-45,3,89,9,'#123922');px(-39,12,77,5,'#0c2419');
   for(const [dx,dy] of [[-31,0],[-11,-8],[13,-5],[31,1]]){
@@ -154,7 +156,7 @@ function drawSherwood(ctx,center=sherwoodCenter()){
   }
   ctx.restore();
 }
-function coloredBoard(){let owners=IDS.map(id=>state.provinces[id].owner),castleIds=IDS.filter(id=>state.provinces[id].secondary_castle),key=JSON.stringify([owners,castleIds,mapInfo?.seed??null]);if(key===coloredMapKey&&coloredMap)return coloredMap;
+function coloredBoard(){let owners=state.ids.map(id=>state.provinces[id].owner),castleIds=state.ids.filter(id=>state.provinces[id].secondary_castle),key=JSON.stringify([owners,castleIds,mapInfo?.seed??null]);if(key===coloredMapKey&&coloredMap)return coloredMap;
   let canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;let x=canvas.getContext('2d');
   if(mapInfo?.type==='random'){
     x.drawImage(img['board.png'],0,0);
@@ -164,7 +166,7 @@ function coloredBoard(){let owners=IDS.map(id=>state.provinces[id].owner),castle
     x.drawImage(img['board.png'],0,970,W,840,0,104,W,850);
     let px=mapInfo.cells,pw=mapInfo.w,ph=mapInfo.h,scale=4;
     for(let yy=0;yy<ph;yy++)for(let xx=0;xx<pw;xx++){let id=px[yy*pw+xx];if(!id)continue;let edge=(xx===0||yy===0||xx===pw-1||yy===ph-1||px[yy*pw+xx-1]!==id||px[yy*pw+xx+1]!==id||px[(yy-1)*pw+xx]!==id||px[(yy+1)*pw+xx]!==id);x.fillStyle=edge?'#20130f':color(state.colors[state.provinces[id].owner]||[157,119,66]);x.fillRect(xx*scale,yy*scale,scale,scale);}
-    for(let id of IDS){let pr=state.provinces[id];if(pr.home_castle||pr.secondary_castle){let [cx,cy]=mapInfo.castles[id];drawMapCastle(x,id,cx,cy,pr.home_castle);}}
+    for(let id of state.ids){let pr=state.provinces[id];if(pr.home_castle||pr.secondary_castle){let [cx,cy]=mapInfo.castles[id];drawMapCastle(x,id,cx,cy,pr.home_castle);}}
   }else{
     let data=new Uint8ClampedArray(baseData.data);for(let i=0;i<data.length;i+=4){let id=hitData.data[i];if(id===11)id=14;if(!T[id])continue;let owner=state.provinces[id].owner,cl=state.colors[owner]||[157,119,66],alpha=paintData.data[i]/255;if(alpha<=.001)continue;for(let z=0;z<3;z++)data[i+z]=Math.round(data[i+z]*(1-alpha)+cl[z]*alpha);}x.putImageData(new ImageData(data,W,H),0,0);
     for(let id of castleIds){if(CASTLES.includes(id))continue;let [cx,cy]=CASTLE_POS[id];x.fillStyle='#c69c65';x.strokeStyle='#2a140e';x.fillRect(cx-13,cy-3,26,19);x.strokeRect(cx-13,cy-3,26,19);for(let dx of [-10,0,10])x.fillRect(cx+dx-4,cy-10,8,13);}
@@ -213,11 +215,11 @@ function buildEnglandSelectionMask(rgba){
 function castleHitAt(x,y){
   if(!state)return 0;
   let closest=0,best=Infinity;
-  for(const id of IDS){
+  for(const id of state.ids){
     const pr=state.provinces[id];if(!pr.home_castle&&!pr.secondary_castle)continue;
     const random=mapInfo?.type==='random';
     const [cx,cy]=random?mapInfo.castles[id]:CASTLE_POS[id];
-    const r=!random&&CASTLES.includes(id)?originalCastleRect(id):[cx-20,cy-18,cx+20,cy+24];
+    const r=!random&&CASTLES.includes(id)?originalCastleRect(id):[cx-20*artScale(),cy-18*artScale(),cx+20*artScale(),cy+24*artScale()];
     if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]){
       const d=(x-cx)**2+(y-cy)**2;if(d<best){best=d;closest=id;}
     }
@@ -227,8 +229,8 @@ function castleHitAt(x,y){
 function horseHitAt(x,y){
   // Reverse draw order: the topmost visible horse wins if sprites overlap.
   for(let i=horseHitTargets.length-1;i>=0;i--){
-    const h=horseHitTargets[i],px=Math.floor((x-Math.round(h.x-25.6))/HORSE_SCALE),
-      py=Math.floor((y-Math.round(h.y-20))/HORSE_SCALE);
+    const h=horseHitTargets[i],px=Math.floor((x-Math.round(h.x-25.6*artScale()))/(HORSE_SCALE*artScale())),
+      py=Math.floor((y-Math.round(h.y-20*artScale()))/(HORSE_SCALE*artScale()));
     if(HORSE_B[py]?.[px]==='#')return h.id;
   }
   return 0;
@@ -263,26 +265,26 @@ function horseOffsets(n){
   if(n===3)return [[-24,-16],[24,-16],[0,19]];
   return Array.from({length:n},(_,i)=>[(i%3-1)*30,(Math.floor(i/3)-.5)*28]);
 }
-function horseRect(x,y){return [x-HORSE_HALF_W,y-HORSE_HALF_H,x+HORSE_HALF_W,y+HORSE_HALF_H];}
+function horseRect(x,y){return [x-HORSE_HALF_W*artScale(),y-HORSE_HALF_H*artScale(),x+HORSE_HALF_W*artScale(),y+HORSE_HALF_H*artScale()];}
 function overlap(a,b){return Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));}
 function castleExclusionRects(){
-  return IDS.filter(id=>state.provinces[id].home_castle||state.provinces[id].secondary_castle).map(id=>{
+  return state.ids.filter(id=>state.provinces[id].home_castle||state.provinces[id].secondary_castle).map(id=>{
     const [x,y]=mapInfo?.type==='random'?mapInfo.castles[id]:CASTLE_POS[id];
-    if(mapInfo?.type==='random')return state.provinces[id].home_castle?[x-18,y-18,x+18,y+20]:[x-16,y-12,x+16,y+20];
+    if(mapInfo?.type==='random'){const s=artScale();return state.provinces[id].home_castle?[x-18*s,y-18*s,x+18*s,y+20*s]:[x-16*s,y-12*s,x+16*s,y+20*s];}
     if(CASTLES.includes(id))return originalCastleRect(id);
     return [x-20,y-18,x+20,y+24];
   });
 }
 function placeHorse(id,pt,offset,castles,placed){
   const [ax,ay]=pt,[dx,dy]=offset,tx=ax+dx,ty=ay+dy;
-  const [fx,fy]=sherwoodCenter(),forest=[fx-47,fy-30,fx+47,fy+25];
+  const [fx,fy]=sherwoodCenter(),forest=[fx-47*artScale(),fy-30*artScale(),fx+47*artScale(),fy+25*artScale()];
   let best=null;
   const consider=(x,y)=>{
     const box=horseRect(x,y);
     if(box[0]<40||box[2]>812||box[1]<140||box[3]>930||castles.some(b=>overlap(box,b)))return;
     const center=provinceAt(x,y)===id;
     const samples=[[-20,-15],[20,-15],[-20,15],[20,15],[-20,0],[20,0],[0,-15],[0,15]];
-    const outside=samples.reduce((n,[sx,sy])=>n+(provinceAt(x+sx,y+sy)!==id),0);
+    const outside=samples.reduce((n,[sx,sy])=>n+(provinceAt(x+sx*artScale(),y+sy*artScale())!==id),0);
     const horseOverlap=placed.reduce((n,b)=>n+overlap(box,b),0);
     const score=(center?0:25000)+outside*220+horseOverlap*6+overlap(box,forest)*3+Math.hypot(x-tx,y-ty)*5+Math.hypot(x-ax,y-ay)*2;
     if(!best||score<best.score)best={x,y,box,score,center};
@@ -297,8 +299,8 @@ function placeHorse(id,pt,offset,castles,placed){
   return best;
 }
 function captureVisualState(){
-  return {owners:Object.fromEntries(IDS.map(id=>[id,state.provinces[id].owner])),
-    castles:Object.fromEntries(IDS.map(id=>[id,{home_castle:state.provinces[id].home_castle,secondary_castle:state.provinces[id].secondary_castle}])),
+  return {owners:Object.fromEntries(state.ids.map(id=>[id,state.provinces[id].owner])),
+    castles:Object.fromEntries(state.ids.map(id=>[id,{home_castle:state.provinces[id].home_castle,secondary_castle:state.provinces[id].secondary_castle}])),
     horses:Object.fromEntries(Object.entries(state.lords).map(([n,p])=>[n,p.campaign_province])),
     alive:Object.fromEntries(Object.entries(state.lords).map(([n,p])=>[n,p.alive]))};
 }
@@ -311,7 +313,7 @@ function clearVisualState(){
 function renderMap(){
   horseHitTargets=[];if(!state){c.drawImage(img['board.png'],0,0);return;}
   const hold=visualOwners?captureVisualState():null;
-  if(hold)for(const id of IDS)Object.assign(state.provinces[id],visualCastles[id],{owner:visualOwners[id]});
+  if(hold)for(const id of state.ids)Object.assign(state.provinces[id],visualCastles[id],{owner:visualOwners[id]});
   try{
     if(hold)coloredMapKey='';
     c.drawImage(coloredBoard(),0,0);
@@ -335,7 +337,7 @@ function renderMap(){
   if(selected>0&&['read','move','castle_pick','battle','passage'].includes(mode))c.drawImage(territoryOutline(selected),0,0);
   if(flashVisible&&flashId)c.drawImage(territoryOutline(flashId),0,0);
   }finally{
-    if(hold){for(const id of IDS)Object.assign(state.provinces[id],hold.castles[id],{owner:hold.owners[id]});coloredMapKey='';}
+    if(hold){for(const id of state.ids)Object.assign(state.provinces[id],hold.castles[id],{owner:hold.owners[id]});coloredMapKey='';}
   }
 }
 function fullScreen(file,overlay=''){c.fillStyle='#000';c.fillRect(0,0,W,H);let im=img[file];let ratio=Math.min(W/im.width,(H-220)/im.height),dw=im.width*ratio,dh=im.height*ratio,dx=(W-dw)/2,dy=(H-dh)/2;c.imageSmoothingEnabled=file==='home_castle_under_attack.png'||file==='home_castle_fallen.png'?false:true;c.drawImage(im,dx,dy,dw,dh);c.imageSmoothingEnabled=true;if(overlay==='The End'){text('The End',192,720,'title','#150a07','center');text('The End',188,716,'title','#edcf87','center');}}
@@ -400,13 +402,13 @@ function extractLand(im){
  for(let i=0;i<land.length;i++){if(!land[i]||seen[i])continue;let head=0,tail=1;q[0]=i;seen[i]=1;while(head<tail){const j=q[head++];for(const d of [-213,213,-1,1]){const k=j+d;if(k>=0&&k<land.length&&land[k]&&!seen[k]){seen[k]=1;q[tail++]=k;}}}total+=tail;if(tail>largest.length)largest=Array.from(q.subarray(0,tail));}
  if(total-largest.length>Math.max(20,total*.01))throw Error('The island has disconnected land. Widen its narrow passages.');
  land.fill(0);for(const i of largest)land[i]=1;
- if(largest.length<4500)throw Error('The island is too small or narrow. Draw a wider outline with room for territories.');
+ if(largest.length<3000)throw Error('The island is too small or narrow. Draw a wider outline with room for territories.');
  return land;
 }
 function generateUpload(){
  const ticket=++uploadTicket;uploadBusy=true;uploadError='';uploadPreview=null;mode='upload_preview';render();
  // Yield once so the preview can display the generation message.
- setTimeout(()=>{if(ticket!==uploadTicket)return;try{uploadPreview=uploadedMap(newMapSeed(),uploadLand);}catch(e){uploadError=e.message;}finally{uploadBusy=false;render();}},40);
+ setTimeout(()=>{if(ticket!==uploadTicket)return;try{uploadPreview=uploadedMap(newMapSeed(),uploadLand,MAP_SIZES[uploadSize].count);}catch(e){uploadError=e.message;}finally{uploadBusy=false;render();}},40);
 }
 mapPicker.addEventListener('change',async()=>{
  const file=mapPicker.files?.[0];if(!file)return;
@@ -425,9 +427,9 @@ function renderUploadPreview(){
    const edge=m.cells[i-1]!==id||m.cells[i+1]!==id||m.cells[i-m.w]!==id||m.cells[i+m.w]!==id;
    c.fillStyle=edge?'#493323':palette[id%palette.length];c.fillRect(x*4,y*4,4,4);
   }
-  for(const id of CASTLES){const [x,y]=m.castles[id];drawMapCastle(c,id,x,y,true);}
-  drawSherwood(c,m.forest);c.restore();
-  text('18 Territories - 6 Lords',426,1070,'body',INK,'center');
+  for(const id of CASTLES){const [x,y]=m.castles[id];drawMapCastle(c,id,x,y,true,m.artScale);}
+  drawSherwood(c,m.forest,m.artScale);c.restore();
+  text(`${m.territoryCount} Territories - 6 Lords`,426,1070,'body',INK,'center');
   text('The coastline and lakes are preserved.',426,1140,'small',LIGHT,'center');
   button('upload_accept','Accept Kingdom',[122,1250,730,1332]);
  }else{
@@ -435,6 +437,7 @@ function renderUploadPreview(){
   let y=400;for(const line of wrap(notice,'body',615)){text(line,426,y,'body',INK,'center');y+=72;}
   if(!uploadBusy){let y=850;for(const line of wrap('Use a plain background, a contrasting closed coastline, and optional enclosed lakes.','small',615)){text(line,426,y,'small',LIGHT,'center');y+=54;}}
  }
+ if(!uploadBusy&&uploadLand){MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,s.name,[122+i*206,1180,318+i*206,1240],'small',uploadSize===i));}
  if(!uploadBusy&&uploadLand)button('upload_regenerate','Regenerate Territories',[122,1360,730,1442]);
  if(!uploadBusy)button('upload_another','Upload Another Map',[122,1470,730,1552]);
  button('upload_back','Back',[122,1620,730,1702]);
@@ -474,8 +477,8 @@ function getSetupCoastline(){
   }
   return setupCoastline={left,top,w:right-left+1,h:bottom-top+1,segments};
 }
-function setupMapIcon(kind,cx,cy){
-  c.save();c.translate(cx,cy);c.strokeStyle=INK;c.lineWidth=4;
+function setupMapIcon(kind,cx,cy,iconScale=1){
+  c.save();c.translate(cx,cy);c.scale(iconScale,iconScale);c.strokeStyle=INK;c.lineWidth=4/iconScale;
   c.lineCap='round';c.lineJoin='round';c.beginPath();
   if(kind==='england'){
     const coast=getSetupCoastline();
@@ -506,7 +509,7 @@ function setupMapButton(kind,label,x,y){
   buttons.push({key,rect:[x,y,x+184,y+282]});
   buttonFrame(rect,active,true,pressed);
   if(active){c.strokeStyle='#ffe088';c.lineWidth=4;c.strokeRect(x+13,y+13,158,196);}
-  setupMapIcon(kind,x+92+(pressed?2:0),y+111+(pressed?4:0));
+  if(kind==='random'&&active){setupMapIcon(kind,x+92+(pressed?2:0),y+91+(pressed?4:0),[.55,.73,.91][options.randomSize]);text(MAP_SIZES[options.randomSize].name,x+92,y+167,'small',INK,'center');}else setupMapIcon(kind,x+92+(pressed?2:0),y+111+(pressed?4:0));
   text(label,x+92,y+229,'small',active?INK:LIGHT,'center');
 }
 function setupCampaignButton(rect){
@@ -780,7 +783,7 @@ function drawHistory(){
   if(historyScroll+1<pages.length)button('history_older','Older',[597,1552,767,1614],'small');
   button('accounts','Royal Accounts',[90,1640,500,1712],'small');button('back','Back',[530,1640,762,1712]);
 }
-function drawAccounts(){let p=state.lords[state.human];header('Royal Accounts',status());let rows=[['Provinces',`${state.territoryCount(state.human)} of 18`],['Treasury',`${p.treasury} gold`],['Gold earned',p.gold_earned_total],['Gold spent',p.gold_spent_total],['Monthly income',state.income(state.human)],['Vassals recruited',p.vassals_recruited_total],['Troops lost',p.troops_lost_total],['Castles built',IDS.filter(id=>state.provinces[id].owner===state.human&&state.provinces[id].secondary_castle).length],['Leadership',state.rank(state.human)]];rows.forEach(([k,v],i)=>{text(k,132,1177+i*47,'small',LIGHT);text(v,705,1177+i*47,'small',INK,'right');});text('Stronghold '+SUMMARY(p.home_army),426,1602,'small',INK,'center');text('Field '+SUMMARY(p.campaign_army),426,1644,'small',INK,'center');button('back_history','Back to Chronicle',[165,1678,687,1750]);}
+function drawAccounts(){let p=state.lords[state.human];header('Royal Accounts',status());let rows=[['Provinces',`${state.territoryCount(state.human)} of ${state.ids.length}`],['Treasury',`${p.treasury} gold`],['Gold earned',p.gold_earned_total],['Gold spent',p.gold_spent_total],['Monthly income',state.income(state.human)],['Vassals recruited',p.vassals_recruited_total],['Troops lost',p.troops_lost_total],['Castles built',state.ids.filter(id=>state.provinces[id].owner===state.human&&state.provinces[id].secondary_castle).length],['Leadership',state.rank(state.human)]];rows.forEach(([k,v],i)=>{text(k,132,1177+i*47,'small',LIGHT);text(v,705,1177+i*47,'small',INK,'right');});text('Stronghold '+SUMMARY(p.home_army),426,1602,'small',INK,'center');text('Field '+SUMMARY(p.campaign_army),426,1644,'small',INK,'center');button('back_history','Back to Chronicle',[165,1678,687,1750]);}
 // Fit the entire royal message into a reserved area above Continue.
 // Prefer normal-sized type, then compact type, then proportional scaling.
 // Never truncate dialogue, including notices displayed beside a portrait.
@@ -852,7 +855,7 @@ function showEnding(){
 function storyBegin(steps,ending='orders'){story=steps;storyEnd=ending;storyNext();}
 function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}mode=storyEnd;render();return;}let [kind,payload]=story.shift();if(kind==='text')alertText(payload,'__story__');else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}storyNext();}}
 function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(begin){const ally=state.maidenCandidate();if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
-function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
+function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}
 function finishTurn(msg,defer=false){
@@ -924,7 +927,7 @@ function afterHomeFlash(){mode='ai_phase';render();showFlash(pendingHomeAttack.t
 function provinceAt(x,y){if(y<120||y>950||x<15||x>838)return 0;if(mapInfo?.type==='random'){let lx=Math.floor(x/4),ly=Math.floor(y/4);return mapInfo.cells[ly*mapInfo.w+lx]||0;}return englandSelectionMask?.[Math.floor(y)*W+Math.floor(x)]||0;}
 function isSherwood(x,y){
   const [fx,fy]=sherwoodCenter();
-  return Math.abs(x-fx)<=47&&Math.abs(y-fy)<=32;
+  return Math.abs(x-fx)<=47*artScale()&&Math.abs(y-fy)<=32*artScale();
 }
 function guideTap(key){
   if(guide==='off')return;
@@ -989,8 +992,8 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
     finishTurn(result.text);
   }
 }
-function action(k){if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){openMapPicker();}else if(k.startsWith('setup_map:'))options.map=k.split(':')[1];else if(k==='setup_begin')startCampaign();return;}
-  if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='setup';}else if(k==='upload_another')openMapPicker();else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';mode='setup';}return;}
+function action(k){if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;openMapPicker();}else if(k==='setup_map:random'){options.randomSize=options.map==='random'?(options.randomSize+1)%MAP_SIZES.length:0;options.map='random';}else if(k.startsWith('setup_map:'))options.map=k.split(':')[1];else if(k==='setup_begin')startCampaign();return;}
+  if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='setup';}else if(k==='upload_another')openMapPicker();else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';mode='setup';}return;}
   if(k==='notice_ok'){let back=backMode;if(back==='__story__')storyNext();else if(back==='__home_flash__')afterHomeFlash();else if(back==='__home_resume__'){pendingHomeAttack=null;resumeAi();}else if(back==='__home_defeat__'){pendingHomeAttack=null;finishReport();}else{mode=back;}return;}
   if(k==='history_newer'){historyScroll=Math.max(0,historyScroll-1);return;}if(k==='history_older'){historyScroll++;return;}
   if(k==='report_ok'){if(state.outcome)showEnding();else enterOrders(true);return;}
