@@ -978,6 +978,13 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
     return;
   }
   let id=artworkTarget||provinceAt(x,y);if(!id)return;
+  // A province tap is also a shortcut through Continue, Seek Conquest and
+  // Move Army. Reuse the normal actions and the exact same movement rules.
+  // Continue may open an invitation or an ending instead of Your Orders;
+  // in that case leave that event intact and do not process the map tap.
+  if(mode==='report'){action('report_ok');if(mode!=='orders')return;}
+  if(mode==='orders')action('conquest');
+  if(mode==='conquest')action('move');
   if(mode==='read'){selected=id;render();return;}
   if(mode==='castle_pick'){selected=id;selectedCastle=id;render();return;}
   if(mode==='move'){
