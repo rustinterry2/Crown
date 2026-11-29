@@ -1113,6 +1113,16 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
     return;
   }
   let id=artworkTarget||provinceAt(x,y);if(!id)return;
+  // Battle Orders is a pending decision, not a committed attack. Tapping
+  // the army's present territory cancels; another bordering territory
+  // cancels and uses the ordinary Move Army rules. Keep the existing
+  // target/tactic on a repeated target tap or a nonbordering tap.
+  if(mode==='battle'){
+    const from=state.lords[state.human].campaign_province;
+    if(id===from){action('back');render();return;}
+    if(id===pendingTarget||!state.neighbors[from]?.includes(id))return;
+    action('back');
+  }
   // Navigate to Move Army only from screens that can be safely left.
   if(!prepareMapShortcut())return;
   if(mode==='read'){selected=id;render();return;}
