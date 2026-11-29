@@ -184,12 +184,15 @@ export class CrownState{
   transfer(l,units,direction='out'){
     let p=this.lords[l],r=this.castleReserve(l);if(!r)throw Error('Stand at thy Stronghold or a Castle to transfer troops');
     let from=direction==='out'?r:p.campaign_army,to=direction==='out'?p.campaign_army:r;
-    if(!U.some(u=>units[u]>0))throw Error('Choose some troops to transfer');
-    for(let u of U){if(!Number.isInteger(units[u]||0)||units[u]<0||units[u]>from[u])throw Error('Not enough '+u+' to transfer');}
-    if(p.faction==='Norman'&&direction==='out'&&p.campaign_province===p.home_province&&(units.soldiers||0)>Math.max(0,p.home_army.soldiers-20))throw Error('Norman Strongholds must retain 20 soldiers when possible');
-    for(let u of U){from[u]-=units[u];to[u]+=units[u];}
+    // AI reinforcement can specify soldiers only. Missing unit types mean
+    // zero, not undefined: arithmetic with undefined corrupts both armies.
+    const moved=Object.fromEntries(U.map(u=>[u,units[u]??0]));
+    for(let u of U){if(!Number.isInteger(moved[u])||moved[u]<0||moved[u]>from[u])throw Error('Not enough '+u+' to transfer');}
+    if(!U.some(u=>moved[u]>0))throw Error('Choose some troops to transfer');
+    if(p.faction==='Norman'&&direction==='out'&&p.campaign_province===p.home_province&&moved.soldiers>Math.max(0,p.home_army.soldiers-20))throw Error('Norman Strongholds must retain 20 soldiers when possible');
+    for(let u of U){from[u]-=moved[u];to[u]+=moved[u];}
     if(p.campaign_province!==p.home_province){let pr=this.provinces[p.campaign_province];pr.castle_garrison=r.soldiers;pr.castle_equipment={knights:r.knights,catapults:r.catapults};}
-    this.event('transfer',l,p.campaign_province,{direction,units:{...units},fortification:this.provinces[p.campaign_province].home_castle?'Stronghold':'Castle'});
+    this.event('transfer',l,p.campaign_province,{direction,units:{...moved},fortification:this.provinces[p.campaign_province].home_castle?'Stronghold':'Castle'});
   }
   useRobin(){let p=this.lords[this.human];if(this.robin_pending)throw Error('Robin is already pledged');if(p.robin_uses_remaining<=0)throw Error('Robin cannot help again');this.robin_pending=true;this.event('robin_pledged',this.human);}
   consumeRobin(a,b){if(a!==this.human||!this.robin_pending||!b)return false;let p=this.lords[a];this.robin_pending=false;if(p.robin_uses_remaining<1)return false;p.robin_uses_remaining--;this.event('robin_aid',a);return true;}

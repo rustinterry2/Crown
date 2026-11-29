@@ -1,5 +1,5 @@
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
-import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=lady-shuffle-v1';
+import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=transfer-nan-fix-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -33,17 +33,18 @@ function lines(items,start=1250,step=72,style='body'){let y=start;for(let line o
 function rule(y){c.strokeStyle='#a46a38';c.lineWidth=2;c.beginPath();c.moveTo(117,y);c.lineTo(735,y);c.stroke();c.fillStyle='#8b4f26';c.beginPath();c.moveTo(426,y-8);c.lineTo(435,y);c.lineTo(426,y+8);c.lineTo(418,y);c.fill();}
 function buttonFrame(rect,active=false,enabled=true,pressed=false,monochrome=false){
   const [x,y,x2,y2]=rect;
-  c.fillStyle=monochrome?(!enabled?'#333333':pressed?'#292929':active?'#424242':'#3b3b3b'):(!enabled?'#c6a77c':pressed?'#b88b56':active?'#c19562':'#d3ab73');c.fillRect(x,y,x2-x,y2-y);
-  c.lineWidth=4;c.strokeStyle=monochrome?'#171717':(enabled?'#582c18':'#a98b65');c.strokeRect(x+1,y+1,x2-x-2,y2-y-2);
-  c.lineWidth=3;c.strokeStyle=monochrome?(!enabled?'#444444':pressed?'#242424':'#626262'):(!enabled?'#d6b98c':pressed?'#80512d':'#efcc99');
+  c.fillStyle=monochrome?(!enabled?'#aaaaaa':pressed?'#292929':active?'#424242':'#3b3b3b'):(!enabled?'#c6a77c':pressed?'#b88b56':active?'#c19562':'#d3ab73');c.fillRect(x,y,x2-x,y2-y);
+  c.lineWidth=4;c.strokeStyle=monochrome?(enabled?'#171717':'#777777'):(enabled?'#582c18':'#a98b65');c.strokeRect(x+1,y+1,x2-x-2,y2-y-2);
+  c.lineWidth=3;c.strokeStyle=monochrome?(!enabled?'#c4c4c4':pressed?'#242424':'#626262'):(!enabled?'#d6b98c':pressed?'#80512d':'#efcc99');
   c.beginPath();c.moveTo(x+7,y2-7);c.lineTo(x+7,y+7);c.lineTo(x2-7,y+7);c.stroke();
-  c.strokeStyle=monochrome?(!enabled?'#292929':pressed?'#626262':'#242424'):(!enabled?'#b39770':pressed?'#efcc99':'#80512d');
+  c.strokeStyle=monochrome?(!enabled?'#888888':pressed?'#626262':'#242424'):(!enabled?'#b39770':pressed?'#efcc99':'#80512d');
   c.beginPath();c.moveTo(x+7,y2-7);c.lineTo(x2-7,y2-7);c.lineTo(x2-7,y+7);c.stroke();
 }
-function button(key,label,rect,style='body',active=false,monochrome=false){
-  buttons.push({key,rect});const [x,y,x2,y2]=rect,pressed=pressedKey===key;
-  buttonFrame(rect,active,true,pressed,monochrome);
-  text(label,(x+x2)/2+(pressed?2:0),y+Math.max(1,(y2-y-fontMetrics[style].tile[1])/2)+(pressed?4:0),style,monochrome?'#b5b5b5':INK,'center');
+function button(key,label,rect,style='body',active=false,monochrome=false,enabled=true){
+  if(enabled)buttons.push({key,rect});
+  const [x,y,x2,y2]=rect,pressed=enabled&&pressedKey===key;
+  buttonFrame(rect,active,enabled,pressed,monochrome||!enabled);
+  text(label,(x+x2)/2+(pressed?2:0),y+Math.max(1,(y2-y-fontMetrics[style].tile[1])/2)+(pressed?4:0),style,!enabled?'#5f5f5f':monochrome?'#b5b5b5':INK,'center');
 }
 function header(title,sub=null){text(title,426,1013,'title',INK,'center');if(sub)text(sub,426,1091,'small',LIGHT,'center');rule(1154);}
 function status(){if(visualStatus!==null)return visualStatus;let p=state.lords[state.human];return `${MONTH[state.month-1]} ${state.year}     Gold ${p.treasury}     Income ${state.income(state.human)}`;}
@@ -347,9 +348,9 @@ function renderMap(){
   }
 }
 function fullScreen(file,overlay=''){c.fillStyle='#000';c.fillRect(0,0,W,H);let im=img[file];let ratio=Math.min(W/im.width,(H-220)/im.height),dw=im.width*ratio,dh=im.height*ratio,dx=(W-dw)/2,dy=(H-dh)/2;c.imageSmoothingEnabled=file==='home_castle_under_attack.png'||file==='home_castle_fallen.png'?false:true;c.drawImage(im,dx,dy,dw,dh);c.imageSmoothingEnabled=true;if(overlay==='The End'){text('The End',192,720,'title','#150a07','center');text('The End',188,716,'title','#edcf87','center');}
-  // Image scenes retain their original size and tap-anywhere navigation.
-  // The existing 220px vertical reserve leaves room for this 72px button.
-  const buttonTop=Math.round(dy+dh)+24;
+  // Keep the existing artwork geometry and tap-anywhere navigation.
+  // Anchor the button 14px above the bottom, even for tall illustrations.
+  const buttonTop=H-86;
   button('scene_continue','Continue',[165,buttonTop,687,buttonTop+72],'body',false,true);
 }
 
@@ -717,7 +718,7 @@ function drawRead(){
   }else lines(['Touch a province to learn its','owner, income, vassals and lord.','Read Map costs no turn.'],1250,90);
   button('back','Back to Orders',[165,1644,687,1716]);
 }
-function drawConquest(){let p=state.lords[state.human],r=state.castleReserve(state.human);header('Seek Conquest',status());lines([`At: ${T[p.campaign_province][0]}`,`${r&& !state.provinces[p.campaign_province].home_castle?'Castle':'Stronghold'}: ${SUMMARY(r||p.home_army)}`,`Field: ${SUMMARY(p.campaign_army)}`,`Robin: ${p.robin_uses_remaining} times left${state.robin_pending?' - Pledged':''}`],1188,63,'small');button('transfer','Transfer Troops',[165,1460,687,1532]);button('move','Move Army',[165,1540,687,1612]);button('robin','See Robin',[165,1620,687,1692]);button('back','Back',[165,1700,687,1772]);}
+function drawConquest(){let p=state.lords[state.human],r=state.castleReserve(state.human);header('Seek Conquest',status());lines([`At: ${T[p.campaign_province][0]}`,`${r&& !state.provinces[p.campaign_province].home_castle?'Castle':'Stronghold'}: ${SUMMARY(r||p.home_army)}`,`Field: ${SUMMARY(p.campaign_army)}`,`Robin: ${p.robin_uses_remaining} times left${state.robin_pending?' - Pledged':''}`],1188,63,'small');button('transfer','Transfer Troops',[165,1460,687,1532],'body',false,false,state.transferHere(state.human));button('move','Move Army',[165,1540,687,1612]);button('robin','See Robin',[165,1620,687,1692]);button('back','Back',[165,1700,687,1772]);}
 function drawArmy(){let p=state.lords[state.human];header('Build Army',`Treasury: ${p.treasury} gold  /  Income: ${state.income(state.human)}`);[['soldiers','Soldiers',1],['knights','Knights',8],['catapults','Catapults',15],['castle','Castle',20]].forEach(([u,label,cost],i)=>{let y=1180+i*74;text(`${label}  ${cost} g`,123,y+6,'body',INK);text(u==='castle'?+(wantCastle):quantity[u],550,y+7,'body',INK,'right');button('minus:'+u,'-',[577,y,638,y+62]);button('plus:'+u,'+',[662,y,724,y+62]);});text('Field troops: '+SUMMARY(p.campaign_army),426,1474,'small',INK,'center');text('Stronghold: '+SUMMARY(p.home_army),426,1528,'small',INK,'center');let cost=costOf();text(`Total: ${cost}   Remaining: ${Math.max(0,p.treasury-cost)}`,426,1582,'small',INK,'center');button('buy','Confirm Purchase',[165,1634,687,1699]);button('back','Back',[165,1710,687,1775]);}
 function drawCastlePick(){header('Place Thy Castle','Tap owned land without fortifications');text(selectedCastle?T[selectedCastle][0]:'None selected',426,1262,'name',INK,'center');lines(['Castle cost: 20 gold','Includes a 10 soldier garrison','This purchase ends your turn'],1382,70,'small');button('build_confirm','Confirm Purchase',[165,1598,687,1670]);button('back','Cancel',[165,1678,687,1750]);}
 // A signed draft represents the net number moving from castle to field.
@@ -777,8 +778,8 @@ function drawMove(){
   header('Move Army','Tap a bordering province above');
   text('From: '+T[p.campaign_province][0],426,1184,'name',INK,'center');
   lines(['Field army: '+SUMMARY(p.campaign_army),'Neutral or enemy attack ends the turn','Friendly travel is free','Tap Sherwood to request Robin'],1270,61,'small');
-  // Reserve a fixed button slot; neither text nor Back moves when it is hidden.
-  if(state.transferHere(state.human))button('transfer','Transfer Troops',[165,1538,687,1610]);
+  // Keep the same slot at every location; disabled controls are not hit targets.
+  button('transfer','Transfer Troops',[165,1538,687,1610],'body',false,false,state.transferHere(state.human));
   button('back','Back to Conquest',[165,1622,687,1694]);
 }
 function drawBattle(){
@@ -1296,7 +1297,7 @@ function action(k){
   if(k.startsWith('minus:')||k.startsWith('plus:')){let sign=k.startsWith('plus:')?1:-1,u=k.split(':')[1];if(u==='castle'){if(sign<0)wantCastle=false;else if(state.lords[state.human].treasury>=costOf()+20)wantCastle=true;return;}let step=u==='soldiers'?5:1;if(mode==='army'){let available=state.lords[state.human].treasury-costOf();if(sign>0)quantity[u]+=Math.max(0,Math.min(step,Math.floor(available/PRICES[u])));else quantity[u]=Math.max(0,quantity[u]-step);}return;}
   if(k==='buy'){if(costOf()<=0)throw Error('Choose soldiers, knights, catapults or a castle');if(costOf()>state.lords[state.human].treasury)throw Error('Not enough gold');if(wantCastle){mode='castle_pick';selected=0;selectedCastle=null;return;}completePurchase();return;}
   if(k==='build_confirm'){completePurchase();return;}
-  if(k==='transfer'&&(mode==='conquest'||mode==='move')){guideTap(k);if(!state.transferHere(state.human))throw Error('Stand at thy Stronghold or a Castle to transfer troops');transferReturnMode=mode;mode='transfer';resetTransferDraft();return;}
+  if(k==='transfer'&&(mode==='conquest'||mode==='move')){if(!state.transferHere(state.human))return;guideTap(k);transferReturnMode=mode;mode='transfer';resetTransferDraft();return;}
   if(k==='transfer_confirm'&&mode==='transfer'){confirmTransfer(state,state.human,transferDraft);guideTap(k);resetTransferDraft();mode=transferReturnMode;transferReturnMode='conquest';return;}
   if(k==='move'){guideTap(k);mode='move';selected=0;return;}
   if(k==='robin'){visitRobin('conquest');return;}
