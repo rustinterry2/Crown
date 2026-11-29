@@ -622,8 +622,30 @@ function characterDetails(game,lord){
    }
    if(lord==='Lady Catherine'){
      const husband=Object.keys(game.lords).find(l=>game.lords[l].spouse==='Lady Catherine');
-     return {subtitle:'Lady of the Saxon realm',flavor:'A noble lady whose rescue unites Saxon houses.',rows:[
-      ['Status',husband?'Rescued':'Not yet wed'],['Spouse',husband||'None'],...(husband?[['Stronghold',T[game.lords[husband].home_province][0]]]:[])]};
+     const spouse=game.lords[husband];
+     // The union ledger preserves Catherine's original house, castle and marriage date.
+     // Her vassals are the current friendly soldiers garrisoning that particular
+     // inherited Stronghold, not the starting grant or the field army.
+     const union=game.ledger.find(e=>e.action==='maiden_union'&&e.lord===husband);
+     const house=union?.ally||spouse?.spouse_ally;
+     const origin=union?.province??game.lords[house]?.home_province;
+     const home=game.provinces[origin];
+     const held=Boolean(husband&&home?.owner===husband&&home.home_castle&&spouse.alive);
+     const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+     return {subtitle:'Lady of the Saxon realm',flavor:'A resolute lady of noble birth, whose courage and loyalty unite the Saxon houses.',rows:[
+       ['Allegiance','Saxon'],
+       ['Leadership','Resolute'],
+       ['Reputation','Bold'],
+       ['Stronghold',T[spouse?.home_province]?.[0]||'Unknown'],
+       ['Home Stronghold',T[origin]?.[0]||'Unknown'],
+       ['Status',husband?(held?'Reigning':'Dispossessed'):'Not yet wed'],
+       ['Relationship',husband?'Wife':'Unwed'],
+       ['Vassals',held?home.castle_garrison:0],
+       ['Spouse',husband||'None'],
+       ['House',house?'House of '+(SHORT[house]||house):'Unknown'],
+       ['Territories united',union?.territories??0],
+       ['Married since',union?months[union.month-1]+' '+union.year:'Not yet wed']
+     ]};
    }
    return null;
  }
@@ -1028,7 +1050,7 @@ function nextAiStep(){
     const before=captureVisualState(),offset=state.ledger.length;
     // Hold the dossier and header at the same moment as the pre-battle map.
     // Do not expose a resolved siege before the warning/flash concludes.
-    if(l!==state.human){before.dossiers=Object.fromEntries(Object.keys(state.lords).map(n=>[n,characterDetails(state,n)]));before.status=status();}
+    if(l!==state.human){before.dossiers=Object.fromEntries([...Object.keys(state.lords),'Lady Catherine'].map(n=>[n,characterDetails(state,n)]));before.status=status();}
     const msg=state.aiOne(l),events=state.ledger.slice(offset);
     const attack=events.find(e=>e.action==='battle'||e.action==='unopposed_capture');
     const target=attack?.province;
