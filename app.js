@@ -804,8 +804,8 @@ function drawTransfer(){
     const y=1250+i*120,[castle,field]=transferAmounts(r,p.campaign_army,transferDraft,u);
     text(u[0].toUpperCase()+u.slice(1),85,y,'small');
     text(castle,345,y,'small',INK,'center');
-    transferArrow('transfer_left:'+u,[442,y-11,504,y+61],-1,field>0);
-    transferArrow('transfer_right:'+u,[518,y-11,580,y+61],1,castle>0);
+    transferArrow('transfer_left:'+u,[437,y-11,509,y+61],-1,field>0);
+    transferArrow('transfer_right:'+u,[513,y-11,585,y+61],1,castle>0);
     text(field,654,y,'small',INK,'center');
   });
   button('transfer_confirm','Confirm',[165,1580,687,1662]);
