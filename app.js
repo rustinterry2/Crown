@@ -3,6 +3,7 @@ import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
+let profileLord=null,profileReturnMode=null;
 let mode='splash',state=null,options={character:null,difficulty:'easy',map:'england',randomSize:0},mapInfo=null;
 let selected=0,pendingTarget=null,attackingAlly=false,tactic='Stand and Fight',quantity={soldiers:0,knights:0,catapults:0},wantCastle=false,selectedCastle=null;
 let transferDraft={soldiers:0,knights:0,catapults:0},transferReturnMode='conquest';
@@ -55,7 +56,9 @@ function portraitPath(l){
 }
 function drawPortrait(l,[x,y,x2,y2],caption=true){let im=portraitPath(l);c.fillStyle='#754928';c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle='#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
   // Fit and crop like the Pyto portrait renderer.
-  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption)text(SHORT[l]||l,(x+x2)/2,y2+7,'small',INK,'center');}
+  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption)text(SHORT[l]||l,(x+x2)/2,y2+7,'small',INK,'center');
+  if(mode!=='profile'&&state&&(state.lords[l]||l==='Robin Hood'||l==='Lady Catherine'))buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});
+}
 // The original parchment contains two different home-castle designs.
 // Use the artwork-aware paint mask to lift each silhouette from the board,
 // rather than copying its colored territory background.
@@ -570,6 +573,97 @@ function renderSetup(){
   rule(1314);
   setupCampaignButton([122,1338,730,1745]);
 }
+// Character dossiers are read-only views of the live campaign ledger.
+const CHARACTER_FLAVOR={
+ 'Wilfred of Ivanhoe':'A noble knight of great courage and renown.',
+ 'Cedric of Rotherwood':'A steadfast lord, fiercely loyal to the Saxon cause.',
+ 'Geoffrey Longsword':'An ambitious warrior eager to prove his worth.',
+ 'Wolfric the Wild':'A reckless and spirited lord who thrives in battle.',
+ 'Brian de Bois-Guilbert':'A proud and formidable knight of ruthless ambition.',
+ 'Edmund the Grim':'A merciless commander feared throughout the realm.',
+ 'Philip Malvoisin':'A cunning lord with an eye for opportunity.',
+ 'Roger Falconbridge':'A seasoned warrior of formidable military skill.',
+ 'Reginald Front-de-Boeuf':'A stern lord who rules through strength and fear.'
+};
+function characterRecord(game,lord){
+ const record={wins:0,losses:0,conquests:0,defeated:0,castles:0};
+ for(const e of game.ledger){
+   if(e.action==='battle'){
+     if(e.lord===lord){if(e.won)record.wins++;else record.losses++;}
+     else if(e.defender===lord){if(e.won)record.losses++;else record.wins++;}
+   }
+   if(e.lord!==lord)continue;
+   if(e.action==='claim')record.conquests++;
+   if(e.action==='lord_defeated')record.defeated++;
+   if(e.action==='build_castle')record.castles++;
+ }
+ // Unopposed claims are conquests, not battles. Renown is earned, not AI ability.
+ const points=record.wins+2*record.defeated+Math.floor(record.conquests/3);
+ const tiers=['Unproven','Noted','Renowned','Formidable','Feared','Legendary'];
+ const thresholds=[0,2,5,9,14,21];
+ record.reputation=tiers[thresholds.reduce((idx,threshold,i)=>points>=threshold?i:idx,0)];
+ return record;
+}
+function characterDetails(game,lord){
+ const p=game.lords[lord];
+ if(!p){
+   if(lord==='Robin Hood'){
+     const hero=game.lords[game.human];
+     return {subtitle:'Outlaw of Sherwood Forest',flavor:'A champion of the Saxon cause, whose archers aid thee in battle.',rows:[
+      ['Dwelling','Sherwood Forest'],['Allegiance','Saxon cause'],['Aid remaining',hero.robin_uses_remaining],['Aid given',game.ledger.filter(e=>e.action==='robin_aid'&&e.lord===game.human).length],['Aid pledged',game.robin_pending?'Yes':'No']]};
+   }
+   if(lord==='Lady Catherine'){
+     const husband=Object.keys(game.lords).find(l=>game.lords[l].spouse==='Lady Catherine');
+     return {subtitle:'Lady of the Saxon realm',flavor:'A noble lady whose rescue unites Saxon houses.',rows:[
+      ['Status',husband?'Rescued':'Not yet wed'],['Spouse',husband||'None'],...(husband?[['Stronghold',T[game.lords[husband].home_province][0]]]:[])]};
+   }
+   return null;
+ }
+ const own=lord===game.human,r=characterRecord(game,lord);
+ const rows=[
+   ['Allegiance',p.faction],['Leadership',game.rank(lord)],['Reputation',r.reputation],
+   ['Stronghold',T[p.home_province][0]],['Status',p.alive?'Reigning':'Defeated'],
+   ['Relationship',own?'Thy lord':game.friendly(game.human,lord)?'Ally':'Enemy'],
+   ['Territories held',game.territoryCount(lord)+' of '+game.ids.length],
+   ['Territories conquered',r.conquests],['Castles built',r.castles],
+   ['Battles won / lost',r.wins+' / '+r.losses],['Lords defeated',r.defeated],
+   ['Vassals recruited',p.vassals_recruited_total],['Troops lost',p.troops_lost_total]
+ ];
+ if(p.spouse)rows.push(['Spouse',p.spouse]);
+ if(own)rows.push(['Treasury',p.treasury+' gold'],['Monthly income',game.income(lord)+' gold'],
+   ['Field army',SUMMARY(p.campaign_army)],['Stronghold garrison',SUMMARY(p.home_army)]);
+ return {subtitle:p.faction+' Lord of '+T[p.home_province][0],flavor:CHARACTER_FLAVOR[lord],rows};
+}
+function profileFit(value,x,y,style,max,ink=INK,align='center'){
+ const s=String(value),scale=Math.min(1,max/Math.max(1,width(s,style)));
+ c.save();c.translate(x,y);c.scale(scale,scale);text(s,0,0,style,ink,align);c.restore();
+}
+function drawCharacterProfile(){
+ const details=characterDetails(state,profileLord);
+ if(!details)return;
+ c.drawImage(img['board.png'],0,0);
+ c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);
+ c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
+ profileFit(profileLord,426,106,'name',682);
+ rule(183);
+ drawPortrait(profileLord,[223,210,629,675],false);
+ profileFit(details.subtitle,426,694,'body',680);
+ let flavorY=754;
+ for(const line of wrap(details.flavor||'','small',650)){text(line,426,flavorY,'small',LIGHT,'center');flavorY+=49;}
+ const top=Math.max(858,flavorY+16);
+ rule(top-14);
+ const step=Math.min(57,Math.floor((1598-top)/Math.max(1,details.rows.length)));
+ for(let i=0;i<details.rows.length;i++){
+   const [label,value]=details.rows[i],y=top+i*step;
+   // Compress dense own-lord rows vertically, and fit long values without truncation.
+   const scale=Math.min(1,(step-3)/fontMetrics.small.tile[1]);
+   c.save();c.translate(0,y);c.scale(1,scale);
+   profileFit(label,108,0,'small',300,LIGHT,'left');
+   profileFit(value,744,0,'small',328,INK,'right');c.restore();
+ }
+ button('profile_back','Back',[165,1640,687,1720]);
+}
+
 function drawOrders(){header('Your orders?',status());[['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1484],['history','Chronicle',1570]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+82]));drawPortrait(state.human,[565,1140,751,1350]);text('Leadership',658,1396,'small',LIGHT,'center');text(state.rank(state.human),658,1450,'small',INK,'center');let p=state.lords[state.human];if(p.spouse){drawPortrait('Lady Catherine',[565,1494,751,1704]);text(`${SHORT[state.human]} of ${T[p.home_province][0]}`,285,1697,'small',INK,'center');}else fit(`${SHORT[state.human]} of ${T[p.home_province][0]}  /  Robin: ${p.robin_uses_remaining}`,426,1690);}
 function drawRead(){
   header('Read Map','Tap any territory above');
@@ -838,7 +932,7 @@ function drawInvitation(maiden){
 }
 function drawAi(){header('The Lords\' Turns',status());lines([aiMessage||'The other lords prepare their orders.'],1260,70,'small');}
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move'].includes(mode))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move'}[guide],btn=buttons.find(b=>b.key===target);let x,y;if(guide==='province'){let pt=mapInfo?.type==='random'?mapInfo.horses[guideTarget]:HORSES[guideTarget];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
-function render(){if(!fontMetrics)return;gameCanvas.style.touchAction=mode==='report'?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
+function render(){if(!fontMetrics)return;gameCanvas.style.touchAction=mode==='report'?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null){message=s;backMode=back;noticePortrait=face;mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=file;sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
@@ -968,7 +1062,7 @@ function needsBattleOrders(game,id){
 function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){mode='setup';render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
-  if(mode==='setup'||mode==='upload_preview')return;
+  if(mode==='setup'||mode==='upload_preview'||mode==='profile')return;
   const artworkTarget=castleHitAt(x,y)||horseHitAt(x,y);
   if(!artworkTarget&&isSherwood(x,y)){
     const returnTo=mode;
@@ -999,7 +1093,10 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
     finishTurn(result.text);
   }
 }
-function action(k){if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;openMapPicker();}else if(k==='setup_map:random'){options.randomSize=options.map==='random'?(options.randomSize+1)%MAP_SIZES.length:0;options.map='random';}else if(k.startsWith('setup_map:'))options.map=k.split(':')[1];else if(k==='setup_begin')startCampaign();return;}
+function action(k){
+  if(mode==='profile'){if(k==='profile_back'){mode=profileReturnMode;profileLord=null;profileReturnMode=null;}return;}
+  if(k.startsWith('profile:')&&state&&mode!=='setup'&&mode!=='ai_phase'){const lord=k.slice(8);if(characterDetails(state,lord)){profileLord=lord;profileReturnMode=mode;mode='profile';}return;}
+  if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;openMapPicker();}else if(k==='setup_map:random'){options.randomSize=options.map==='random'?(options.randomSize+1)%MAP_SIZES.length:0;options.map='random';}else if(k.startsWith('setup_map:'))options.map=k.split(':')[1];else if(k==='setup_begin')startCampaign();return;}
   if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='setup';}else if(k==='upload_another')openMapPicker();else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';mode='setup';}return;}
   if(k==='notice_ok'){let back=backMode;if(back==='__story__')storyNext();else if(back==='__home_flash__')afterHomeFlash();else if(back==='__home_resume__'){pendingHomeAttack=null;resumeAi();}else if(back==='__home_defeat__'){pendingHomeAttack=null;finishReport();}else{mode=back;}return;}
   if(k==='history_newer'){historyScroll=Math.max(0,historyScroll-1);return;}if(k==='history_older'){historyScroll++;return;}
