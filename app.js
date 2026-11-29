@@ -1116,10 +1116,6 @@ function needsBattleOrders(game,id){
 // Use the ordinary navigation actions so tutorial and return-mode handling
 // remain identical to pressing the corresponding buttons.
 function prepareMapShortcut(){
-  if(mode==='report'){
-    action('report_ok');
-    if(mode!=='orders')return false; // Invitation or ending takes priority.
-  }
   if(mode==='army'){
     if(wantCastle||U.some(u=>quantity[u]!==0))return false;
     action('back');
@@ -1139,14 +1135,26 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
   if(mode==='setup'||mode==='upload_preview'||mode==='profile')return;
   const artworkTarget=castleHitAt(x,y)||horseHitAt(x,y);
-  if(!artworkTarget&&isSherwood(x,y)){
+  const forestTap=!artworkTarget&&isSherwood(x,y);
+  const id=artworkTarget||(!forestTap&&provinceAt(x,y));
+  if(!id&&!forestTap)return;
+  // A land/forest tap on either Continue-only screen acknowledges that
+  // screen exactly once. Resume the normal map shortcut only if the
+  // continuation leads back to an interactive human-turn screen.
+  // Never skip another notice, a story scene, an invitation or AI activity.
+  if(mode==='notice'||mode==='report'){
+    const wasReport=mode==='report';
+    action(wasReport?'report_ok':'notice_ok');
+    if(wasReport&&mode!=='orders')return;
+    if(!['orders','conquest','move','history','accounts','army','transfer','read','castle_pick','battle'].includes(mode))return;
+  }
+  if(forestTap){
     const returnTo=mode;
     if(mode==='read')selected=-1;
     if(['move','battle','conquest'].includes(mode))visitRobin(returnTo);
     else sceneShow('robin_sherwood.png',returnTo);
     return;
   }
-  let id=artworkTarget||provinceAt(x,y);if(!id)return;
   // Battle Orders is a pending decision, not a committed attack. Tapping
   // the army's present territory cancels; another bordering territory
   // cancels and uses the ordinary Move Army rules. Keep the existing
