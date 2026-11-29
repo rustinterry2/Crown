@@ -16,6 +16,8 @@ export const NORMANS=['Brian de Bois-Guilbert','Edmund the Grim','Philip Malvois
 export const SHORT={'Wilfred of Ivanhoe':'Wilfred','Cedric of Rotherwood':'Cedric','Geoffrey Longsword':'Geoffrey','Wolfric the Wild':'Wolfric','Brian de Bois-Guilbert':'Brian','Edmund the Grim':'Edmund','Philip Malvoisin':'Philip','Roger Falconbridge':'Roger','Reginald Front-de-Boeuf':'Reginald'};
 export const LEAD={'Wilfred of Ivanhoe':1.13,'Cedric of Rotherwood':.96,'Geoffrey Longsword':.84,'Wolfric the Wild':.80,'Brian de Bois-Guilbert':1.11,'Edmund the Grim':1.24,'Philip Malvoisin':1.09,'Roger Falconbridge':1.11,'Reginald Front-de-Boeuf':.97};
 export const TIERS=['Pathetic','Weak','Average','Fair','Strong','Excellent','Exalted','Peerless'];
+// Probability of attempting one adverse random event after selecting a living lord.
+export const RANDOM_EVENT_CHANCE=Object.freeze({Pathetic:.20,Weak:.17,Average:.14,Fair:.12,Strong:.10,Excellent:.08,Exalted:.05,Peerless:.03});
 export const START_RANK={'Wolfric the Wild':'Average','Geoffrey Longsword':'Fair','Cedric of Rotherwood':'Strong','Wilfred of Ivanhoe':'Excellent','Reginald Front-de-Boeuf':'Strong','Philip Malvoisin':'Strong','Brian de Bois-Guilbert':'Excellent','Roger Falconbridge':'Excellent','Edmund the Grim':'Excellent'};
 export const COLORS={1:[84,91,191],5:[132,172,255],9:[33,39,140],8:[227,157,100],14:[216,67,83],19:[126,43,51]};
 export const HORSES={1:[365,244],2:[505,227],3:[380,321],4:[575,386],5:[487,429],6:[279,416],7:[455,511],8:[656,454],9:[354,521],10:[579,532],12:[259,599],13:[404,630],14:[508,557],15:[623,640],16:[506,727],17:[372,760],18:[650,748],19:[175,846]};
@@ -322,7 +324,38 @@ export class CrownState{
     if(location===home&&p.treasury>=8&&p.home_army.soldiers<(config.zero?0:7)){let n=Math.min(12,p.treasury);this.purchase(l,{soldiers:n});return `${name}: Reinforced the Stronghold with ${n} soldiers.`;}
     return `${name}: Guarded ${T[p.campaign_province][0]}.`;
   }
-  randomEvent(){if(this.rng.random()>=.10)return '';let living=Object.keys(this.lords).filter(l=>this.lords[l].alive),l=this.rng.choice(living),p=this.lords[l],kinds=this.rng.shuffle(['robbery','revolt','sabotage']);for(let kind of kinds){if(kind==='robbery'&&p.treasury>=2){let n=Math.max(1,Math.floor(p.treasury/2));p.treasury-=n;this.event('tax_robbery',l);return `${SHORT[l]}: Robbers stole ${n} gold.`;}if(kind==='revolt'){let can=this.ids.filter(id=>this.provinces[id].owner===l&&!this.provinces[id].home_castle);if(can.length){let id=this.rng.choice(can),pr=this.provinces[id];pr.owner=null;pr.secondary_castle=false;pr.castle_garrison=0;pr.castle_equipment={knights:0,catapults:0};if(p.campaign_province===id)p.campaign_province=p.home_province;this.event('province_revolt',l,id);return `${SHORT[l]}: ${T[id][0]} revolted.`;}}if(kind==='sabotage'){let avail=['home','campaign'].filter(k=>p[k+'_army'].catapults>0);if(avail.length){let k=this.rng.choice(avail);this.casualties(l,k,{soldiers:0,knights:0,catapults:1});this.event('sabotage',l);return `${SHORT[l]}: A catapult was sabotaged.`;}}}return '';}
+  randomEvent(){
+    // Select one living lord first; use that lord's current displayed leadership.
+    const living=Object.keys(this.lords).filter(l=>this.lords[l].alive);
+    if(!living.length)return '';
+    const l=this.rng.choice(living),p=this.lords[l];
+    if(this.rng.random()>=(RANDOM_EVENT_CHANCE[this.rank(l)]??.10))return '';
+    for(const kind of this.rng.shuffle(['robbery','revolt','sabotage'])){
+      if(kind==='robbery'&&p.treasury>=2){
+        const n=Math.max(1,Math.floor(p.treasury/2));p.treasury-=n;
+        this.event('tax_robbery',l);return `${SHORT[l]}: Robbers stole ${n} gold.`;
+      }
+      if(kind==='revolt'){
+        const can=this.ids.filter(id=>this.provinces[id].owner===l&&!this.provinces[id].home_castle);
+        if(can.length){
+          const id=this.rng.choice(can),pr=this.provinces[id];
+          const castle_lost=Boolean(pr.secondary_castle),army_withdrew=p.campaign_province===id;
+          pr.owner=null;pr.secondary_castle=false;pr.castle_garrison=0;pr.castle_equipment={knights:0,catapults:0};
+          if(army_withdrew)p.campaign_province=p.home_province;
+          this.event('province_revolt',l,id,{castle_lost,army_withdrew});
+          return `${SHORT[l]}: ${T[id][0]} revolted.`;
+        }
+      }
+      if(kind==='sabotage'){
+        const avail=['home','campaign'].filter(k=>p[k+'_army'].catapults>0);
+        if(avail.length){
+          const k=this.rng.choice(avail);this.casualties(l,k,{soldiers:0,knights:0,catapults:1});
+          this.event('sabotage',l);return `${SHORT[l]}: A catapult was sabotaged.`;
+        }
+      }
+    }
+    return '';
+  }
   advanceMonth(){this.turn++;if(this.month===12){this.month=1;this.year++;}else this.month++;let receipts={};for(let [l,p] of Object.entries(this.lords)){if(!p.alive)continue;let amount=this.income(l);p.treasury+=amount;p.gold_earned_total+=amount;receipts[l]=amount;this.event('monthly_tax',l,null,{received:amount,balance:p.treasury});}this.last_taxes=receipts;return receipts;}
   possiblyRivalry(){if(this.norman_rivalry_emerged||this.turn<8)return '';let remain=this.ids.filter(id=>{let o=this.provinces[id].owner;return o&&this.lords[o].faction==='Saxon';}).length;if(remain>2||this.rng.random()>=.12)return '';let n=Object.keys(this.lords).filter(l=>this.lords[l].alive&&this.lords[l].faction==='Norman');if(n.length<2)return '';let [a,b]=this.rng.sample(n,2);this.norman_rivalry_emerged=true;this.declareWar(a,b);return `${SHORT[a]} and ${SHORT[b]} became bitter Norman rivals.`;}
   maidenUnion(ally){
