@@ -10,15 +10,15 @@ let selected=0,pendingTarget=null,attackingAlly=false,tactic='Stand and Fight',q
 let transferDraft={soldiers:0,knights:0,catapults:0},transferReturnMode='conquest';
 let message='',backMode='orders',scene='',sceneReturn='orders',sceneNotice='',sceneNoticeBack='',sceneOverlay='',story=[],storyEnd='orders',pendingMaiden=null,summary=[],reportScroll=0,flashId=0,flashVisible=false,visualOwners=null,visualHorsePos=null,visualAlive=null,guide='conquest',guideTarget=0,guideTicks=0;
 let queue=[],queueIndex=0,aiMessage='',aiRunning=false,pendingHomeAttack=null,pendingHumanFlash=0,lastSceneBefore='';let coloredMap=null,coloredMapKey='',tapActive=false;
-let noticePortrait=null,englandSelectionMask=null,horseHitTargets=[];
+let noticePortrait=null,noticeIllustration=null,englandSelectionMask=null,horseHitTargets=[];
 const outlineCache=new Map();
 let visualCastles=null,pressedKey=null,pressedPointer=null,pressedAt=0,reportTurn=0,reportMonth='',historyScroll=0,reportEntries=[];
 const homeCastleSprites={};
 let uploadLand=null,uploadPreview=null,acceptedUpload=null,uploadError='',uploadBusy=false,uploadTicket=0,uploadSize=1;
 function loadImage(file){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Failed loading '+file));im.src=A+(assetMap[file]||file);});}
-async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','home_castle_under_attack.png','home_castle_fallen.png'];
+async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','home_castle_under_attack.png','home_castle_fallen.png'];
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
-  assetMap=await (await fetch(A+'asset_manifest.json?v=four-ladies-v1')).json();
+  assetMap=await (await fetch(A+'asset_manifest.json?v=rescue-illustrations-v1')).json();
   await Promise.all(all.map(async f=>{img[f]=await loadImage(f);}));
   fontMetrics=await (await fetch(A+'font_metrics.json')).json();atlas=img['font_atlas.png'];hit=img['hitmask.png'];paint=img['paint_alpha.png'];
   const temp=document.createElement('canvas');temp.width=W;temp.height=H;let ctx=temp.getContext('2d',{willReadFrequently:true});ctx.drawImage(img['board.png'],0,0);baseData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(hit,0,0);hitData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(paint,0,0);paintData=ctx.getImageData(0,0,W,H);englandSelectionMask=buildEnglandSelectionMask(hitData.data);buildHomeCastleSprites();}
@@ -926,17 +926,43 @@ function noticeLayout(value,areaWidth,areaHeight){
   }
   return fallback;
 }
-function drawNotice(){
-  header('A Royal Message',status());
-  const hasPortrait=Boolean(noticePortrait&&(noticePortrait==='Robin Hood'||state.lords[noticePortrait]));
-  if(hasPortrait)drawPortrait(noticePortrait,[540,1177,753,1440]);
-  const x=hasPortrait?298:426,top=1180,bottom=1600,areaWidth=hasPortrait?390:650;
-  const layout=noticeLayout(message,areaWidth,bottom-top);
+// Keep every illustration and text block within the Royal Message content
+// area, below the dividing rule (1154) and above Continue (1626).
+function drawNoticeText(value,x,top,bottom,areaWidth){
+  const layout=noticeLayout(value,areaWidth,bottom-top);
   const y=top+(bottom-top-layout.height*layout.scale)/2;
   c.save();
   c.translate(x,y);c.scale(layout.scale,layout.scale);
   layout.rows.forEach((line,i)=>text(line,0,i*layout.step,layout.style,LIGHT,'center'));
   c.restore();
+}
+function rescueIllustrationLayout(value,im){
+  // Prefer readable body text; shrink the illustration to make room rather
+  // than overlaying the words. Preserve the original image aspect ratio.
+  const top=1176,bottom=1600,gap=14;
+  const desired=noticeLayout(value,650,190);
+  const reserve=Math.max(138,Math.min(190,desired.height*desired.scale));
+  const scale=Math.min(440/im.width,(bottom-top-gap-reserve)/im.height);
+  const w=Math.round(im.width*scale),h=Math.round(im.height*scale);
+  return {x:Math.round((W-w)/2),y:top,w,h,textTop:top+h+gap,textBottom:bottom};
+}
+function drawNotice(){
+  header('A Royal Message',status());
+  if(noticeIllustration&&img[noticeIllustration]){
+    const im=img[noticeIllustration],r=rescueIllustrationLayout(message,im);
+    c.save();c.imageSmoothingEnabled=false;
+    c.drawImage(im,r.x,r.y,r.w,r.h);c.restore();
+    drawNoticeText(message,426,r.textTop,r.textBottom,650);
+  }else if(noticePortrait&&Object.hasOwn(LADIES,noticePortrait)){
+    // The lady's portrait and text use disjoint columns. The portrait is
+    // centered vertically in the available area and remains tappable.
+    drawPortrait(noticePortrait,[546,1233,755,1546],false);
+    drawNoticeText(message,306,1180,1600,440);
+  }else{
+    const hasPortrait=Boolean(noticePortrait&&(noticePortrait==='Robin Hood'||state.lords[noticePortrait]));
+    if(hasPortrait)drawPortrait(noticePortrait,[540,1177,753,1440]);
+    drawNoticeText(message,hasPortrait?298:426,1180,1600,hasPortrait?390:650);
+  }
   button('notice_ok','Continue',[165,1626,687,1698]);
 }
 function drawInvitation(maiden){
@@ -982,7 +1008,7 @@ function secondGuideTap(key){
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);let x,y;if(guide==='province'){let pt=mapInfo?.type==='random'?mapInfo.horses[guideTarget]:HORSES[guideTarget];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
 function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=mode==='report'?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
-function alertText(s,back=mode,face=null){message=s;backMode=back;noticePortrait=face;mode='notice';render();}
+function alertText(s,back=mode,face=null,illustration=null){message=s;backMode=back;noticePortrait=face;noticeIllustration=illustration;mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=file;sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
   if(state.outcome==='victory'){
@@ -996,7 +1022,7 @@ function showEnding(){
   }
 }
 function storyBegin(steps,ending='orders'){story=steps;storyEnd=ending;storyNext();}
-function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}mode=storyEnd;render();return;}let [kind,payload]=story.shift();if(kind==='text')alertText(payload,'__story__');else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}storyNext();}}
+function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}mode=storyEnd;render();return;}let [kind,payload,art]=story.shift();if(kind==='text')alertText(payload,'__story__');else if(kind==='text_top')alertText(payload,'__story__',null,art);else if(kind==='text_portrait')alertText(payload,'__story__',art);else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}storyNext();}}
 function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(begin){const ally=state.maidenCandidate();if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
 // Randomly shuffle all four ladies once per block of four new campaigns.
 // Keep unused selections across browser reloads, and avoid a repeat at the
@@ -1227,7 +1253,7 @@ function action(k){
   if(k==='report_ok'){if(state.outcome)showEnding();else enterOrders(true);return;}
   if(k==='tournament_yes'){state.tournament_pending=false;state.tournament_held=true;state.changeLeadership(state.human,.04);let r=state.changeRank(state.human,1);storyBegin([['scene','tournament_trumpets.png'],['text','Heralds sound their trumpets, and the lords gather before the lists.'],['scene','tournament_joust.png'],['text',`Before the assembled court, thou hast ridden with courage and won new renown. Thy leadership is now ${r}.`]]);return;}
   if(k==='tournament_no'){state.tournament_pending=false;state.tournament_held=true;state.changeLeadership(state.human,-.04);let r=state.changeRank(state.human,-1);alertText(`Thou hast declined the tournament. Thy leadership is now ${r}.`,'orders');return;}
-  if(k==='maiden_yes'){let r=state.changeRank(state.human,1),ally=pendingMaiden,lady=state.lady;storyBegin([['text',`By night thou dost approach the Norman stronghold. Steel must decide whether ${lady} shall be freed.`],['scene','maiden_swordfight.png'],['text',`The Norman guards are overcome, and ${lady} is safely freed from the keep.`],['scene',LADIES[lady].asset],['action','union'],['text',`${lady} thanks thee for her rescue. The lands of ${SHORT[ally]} now stand with thine. Thirty soldiers await thee at ${T[state.lords[ally].home_province][0]} Stronghold. Thy leadership is now ${r}.`]]);return;}
+  if(k==='maiden_yes'){let r=state.changeRank(state.human,1),ally=pendingMaiden,lady=state.lady;storyBegin([['text_top',`By night thou dost approach the Norman stronghold. Steel must decide whether ${lady} shall be freed.`,'rescue_castle_night.png'],['scene','maiden_swordfight.png'],['text_top',`The Norman guards are overcome, and ${lady} is safely freed from the keep.`,'rescue_fireplace.png'],['scene',LADIES[lady].asset],['action','union'],['text_portrait',`${lady} thanks thee for her rescue. The lands of ${SHORT[ally]} now stand with thine. Thirty soldiers await thee at ${T[state.lords[ally].home_province][0]} Stronghold. Thy leadership is now ${r}.`,lady]]);return;}
   if(k==='maiden_no'){state.maiden_rescue_done=true;state.changeLeadership(state.human,-.04);let r=state.changeRank(state.human,-1);pendingMaiden=null;alertText(`Thou hast refused the plea. Thy leadership is now ${r}.`,'orders');return;}
   if(k==='back'||k==='back_history'){if(k==='back_history')mode='history';else if(mode==='transfer'){resetTransferDraft();guideTap(k);mode=transferReturnMode;transferReturnMode='conquest';}else if(mode==='move')mode='conquest';else if(['battle','passage'].includes(mode)){mode='move';pendingTarget=null;attackingAlly=false;}else if(mode==='castle_pick')mode='army';else mode='orders';return;}
   if(k==='read'){mode='read';selected=0;return;}if(k==='conquest'){guideTap(k);mode='conquest';return;}if(k==='army'){clearQty();mode='army';return;}if(k==='end'){state.event('turn_passed',state.human,state.lords[state.human].campaign_province);finishTurn('Thy lord passed this month.');return;}if(k==='history'){historyScroll=0;mode='history';return;}if(k==='accounts'){mode='accounts';return;}
