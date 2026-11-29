@@ -1059,6 +1059,28 @@ function needsBattleOrders(game,id){
   const pr=game.provinces[id];
   return Boolean(pr.home_castle||COUNT(game.defenders(id))>0);
 }
+// Preserve pending purchases, troop transfers and other gameplay decisions.
+// Use the ordinary navigation actions so tutorial and return-mode handling
+// remain identical to pressing the corresponding buttons.
+function prepareMapShortcut(){
+  if(mode==='report'){
+    action('report_ok');
+    if(mode!=='orders')return false; // Invitation or ending takes priority.
+  }
+  if(mode==='army'){
+    if(wantCastle||U.some(u=>quantity[u]!==0))return false;
+    action('back');
+  }
+  if(mode==='transfer'){
+    if(U.some(u=>transferDraft[u]!==0))return false;
+    action('back');
+  }
+  if(mode==='accounts')action('back_history');
+  if(mode==='history')action('back');
+  if(mode==='orders')action('conquest');
+  if(mode==='conquest')action('move');
+  return true;
+}
 function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){mode='setup';render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
@@ -1072,13 +1094,8 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
     return;
   }
   let id=artworkTarget||provinceAt(x,y);if(!id)return;
-  // A province tap is also a shortcut through Continue, Seek Conquest and
-  // Move Army. Reuse the normal actions and the exact same movement rules.
-  // Continue may open an invitation or an ending instead of Your Orders;
-  // in that case leave that event intact and do not process the map tap.
-  if(mode==='report'){action('report_ok');if(mode!=='orders')return;}
-  if(mode==='orders')action('conquest');
-  if(mode==='conquest')action('move');
+  // Navigate to Move Army only from screens that can be safely left.
+  if(!prepareMapShortcut())return;
   if(mode==='read'){selected=id;render();return;}
   if(mode==='castle_pick'){selected=id;selectedCastle=id;render();return;}
   if(mode==='move'){
