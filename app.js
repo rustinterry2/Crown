@@ -1,5 +1,5 @@
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
-import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES} from './engine.js?v=norman-reserve-v1';
+import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=four-ladies-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -16,9 +16,9 @@ let visualCastles=null,pressedKey=null,pressedPointer=null,pressedAt=0,reportTur
 const homeCastleSprites={};
 let uploadLand=null,uploadPreview=null,acceptedUpload=null,uploadError='',uploadBusy=false,uploadTicket=0,uploadSize=1;
 function loadImage(file){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Failed loading '+file));im.src=A+(assetMap[file]||file);});}
-async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','lady_catherine.png','the_end.png','tournament_joust.png','tournament_trumpets.png','home_castle_under_attack.png','home_castle_fallen.png'];
+async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','home_castle_under_attack.png','home_castle_fallen.png'];
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
-  assetMap=await (await fetch(A+'asset_manifest.json?v=saxon-portraits-33162500')).json();
+  assetMap=await (await fetch(A+'asset_manifest.json?v=four-ladies-v1')).json();
   await Promise.all(all.map(async f=>{img[f]=await loadImage(f);}));
   fontMetrics=await (await fetch(A+'font_metrics.json')).json();atlas=img['font_atlas.png'];hit=img['hitmask.png'];paint=img['paint_alpha.png'];
   const temp=document.createElement('canvas');temp.width=W;temp.height=H;let ctx=temp.getContext('2d',{willReadFrequently:true});ctx.drawImage(img['board.png'],0,0);baseData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(hit,0,0);hitData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(paint,0,0);paintData=ctx.getImageData(0,0,W,H);englandSelectionMask=buildEnglandSelectionMask(hitData.data);buildHomeCastleSprites();}
@@ -49,7 +49,7 @@ function header(title,sub=null){text(title,426,1013,'title',INK,'center');if(sub
 function status(){if(visualStatus!==null)return visualStatus;let p=state.lords[state.human];return `${MONTH[state.month-1]} ${state.year}     Gold ${p.treasury}     Income ${state.income(state.human)}`;}
 function portraitPath(l){
   // Story characters have dedicated artwork; never silently substitute Robin.
-  if(l==='Lady Catherine')return img['lady_catherine.png'];
+  if(Object.hasOwn(LADIES,l))return img[LADIES[l].asset];
   if(l==='Robin Hood')return img['portrait_robin.png'];
   const key=SHORT[l]?.toLowerCase();
   if(!key||!img['portrait_'+key+'.png'])throw new Error('Portrait artwork not found for '+l);
@@ -57,8 +57,8 @@ function portraitPath(l){
 }
 function drawPortrait(l,[x,y,x2,y2],caption=true){let im=portraitPath(l);c.fillStyle='#754928';c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle='#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
   // Fit and crop like the Pyto portrait renderer.
-  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption)text(SHORT[l]||l,(x+x2)/2,y2+7,'small',INK,'center');
-  if(mode!=='profile'&&state&&(state.lords[l]||l==='Robin Hood'||l==='Lady Catherine'))buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});
+  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption){if(Object.hasOwn(LADIES,l))profileFit(l,(x+x2)/2,y2+7,'small',Math.min(255,x2-x+54));else text(SHORT[l]||l,(x+x2)/2,y2+7,'small',INK,'center');}
+  if(mode!=='profile'&&state&&(state.lords[l]||l==='Robin Hood'||Object.hasOwn(LADIES,l)))buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});
 }
 // The original parchment contains two different home-castle designs.
 // Use the artwork-aware paint mask to lift each silhouette from the board,
@@ -620,22 +620,23 @@ function characterDetails(game,lord){
      return {subtitle:'Outlaw of Sherwood Forest',flavor:'A champion of the Saxon cause, whose archers aid thee in battle.',rows:[
       ['Dwelling','Sherwood Forest'],['Allegiance','Saxon cause'],['Aid remaining',hero.robin_uses_remaining],['Aid given',game.ledger.filter(e=>e.action==='robin_aid'&&e.lord===game.human).length],['Aid pledged',game.robin_pending?'Yes':'No']]};
    }
-   if(lord==='Lady Catherine'){
-     const husband=Object.keys(game.lords).find(l=>game.lords[l].spouse==='Lady Catherine');
+   if(Object.hasOwn(LADIES,lord)){
+     const lady=LADIES[lord];
+     const husband=Object.keys(game.lords).find(l=>game.lords[l].spouse===lord);
      const spouse=game.lords[husband];
-     // The union ledger preserves Catherine's original house, castle and marriage date.
+     // The union ledger preserves the lady's original house, castle and marriage date.
      // Her vassals are the current friendly soldiers garrisoning that particular
      // inherited Stronghold, not the starting grant or the field army.
-     const union=game.ledger.find(e=>e.action==='maiden_union'&&e.lord===husband);
+     const union=game.ledger.find(e=>e.action==='maiden_union'&&e.lord===husband&&(!e.lady||e.lady===lord));
      const house=union?.ally||spouse?.spouse_ally;
      const origin=union?.province??game.lords[house]?.home_province;
      const home=game.provinces[origin];
      const held=Boolean(husband&&home?.owner===husband&&home.home_castle&&spouse.alive);
      const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
-     return {subtitle:'Lady of the Saxon realm',flavor:'A resolute lady of noble birth, whose courage and loyalty unite the Saxon houses.',rows:[
+     return {subtitle:'Lady of the Saxon realm',flavor:lady.flavor,rows:[
        ['Allegiance','Saxon'],
-       ['Leadership','Resolute'],
-       ['Reputation','Bold'],
+       ['Leadership',lady.leadership],
+       ['Reputation',lady.reputation],
        ['Stronghold',T[spouse?.home_province]?.[0]||'Unknown'],
        ['Home Stronghold',T[origin]?.[0]||'Unknown'],
        ['Status',husband?(held?'Reigning':'Dispossessed'):'Not yet wed'],
@@ -695,7 +696,7 @@ function drawCharacterProfile(){
  button('profile_back','Back',[165,1640,687,1720]);
 }
 
-function drawOrders(){header('Your orders?',status());[['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1484],['history','Chronicle',1570]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+82]));let p=state.lords[state.human],dy=p.spouse?0:30;drawPortrait(state.human,[565,1140+dy,751,1350+dy]);text('Leadership',658,1396+dy,'small',LIGHT,'center');text(state.rank(state.human),658,1450+dy,'small',INK,'center');if(p.spouse){drawPortrait('Lady Catherine',[565,1494,751,1704]);text(`${SHORT[state.human]} of ${T[p.home_province][0]}`,285,1697,'small',INK,'center');}else fit(`${SHORT[state.human]} of ${T[p.home_province][0]}  /  Robin: ${p.robin_uses_remaining}`,426,1690);}
+function drawOrders(){header('Your orders?',status());[['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1484],['history','Chronicle',1570]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+82]));let p=state.lords[state.human],dy=p.spouse?0:30;drawPortrait(state.human,[565,1140+dy,751,1350+dy]);text('Leadership',658,1396+dy,'small',LIGHT,'center');text(state.rank(state.human),658,1450+dy,'small',INK,'center');if(p.spouse){drawPortrait(p.spouse,[565,1494,751,1704]);text(`${SHORT[state.human]} of ${T[p.home_province][0]}`,285,1697,'small',INK,'center');}else fit(`${SHORT[state.human]} of ${T[p.home_province][0]}  /  Robin: ${p.robin_uses_remaining}`,426,1690);}
 function drawRead(){
   header('Read Map','Tap any territory above');
   if(selected===-1){
@@ -823,7 +824,7 @@ function ledgerEntry(r,chronicle=false){
     case 'build_castle':text='Built a castle at '+p+'.';break;
     case 'monthly_tax':if(r.lord!==state.human)return null;text='Received '+r.received+' gold in taxes (treasury '+r.balance+').';break;
     case 'alliance_broken':text='Broke alliance with '+SHORT[r.enemy]+'.';break;
-    case 'maiden_union':text='United with '+SHORT[r.ally]+'; gained '+r.territories+' territories'+(r.garrison_added?' and '+r.garrison_added+' soldiers at '+p:'')+'.';break;
+    case 'maiden_union':text=(r.lady?'Married '+r.lady+' and united with ':'United with ')+SHORT[r.ally]+'; gained '+r.territories+' territories'+(r.garrison_added?' and '+r.garrison_added+' soldiers at '+p:'')+'.';break;
     case 'robin_pledged':text='Won Robin Hood\'s pledge.';break;
     case 'robin_aid':text='Received Robin Hood\'s aid in battle.';break;
     case 'leadership_rank_changed':text='Leadership rank changed.';break;
@@ -944,7 +945,7 @@ function drawInvitation(maiden){
     drawPortrait(pendingMaiden,[540,1207,740,1436]);
     const paragraphs=[
       'Word comes from the house of '+SHORT[pendingMaiden]+'.',
-      'Lady Catherine is held by the Normans.',
+      state.lady+' is held by the Normans.',
       'Wilt thou ride to her aid?'
     ];
     let y=1194;
@@ -1050,7 +1051,7 @@ function nextAiStep(){
     const before=captureVisualState(),offset=state.ledger.length;
     // Hold the dossier and header at the same moment as the pre-battle map.
     // Do not expose a resolved siege before the warning/flash concludes.
-    if(l!==state.human){before.dossiers=Object.fromEntries([...Object.keys(state.lords),'Lady Catherine'].map(n=>[n,characterDetails(state,n)]));before.status=status();}
+    if(l!==state.human){before.dossiers=Object.fromEntries([...Object.keys(state.lords),state.lady].map(n=>[n,characterDetails(state,n)]));before.status=status();}
     const msg=state.aiOne(l),events=state.ledger.slice(offset);
     const attack=events.find(e=>e.action==='battle'||e.action==='unopposed_capture');
     const target=attack?.province;
@@ -1183,7 +1184,7 @@ function action(k){
   if(k==='report_ok'){if(state.outcome)showEnding();else enterOrders(true);return;}
   if(k==='tournament_yes'){state.tournament_pending=false;state.tournament_held=true;state.changeLeadership(state.human,.04);let r=state.changeRank(state.human,1);storyBegin([['scene','tournament_trumpets.png'],['text','Heralds sound their trumpets, and the lords gather before the lists.'],['scene','tournament_joust.png'],['text',`Before the assembled court, thou hast ridden with courage and won new renown. Thy leadership is now ${r}.`]]);return;}
   if(k==='tournament_no'){state.tournament_pending=false;state.tournament_held=true;state.changeLeadership(state.human,-.04);let r=state.changeRank(state.human,-1);alertText(`Thou hast declined the tournament. Thy leadership is now ${r}.`,'orders');return;}
-  if(k==='maiden_yes'){let r=state.changeRank(state.human,1),ally=pendingMaiden;storyBegin([['text','By night thou dost approach the Norman stronghold. Steel must decide whether Lady Catherine shall be freed.'],['scene','maiden_swordfight.png'],['text','The Norman guards are overcome, and Lady Catherine is safely freed from the keep.'],['scene','lady_catherine.png'],['action','union'],['text',`Lady Catherine thanks thee for her rescue. The lands of ${SHORT[ally]} now stand with thine. Thirty soldiers await thee at ${T[state.lords[ally].home_province][0]} Stronghold. Thy leadership is now ${r}.`]]);return;}
+  if(k==='maiden_yes'){let r=state.changeRank(state.human,1),ally=pendingMaiden,lady=state.lady;storyBegin([['text',`By night thou dost approach the Norman stronghold. Steel must decide whether ${lady} shall be freed.`],['scene','maiden_swordfight.png'],['text',`The Norman guards are overcome, and ${lady} is safely freed from the keep.`],['scene',LADIES[lady].asset],['action','union'],['text',`${lady} thanks thee for her rescue. The lands of ${SHORT[ally]} now stand with thine. Thirty soldiers await thee at ${T[state.lords[ally].home_province][0]} Stronghold. Thy leadership is now ${r}.`]]);return;}
   if(k==='maiden_no'){state.maiden_rescue_done=true;state.changeLeadership(state.human,-.04);let r=state.changeRank(state.human,-1);pendingMaiden=null;alertText(`Thou hast refused the plea. Thy leadership is now ${r}.`,'orders');return;}
   if(k==='back'||k==='back_history'){if(k==='back_history')mode='history';else if(mode==='transfer'){resetTransferDraft();guideTap(k);mode=transferReturnMode;transferReturnMode='conquest';}else if(mode==='move')mode='conquest';else if(['battle','passage'].includes(mode)){mode='move';pendingTarget=null;attackingAlly=false;}else if(mode==='castle_pick')mode='army';else mode='orders';return;}
   if(k==='read'){mode='read';selected=0;return;}if(k==='conquest'){guideTap(k);mode='conquest';return;}if(k==='army'){clearQty();mode='army';return;}if(k==='end'){state.event('turn_passed',state.human,state.lords[state.human].campaign_province);finishTurn('Thy lord passed this month.');return;}if(k==='history'){historyScroll=0;mode='history';return;}if(k==='accounts'){mode='accounts';return;}

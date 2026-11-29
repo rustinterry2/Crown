@@ -23,6 +23,14 @@ export const CASTLE_POS={1:[391,228],5:[474,384],9:[356,457],8:[680,519],14:[496
 export const EMPTY=()=>({soldiers:0,knights:0,catapults:0});
 export const COUNT=a=>U.reduce((n,u)=>n+a[u],0);
 export const SUMMARY=a=>`${a.soldiers} S / ${a.knights} K / ${a.catapults} C`;
+// Each campaign has one of the four original maidens. These character traits
+// are descriptive only; rescue mechanics and combat bonuses remain identical.
+export const LADIES=Object.freeze({
+ 'Lady Anne':Object.freeze({asset:'lady_anne.png',leadership:'Gracious',reputation:'Loyal',flavor:'A gracious lady of noble birth, whose steadfast loyalty brings harmony to the Saxon houses.'}),
+ 'Lady Katherine':Object.freeze({asset:'lady_katherine.png',leadership:'Resolute',reputation:'Bold',flavor:'A resolute lady of noble birth, whose courage and loyalty unite the Saxon houses.'}),
+ 'Lady Rebecca':Object.freeze({asset:'lady_rebecca.png',leadership:'Wise',reputation:'Steadfast',flavor:'A wise lady of noble birth, whose counsel and steadfast spirit strengthen the Saxon cause.'}),
+ 'Lady Rosalind':Object.freeze({asset:'lady_rosalind.png',leadership:'Spirited',reputation:'Daring',flavor:'A spirited lady of noble birth, whose daring and courage inspire the Saxon realm.'})
+});
 export const MAIDEN_MIN_TURN=4; // Four completed monthly turns, matching the Pyto maiden-rescue event.
 export const MONTH=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const clamp=(a,b,c)=>Math.max(a,Math.min(b,c));
@@ -123,6 +131,8 @@ export class CrownState{
   constructor({seed,difficulty='easy',humanChoice=null,neighbors=ENGLAND}={}){
     this.seed=seed??((Date.now()^Math.random()*4294967296)>>>0);
     this.rng=new Rng(this.seed);this.difficulty=difficulty;this.normanStyle='balanced';this.neighbors=neighbors;this.ids=Object.keys(neighbors).map(Number);
+    // Separate seeded draw so adding a maiden does not change existing game RNG.
+    this.lady=new Rng((this.seed^0x6ce5a921)>>>0).choice(Object.keys(LADIES));
     this.human=humanChoice||this.rng.choice(SAXONS);
     let sax=this.rng.shuffle([...SAXON]);const others=this.rng.sample(SAXONS.filter(x=>x!==this.human),2);
     let normans=this.rng.sample(NORMANS,3);
@@ -320,8 +330,8 @@ export class CrownState{
     // other castles. Existing buildings and the player's own troops stay intact.
     owned.forEach(id=>{const pr=this.provinces[id];pr.owner=l;pr.castle_garrison=0;pr.castle_equipment={knights:0,catapults:0};});
     const fort=this.provinces[home];fort.home_castle=true;fort.secondary_castle=false;fort.castle_garrison=30;fort.castle_equipment={knights:0,catapults:0};
-    p.spouse='Lady Catherine';p.spouse_ally=ally;this.changeLeadership(l,.08);
+    p.spouse=this.lady;p.spouse_ally=ally;this.changeLeadership(l,.08);
     friend.alive=false;friend.home_army=EMPTY();friend.campaign_army=EMPTY();friend.campaign_province=home;this.maiden_rescue_done=true;
-    this.event('maiden_union',l,home,{ally,territories:owned.length,garrison_added:30});this.checkEnd();return owned.length;
+    this.event('maiden_union',l,home,{ally,lady:p.spouse,territories:owned.length,garrison_added:30});this.checkEnd();return owned.length;
   }
 }
