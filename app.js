@@ -31,19 +31,19 @@ function fit(str,x,y,style='small',max=660){let s=String(str);while(width(s,styl
 function wrap(str,style='body',max=610){let lines=[],current='';for(let word of String(str).split(' ')){let candidate=(current+' '+word).trim();if(width(candidate,style)>max&&current){lines.push(current);current=word;}else current=candidate;}if(current)lines.push(current);return lines;}
 function lines(items,start=1250,step=72,style='body'){let y=start;for(let line of items){let fragments=wrap(line,style,615);for(let frag of fragments){text(frag,W/2,y,style,LIGHT,'center');y+=step;} } }
 function rule(y){c.strokeStyle='#a46a38';c.lineWidth=2;c.beginPath();c.moveTo(117,y);c.lineTo(735,y);c.stroke();c.fillStyle='#8b4f26';c.beginPath();c.moveTo(426,y-8);c.lineTo(435,y);c.lineTo(426,y+8);c.lineTo(418,y);c.fill();}
-function buttonFrame(rect,active=false,enabled=true,pressed=false){
+function buttonFrame(rect,active=false,enabled=true,pressed=false,monochrome=false){
   const [x,y,x2,y2]=rect;
-  c.fillStyle=!enabled?'#c6a77c':pressed?'#b88b56':active?'#c19562':'#d3ab73';c.fillRect(x,y,x2-x,y2-y);
-  c.lineWidth=4;c.strokeStyle=enabled?'#582c18':'#a98b65';c.strokeRect(x+1,y+1,x2-x-2,y2-y-2);
-  c.lineWidth=3;c.strokeStyle=!enabled?'#d6b98c':pressed?'#80512d':'#efcc99';
+  c.fillStyle=monochrome?(!enabled?'#333333':pressed?'#292929':active?'#424242':'#3b3b3b'):(!enabled?'#c6a77c':pressed?'#b88b56':active?'#c19562':'#d3ab73');c.fillRect(x,y,x2-x,y2-y);
+  c.lineWidth=4;c.strokeStyle=monochrome?'#171717':(enabled?'#582c18':'#a98b65');c.strokeRect(x+1,y+1,x2-x-2,y2-y-2);
+  c.lineWidth=3;c.strokeStyle=monochrome?(!enabled?'#444444':pressed?'#242424':'#626262'):(!enabled?'#d6b98c':pressed?'#80512d':'#efcc99');
   c.beginPath();c.moveTo(x+7,y2-7);c.lineTo(x+7,y+7);c.lineTo(x2-7,y+7);c.stroke();
-  c.strokeStyle=!enabled?'#b39770':pressed?'#efcc99':'#80512d';
+  c.strokeStyle=monochrome?(!enabled?'#292929':pressed?'#626262':'#242424'):(!enabled?'#b39770':pressed?'#efcc99':'#80512d');
   c.beginPath();c.moveTo(x+7,y2-7);c.lineTo(x2-7,y2-7);c.lineTo(x2-7,y+7);c.stroke();
 }
-function button(key,label,rect,style='body',active=false){
+function button(key,label,rect,style='body',active=false,monochrome=false){
   buttons.push({key,rect});const [x,y,x2,y2]=rect,pressed=pressedKey===key;
-  buttonFrame(rect,active,true,pressed);
-  text(label,(x+x2)/2+(pressed?2:0),y+Math.max(1,(y2-y-fontMetrics[style].tile[1])/2)+(pressed?4:0),style,INK,'center');
+  buttonFrame(rect,active,true,pressed,monochrome);
+  text(label,(x+x2)/2+(pressed?2:0),y+Math.max(1,(y2-y-fontMetrics[style].tile[1])/2)+(pressed?4:0),style,monochrome?'#b5b5b5':INK,'center');
 }
 function header(title,sub=null){text(title,426,1013,'title',INK,'center');if(sub)text(sub,426,1091,'small',LIGHT,'center');rule(1154);}
 function status(){if(visualStatus!==null)return visualStatus;let p=state.lords[state.human];return `${MONTH[state.month-1]} ${state.year}     Gold ${p.treasury}     Income ${state.income(state.human)}`;}
@@ -346,7 +346,12 @@ function renderMap(){
     if(hold){for(const id of state.ids)Object.assign(state.provinces[id],hold.castles[id],{owner:hold.owners[id]});coloredMapKey='';}
   }
 }
-function fullScreen(file,overlay=''){c.fillStyle='#000';c.fillRect(0,0,W,H);let im=img[file];let ratio=Math.min(W/im.width,(H-220)/im.height),dw=im.width*ratio,dh=im.height*ratio,dx=(W-dw)/2,dy=(H-dh)/2;c.imageSmoothingEnabled=file==='home_castle_under_attack.png'||file==='home_castle_fallen.png'?false:true;c.drawImage(im,dx,dy,dw,dh);c.imageSmoothingEnabled=true;if(overlay==='The End'){text('The End',192,720,'title','#150a07','center');text('The End',188,716,'title','#edcf87','center');}}
+function fullScreen(file,overlay=''){c.fillStyle='#000';c.fillRect(0,0,W,H);let im=img[file];let ratio=Math.min(W/im.width,(H-220)/im.height),dw=im.width*ratio,dh=im.height*ratio,dx=(W-dw)/2,dy=(H-dh)/2;c.imageSmoothingEnabled=file==='home_castle_under_attack.png'||file==='home_castle_fallen.png'?false:true;c.drawImage(im,dx,dy,dw,dh);c.imageSmoothingEnabled=true;if(overlay==='The End'){text('The End',192,720,'title','#150a07','center');text('The End',188,716,'title','#edcf87','center');}
+  // Image scenes retain their original size and tap-anywhere navigation.
+  // The existing 220px vertical reserve leaves room for this 72px button.
+  const buttonTop=Math.round(dy+dh)+24;
+  button('scene_continue','Continue',[165,buttonTop,687,buttonTop+72],'body',false,true);
+}
 
 // An uploaded drawing is decoded locally. No image data is transmitted.
 const mapPicker=document.createElement('input');
