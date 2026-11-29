@@ -174,7 +174,8 @@ export class CrownState{
   remainingVassals(id){let p=this.provinces[id];return p.vassals_claimed?0:p.initial_vassals;}
   leadershipValue(l){return Math.max(.65,LEAD[l]+this.lords[l].leadership_bonus);}
   rank(l){return this.lords[l].leadership_tier;}
-  changeRank(l,d){let p=this.lords[l];p.leadership_tier=TIERS[clamp(TIERS.indexOf(p.leadership_tier)+d,0,7)];this.event('leadership_rank_changed',l);return p.leadership_tier;}
+  changeRank(l,d,details={}){let p=this.lords[l],previous=p.leadership_tier;p.leadership_tier=TIERS[clamp(TIERS.indexOf(previous)+d,0,7)];this.event('leadership_rank_changed',l,null,{previous,rank:p.leadership_tier,...details});return p.leadership_tier;}
+  penalizeAllyAttack(l,ally,id){const previous=this.rank(l),rank=this.changeRank(l,-1,{reason:'ally_attack',ally,target:id});if(rank!==previous)this.changeLeadership(l,-.04);return {ally,previous,rank,province:id};}
   changeLeadership(l,d){this.lords[l].leadership_bonus=clamp(this.lords[l].leadership_bonus+d,-.22,.22);this.event('leadership_adjusted',l);}
   friendly(a,b){return Boolean(b&&a!==b&&this.lords[b]&&this.lords[a].faction===this.lords[b].faction&&!this.hostilities.includes([a,b].sort().join('|')));}
   declareWar(a,b){if(this.friendly(a,b)){this.hostilities.push([a,b].sort().join('|'));this.event('alliance_broken',a,null,{enemy:b});return true;}return false;}
@@ -222,15 +223,16 @@ export class CrownState{
   }
   move(l,id,t='Stand and Fight',passage=true){let [ok,why]=this.legalMove(l,id);if(!ok)throw Error(why);let p=this.lords[l],old=p.campaign_province,pr=this.provinces[id],victim=pr.owner,peace=this.friendly(l,victim);this.last_battle_target=0;
     if(victim===l||(peace&&passage)){p.campaign_province=id;this.event(peace?'safe_passage':'march',l,id);return {ends_turn:false,text:(peace?'Safe passage through ':'Marched to ')+T[id][0]+'.'};}
+    const betrayal=Boolean(victim&&peace&&!passage&&l===this.human);
     if(victim){if((pr.home_castle||pr.secondary_castle)&&p.campaign_army.catapults<1)throw Error('A catapult is required to attack this '+(pr.home_castle?'Stronghold':'Castle'));if(peace&&!passage)this.declareWar(l,victim);}
     if(!victim){this.attackerCasualties(l,Math.min(.09,this.rng.uniform(0,.07)));p.campaign_province=id;let got=this.claimWar(id,l);return {ends_turn:true,win:true,text:`Claimed ${T[id][0]}.${got?' +'+got+' vassals.':''}`};}
     let defenders=this.defenders(id),castle=pr.home_castle||pr.secondary_castle;this.last_battle_target=id;
-    if(!COUNT(defenders)){if(castle&&p.campaign_army.catapults<1)throw Error('A catapult is required to attack this '+(pr.home_castle?'Stronghold':'Castle'));p.campaign_province=id;this.claimWar(id,l);this.event('unopposed_capture',l,id,{defender:victim,castle,won:true});return {ends_turn:true,win:true,text:`${T[id][0]} taken without resistance.`};}
+    if(!COUNT(defenders)){if(castle&&p.campaign_army.catapults<1)throw Error('A catapult is required to attack this '+(pr.home_castle?'Stronghold':'Castle'));p.campaign_province=id;this.claimWar(id,l);this.event('unopposed_capture',l,id,{defender:victim,castle,won:true});return {ends_turn:true,win:true,text:`${T[id][0]} taken without resistance.`,betrayal:betrayal?this.penalizeAllyAttack(l,victim,id):null};}
     for(let v of this.visiting(id))this.declareWar(l,v);
     let robin=this.consumeRobin(l,victim),atk=this.strength(p.campaign_army,l,t)*this.rng.uniform(.87,1.15),df=this.defensePower(id)*this.rng.uniform(.88,1.13);if(castle)df*=Math.max(1.10,1.85-.16*p.campaign_army.catapults);if(robin)df*=.74;df=Math.max(df,castle?4:.01);let win=this.rng.random()<odds(atk,df),lost=0,enemyLost=0,text='';
     if(win){lost=this.attackerCasualties(l,clamp(.055+.20*Math.pow(df/Math.max(1,atk),.70),.025,.52));enemyLost=this.defenderCasualties(id,clamp(.57+.12*Math.pow(atk/Math.max(1,df),.35),.38,.82),true);if(victim&&this.lords[victim].alive&&this.lords[victim].campaign_province===id)this.retreat(victim);if(castle&&p.campaign_army.catapults>0&&this.rng.random()<.18){this.casualties(l,'campaign',{soldiers:0,knights:0,catapults:1});lost++;}p.campaign_province=id;let got=this.claimWar(id,l);text=`${T[id][0]} captured!`+(lost?` Lost ${lost}.`:'')+(enemyLost?` Enemy lost ${enemyLost}.`:'')+(got?` +${got} vassals.`:'');}
     else{lost=this.attackerCasualties(l,clamp(.12+.28*Math.pow(df/Math.max(1,atk),.75),.08,.78));enemyLost=this.defenderCasualties(id,clamp(.16*Math.pow(atk/Math.max(1,df),.65),.08,.75));this.retreat(l);text=`Attack on ${T[id][0]} repelled.`+(lost?` Lost ${lost}.`:'')+(enemyLost?` Enemy lost ${enemyLost}.`:'');}
-    this.event('battle',l,id,{defender:victim,castle,tactic:t,robin,won:win,losses:lost,defenders_lost:enemyLost});this.checkEnd();return{ends_turn:true,text,win};
+    this.event('battle',l,id,{defender:victim,castle,tactic:t,robin,won:win,losses:lost,defenders_lost:enemyLost});this.checkEnd();return{ends_turn:true,text,win,betrayal:betrayal?this.penalizeAllyAttack(l,victim,id):null};
   }
   aiProfile(l){return AI_PROFILES[this.ai_profiles?.[l]]||M3_CONFIG;}
   aiTactic(l,id){if(!this.provinces[id].owner)return ['Stand and Fight',1];return ['Stand and Fight','Outflank','Ferocious Attack','Bombard'].map(t=>[t,this.expectedOdds(l,id,t)]).sort((a,b)=>b[1]-a[1])[0];}

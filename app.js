@@ -1,11 +1,12 @@
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
-import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=leadership-events-v1';
+import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=ally-betrayal-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
 let profileLord=null,profileReturnMode=null,visualDossiers=null,visualStatus=null;
 let secondGuideStarted=false;
 let mode='splash',state=null,options={character:null,difficulty:'easy',map:'england',randomSize:0},mapInfo=null;
+let pendingBetrayalSiege=null;
 let selected=0,pendingTarget=null,attackingAlly=false,tactic='Stand and Fight',quantity={soldiers:0,knights:0,catapults:0},wantCastle=false,selectedCastle=null;
 let transferDraft={soldiers:0,knights:0,catapults:0},transferReturnMode='conquest';
 let message='',backMode='orders',scene='',sceneReturn='orders',sceneNotice='',sceneNoticeBack='',sceneOverlay='',story=[],storyEnd='orders',pendingMaiden=null,summary=[],reportScroll=0,flashId=0,flashVisible=false,visualOwners=null,visualHorsePos=null,visualAlive=null,guide='conquest',guideTarget=0,guideTicks=0;
@@ -876,7 +877,7 @@ function ledgerEntry(r,chronicle=false){
     case 'maiden_union':text=(r.lady?'Married '+r.lady+' and united with ':'United with ')+SHORT[r.ally]+'; gained '+r.territories+' territories'+(r.garrison_added?' and '+r.garrison_added+' soldiers at '+p:'')+'.';break;
     case 'robin_pledged':text='Won Robin Hood\'s pledge.';break;
     case 'robin_aid':text='Received Robin Hood\'s aid in battle.';break;
-    case 'leadership_rank_changed':text='Leadership rank changed.';break;
+    case 'leadership_rank_changed':text=r.reason==='ally_attack'?(r.previous===r.rank?'Leadership remains '+r.rank+' after attacking '+SHORT[r.ally]+'.':'Leadership fell from '+r.previous+' to '+r.rank+' for attacking '+SHORT[r.ally]+'.'):'Leadership rank changed.';break;
     case 'leadership_adjusted':return null;
     case 'tax_robbery':text='Lost gold to robbers.';break;
     case 'province_revolt':text='Lost '+p+' to revolt.';break;
@@ -994,6 +995,11 @@ function rescueIllustrationLayout(value,im){
   const scale=Math.min(440/im.width,(bottom-top-gap-reserve)/im.height);
   const w=Math.round(im.width*scale),h=Math.round(im.height*scale);
   return {x:Math.round((W-w)/2),y:top,w,h,textTop:top+h+gap,textBottom:bottom};
+}
+function drawBetrayal(){
+  header('An Alliance Broken',reportMonth);
+  drawNoticeText(message,426,1180,1600,650);
+  button('betrayal_ok','Continue',[165,1626,687,1716]);
 }
 function drawRevolt(){
   header('A Province Revolts',reportMonth);
@@ -1115,7 +1121,7 @@ function secondGuideTap(key){
  guide='off';
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
-function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=mode==='report'?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'revolt':drawRevolt();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
+function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=mode==='report'?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'revolt':drawRevolt();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null){message=s;backMode=back;noticePortrait=face;noticeIllustration=illustration;mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=file;sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
@@ -1329,7 +1335,7 @@ function prepareMapShortcut(){
 function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){mode='setup';render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
-  if(mode==='setup'||mode==='upload_preview'||mode==='profile'||mode==='revolt')return;
+  if(mode==='setup'||mode==='upload_preview'||mode==='profile'||mode==='revolt'||mode==='betrayal')return;
   const artworkTarget=castleHitAt(x,y)||horseHitAt(x,y);
   const forestTap=!artworkTarget&&isSherwood(x,y);
   const id=artworkTarget||(!forestTap&&provinceAt(x,y));
@@ -1397,6 +1403,7 @@ function action(k){
   if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='setup';}else if(k==='upload_another')openMapPicker();else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';mode='setup';}return;}
   if(k==='notice_ok'){let back=backMode;if(back==='__story__')storyNext();else if(back==='__home_flash__')afterHomeFlash();else if(back==='__home_resume__'){pendingHomeAttack=null;resumeAi();}else if(back==='__home_defeat__'){pendingHomeAttack=null;finishReport();}else{mode=back;if(back==='move'){if(message==='Move into a bordering province')showBorderHint();else if(message.startsWith('Transfer soldiers or knights before marching'))showCorrectiveGuide('help_troops');else if(message.startsWith('You need a catapult to siege this '))showCorrectiveGuide('help_catapult');}}return;}
   if(k==='history_newer'){historyScroll=Math.max(0,historyScroll-1);return;}if(k==='history_older'){historyScroll++;return;}
+  if(k==='betrayal_ok'&&mode==='betrayal'){const art=pendingBetrayalSiege;pendingBetrayalSiege=null;if(art)sceneShow(art,'__resume_ai__');else resumeAi();return;}
   if(k==='revolt_ok'&&mode==='revolt'){selected=0;finishReport();return;}
   if(k==='report_ok'){if(state.outcome)showEnding();else enterOrders(true);return;}
   if(k==='tournament_yes'){state.tournament_pending=false;state.tournament_held=true;state.changeLeadership(state.human,.04);let r=state.changeRank(state.human,1);storyBegin([['scene','tournament_trumpets.png'],['text_top','Heralds sound their trumpets, and the lords gather before the lists.','tournament_field.png'],['scene','tournament_joust.png'],['text_top',`Before the assembled court, thou hast ridden with courage and won new renown. Thy leadership is now ${r}.`,'tournament_knight.png']]);return;}
@@ -1429,7 +1436,15 @@ function humanAttack(id,tactic,passage,showSiege){
   if(before.owners[id]){holdVisualState(before);pendingHumanFlash=id;}else{clearVisualState();pendingHumanFlash=0;}
   attackingAlly=false;pendingTarget=null;selected=0;
   const scene=Boolean(pr.home_castle||(castle&&showSiege)); // Empty secondary castles retain the quick capture path.
-  finishTurn(r.text,scene);if(scene)sceneShow((fac==='Norman'||(!fac&&!SAXON.includes(id)))?'norman_castle.png':'saxon_castle.png','__resume_ai__');
+  const art=scene?((fac==='Norman'||(!fac&&!SAXON.includes(id)))?'norman_castle.png':'saxon_castle.png'):null;
+  finishTurn(r.text,scene||Boolean(r.betrayal));
+  if(r.betrayal){
+    const b=r.betrayal;
+    pendingBetrayalSiege=art;
+    message=`Thou hast attacked thy fellow Saxon lord ${SHORT[b.ally]} at ${T[id][0]}, breaking thine alliance. Word of thy treachery spreads throughout the realm. `+(b.previous===b.rank?`Thy leadership remains ${b.rank}, the lowest rank.`:`Thy leadership has fallen from ${b.previous} to ${b.rank}.`);
+    mode='betrayal';render();return;
+  }
+  if(art)sceneShow(art,'__resume_ai__');
 }
 function completePurchase(){if(costOf()>state.lords[state.human].treasury)throw Error('Not enough gold');if(wantCastle){let id=selectedCastle,pr=state.provinces[id];if(!id||pr.owner!==state.human||pr.home_castle||pr.secondary_castle)throw Error('Choose owned land without a Stronghold or Castle');}let cost=costOf();if(COUNT(quantity))state.purchase(state.human,quantity);if(wantCastle)state.purchaseCastle(state.human,selectedCastle,true);clearQty();finishTurn(`Army purchased for ${cost} gold.`);}
 function pointerPosition(ev){const r=gameCanvas.getBoundingClientRect();return [(ev.clientX-r.left)*W/r.width,(ev.clientY-r.top)*H/r.height];}
