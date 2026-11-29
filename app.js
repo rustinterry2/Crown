@@ -433,6 +433,23 @@ mapPicker.addEventListener('change',async()=>{
  try{const land=await readMapImage(file);if(ticket!==uploadTicket)return;uploadLand=land;generateUpload();}
  catch(e){if(ticket!==uploadTicket)return;uploadError=e.message;uploadBusy=false;render();}
 });
+function uploadAcceptButton(rect){
+  const key='upload_accept',pressed=pressedKey===key;
+  const [x,y,x2,y2]=rect,cx=(x+x2)/2,cy=(y+y2)/2;
+  buttons.push({key,rect});
+  buttonFrame(rect,false,true,pressed);
+  c.save();
+  const g=c.createLinearGradient(x,y,x,y2);
+  g.addColorStop(0,pressed?'#b3854b':'#eac788');
+  g.addColorStop(.5,pressed?'#c49b5f':'#d7ae72');
+  g.addColorStop(1,pressed?'#a8763c':'#c39558');
+  c.fillStyle=g;c.fillRect(x+10,y+10,x2-x-20,y2-y-20);
+  c.strokeStyle='#80512d';c.lineWidth=3;c.strokeRect(x+16,y+16,x2-x-32,y2-y-32);
+  c.strokeStyle='#f0ce93';c.lineWidth=2;c.strokeRect(x+22,y+22,x2-x-44,y2-y-44);
+  const label='Accept Kingdom',style=width(label,'title')<=x2-x-64?'title':'name';
+  text(label,cx+(pressed?2:0),cy-fontMetrics[style].tile[1]/2+(pressed?4:0),style,INK,'center');
+  c.restore();
+}
 function renderUploadPreview(){
  c.drawImage(img['board.png'],0,0);c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
  text('Thy New Kingdom',426,111,'title',INK,'center');rule(210);
@@ -447,16 +464,15 @@ function renderUploadPreview(){
   for(const id of CASTLES){const [x,y]=m.castles[id];drawMapCastle(c,id,x,y,true,m.artScale);}
   drawSherwood(c,m.forest,m.artScale);c.restore();
   text(`${m.territoryCount} Territories - 6 Lords`,426,1070,'body',INK,'center');
-  text('The coastline and lakes are preserved.',426,1128,'small',LIGHT,'center');
-  button('upload_accept','Accept Kingdom',[122,1268,730,1358]);
+  uploadAcceptButton([122,1130,730,1310]);
  }else{
   const notice=uploadBusy?'Creating thy kingdom...':(uploadError||'Choose an image of a closed island outline.');
   let y=400;for(const line of wrap(notice,'body',615)){text(line,426,y,'body',INK,'center');y+=72;}
   if(!uploadBusy){let y=850;for(const line of wrap('Use a plain background, a contrasting closed coastline, and optional enclosed lakes.','small',615)){text(line,426,y,'small',LIGHT,'center');y+=54;}}
  }
- if(!uploadBusy&&uploadLand){MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,s.name,[122+i*206,1190,318+i*206,1258],'small',uploadSize===i));}
- if(!uploadBusy&&uploadLand)button('upload_regenerate','Regenerate Territories',[122,1368,730,1458]);
- if(!uploadBusy)button('upload_another','Upload Another Map',[122,1470,730,1560]);
+ if(!uploadBusy&&uploadLand){MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,s.name,[122+i*206,1320,318+i*206,1388],'small',uploadSize===i));}
+ if(!uploadBusy&&uploadLand)button('upload_regenerate','Regenerate Territories',[122,1398,730,1488]);
+ if(!uploadBusy)button('upload_another','Upload Another Map',[122,1498,730,1588]);
  button('upload_back','Back',[122,1620,730,1710]);
 }
 
