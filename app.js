@@ -788,7 +788,13 @@ function drawMove(){
   const p=state.lords[state.human];
   header('Move Army','Tap a bordering province above');
   text('From: '+T[p.campaign_province][0],426,1184,'name',INK,'center');
-  lines(['Field army: '+SUMMARY(p.campaign_army),'Neutral or enemy attack ends the turn','Friendly travel is free','Tap Sherwood to request Robin'],1270,61,'small');
+  // Reserve a line for the local garrison; keep the instructions and
+  // controls stationary when the army marches on or off a fortification.
+  const reserve=state.castleReserve(state.human);
+  const fort=state.provinces[p.campaign_province].home_castle?'Stronghold':'Castle';
+  text('Field army: '+SUMMARY(p.campaign_army),426,1256,'small',LIGHT,'center');
+  if(reserve)text(fort+': '+SUMMARY(reserve),426,1310,'small',LIGHT,'center');
+  lines(['Neutral or enemy attack ends the turn','Friendly travel is free','Tap Sherwood to request Robin'],1364,54,'small');
   // Keep the same slot at every location; disabled controls are not hit targets.
   button('transfer','Transfer Troops',[165,1538,687,1610],'body',false,false,state.transferHere(state.human));
   button('back','Back to Conquest',[165,1622,687,1694]);
