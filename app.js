@@ -33,18 +33,23 @@ function lines(items,start=1250,step=72,style='body'){let y=start;for(let line o
 function rule(y){c.strokeStyle='#a46a38';c.lineWidth=2;c.beginPath();c.moveTo(117,y);c.lineTo(735,y);c.stroke();c.fillStyle='#8b4f26';c.beginPath();c.moveTo(426,y-8);c.lineTo(435,y);c.lineTo(426,y+8);c.lineTo(418,y);c.fill();}
 function buttonFrame(rect,active=false,enabled=true,pressed=false,monochrome=false){
   const [x,y,x2,y2]=rect;
-  c.fillStyle=monochrome?(!enabled?'#aaaaaa':pressed?'#292929':active?'#424242':'#3b3b3b'):(!enabled?'#c6a77c':pressed?'#b88b56':active?'#c19562':'#d3ab73');c.fillRect(x,y,x2-x,y2-y);
-  c.lineWidth=4;c.strokeStyle=monochrome?(enabled?'#171717':'#777777'):(enabled?'#582c18':'#a98b65');c.strokeRect(x+1,y+1,x2-x-2,y2-y-2);
-  c.lineWidth=3;c.strokeStyle=monochrome?(!enabled?'#c4c4c4':pressed?'#242424':'#626262'):(!enabled?'#d6b98c':pressed?'#80512d':'#efcc99');
+  c.fillStyle=monochrome?(!enabled?'#aaaaaa':pressed?'#181818':active?'#2b2b2b':'#242424'):(!enabled?'#c6a77c':pressed?'#b88b56':active?'#c19562':'#d3ab73');c.fillRect(x,y,x2-x,y2-y);
+  c.lineWidth=4;c.strokeStyle=monochrome?(enabled?'#0c0c0c':'#777777'):(enabled?'#582c18':'#a98b65');c.strokeRect(x+1,y+1,x2-x-2,y2-y-2);
+  c.lineWidth=3;c.strokeStyle=monochrome?(!enabled?'#c4c4c4':pressed?'#141414':'#3b3b3b'):(!enabled?'#d6b98c':pressed?'#80512d':'#efcc99');
   c.beginPath();c.moveTo(x+7,y2-7);c.lineTo(x+7,y+7);c.lineTo(x2-7,y+7);c.stroke();
-  c.strokeStyle=monochrome?(!enabled?'#888888':pressed?'#626262':'#242424'):(!enabled?'#b39770':pressed?'#efcc99':'#80512d');
+  c.strokeStyle=monochrome?(!enabled?'#888888':pressed?'#3b3b3b':'#141414'):(!enabled?'#b39770':pressed?'#efcc99':'#80512d');
   c.beginPath();c.moveTo(x+7,y2-7);c.lineTo(x2-7,y2-7);c.lineTo(x2-7,y+7);c.stroke();
 }
 function button(key,label,rect,style='body',active=false,monochrome=false,enabled=true){
   if(enabled)buttons.push({key,rect});
   const [x,y,x2,y2]=rect,pressed=enabled&&pressedKey===key;
-  buttonFrame(rect,active,enabled,pressed,monochrome||!enabled);
-  text(label,(x+x2)/2+(pressed?2:0),y+Math.max(1,(y2-y-fontMetrics[style].tile[1])/2)+(pressed?4:0),style,!enabled?'#5f5f5f':monochrome?'#b5b5b5':INK,'center');
+  // Disabled buttons keep the parchment palette and fade into the board.
+  // They are still excluded from the hit targets above.
+  c.save();
+  if(!enabled)c.globalAlpha*=0.5;
+  buttonFrame(rect,enabled&&active,true,pressed,monochrome);
+  text(label,(x+x2)/2+(pressed?2:0),y+Math.max(1,(y2-y-fontMetrics[style].tile[1])/2)+(pressed?4:0),style,monochrome?'#858585':INK,'center');
+  c.restore();
 }
 function header(title,sub=null){text(title,426,1013,'title',INK,'center');if(sub)text(sub,426,1091,'small',LIGHT,'center');rule(1154);}
 function status(){if(visualStatus!==null)return visualStatus;let p=state.lords[state.human];return `${MONTH[state.month-1]} ${state.year}     Gold ${p.treasury}     Income ${state.income(state.human)}`;}
