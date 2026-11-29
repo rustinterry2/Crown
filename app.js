@@ -1,5 +1,5 @@
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
-import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=four-ladies-v1';
+import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=lady-shuffle-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -998,7 +998,42 @@ function showEnding(){
 function storyBegin(steps,ending='orders'){story=steps;storyEnd=ending;storyNext();}
 function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}mode=storyEnd;render();return;}let [kind,payload]=story.shift();if(kind==='text')alertText(payload,'__story__');else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}storyNext();}}
 function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(begin){const ally=state.maidenCandidate();if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
-function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
+// Randomly shuffle all four ladies once per block of four new campaigns.
+// Keep unused selections across browser reloads, and avoid a repeat at the
+// boundary between blocks. In private browsing, retain the bag in memory.
+const LADY_BAG_KEY='crown.ladyShuffle.v1';
+let ladyBag={remaining:[],last:null},ladyBagLoaded=false;
+function chooseCampaignLady(){
+  const names=Object.keys(LADIES);
+  if(!ladyBagLoaded){
+    ladyBagLoaded=true;
+    try{
+      const saved=JSON.parse(localStorage.getItem(LADY_BAG_KEY)||'null');
+      if(saved&&Array.isArray(saved.remaining)&&saved.remaining.every(n=>names.includes(n))&&
+         new Set(saved.remaining).size===saved.remaining.length&&saved.remaining.length<names.length&&
+         names.includes(saved.last)&&!saved.remaining.includes(saved.last)){
+        ladyBag={remaining:[...saved.remaining],last:saved.last};
+      }
+    }catch(_){}
+  }
+  if(!ladyBag.remaining.length){
+    ladyBag.remaining=[...names];
+    for(let i=ladyBag.remaining.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [ladyBag.remaining[i],ladyBag.remaining[j]]=[ladyBag.remaining[j],ladyBag.remaining[i]];
+    }
+    // Keep the next choice random among the other three across bag boundaries.
+    if(ladyBag.remaining[0]===ladyBag.last){
+      const j=1+Math.floor(Math.random()*(names.length-1));
+      [ladyBag.remaining[0],ladyBag.remaining[j]]=[ladyBag.remaining[j],ladyBag.remaining[0]];
+    }
+  }
+  const lady=ladyBag.remaining.shift();
+  ladyBag.last=lady;
+  try{localStorage.setItem(LADY_BAG_KEY,JSON.stringify(ladyBag));}catch(_){}
+  return lady;
+}
+function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:chooseCampaignLady()});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}
 function finishTurn(msg,defer=false){

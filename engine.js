@@ -128,11 +128,11 @@ function reinforcement(g,l,config,danger){
 }
 
 export class CrownState{
-  constructor({seed,difficulty='easy',humanChoice=null,neighbors=ENGLAND}={}){
+  constructor({seed,difficulty='easy',humanChoice=null,neighbors=ENGLAND,ladyChoice=null}={}){
     this.seed=seed??((Date.now()^Math.random()*4294967296)>>>0);
     this.rng=new Rng(this.seed);this.difficulty=difficulty;this.normanStyle='balanced';this.neighbors=neighbors;this.ids=Object.keys(neighbors).map(Number);
     // Separate seeded draw so adding a maiden does not change existing game RNG.
-    this.lady=new Rng((this.seed^0x6ce5a921)>>>0).choice(Object.keys(LADIES));
+    this.lady=Object.hasOwn(LADIES,ladyChoice)?ladyChoice:new Rng((this.seed^0x6ce5a921)>>>0).choice(Object.keys(LADIES));
     this.human=humanChoice||this.rng.choice(SAXONS);
     let sax=this.rng.shuffle([...SAXON]);const others=this.rng.sample(SAXONS.filter(x=>x!==this.human),2);
     let normans=this.rng.sample(NORMANS,3);
