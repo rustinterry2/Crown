@@ -470,9 +470,9 @@ function renderUploadPreview(){
   let y=400;for(const line of wrap(notice,'body',615)){text(line,426,y,'body',INK,'center');y+=72;}
   if(!uploadBusy){let y=850;for(const line of wrap('Use a plain background, a contrasting closed coastline, and optional enclosed lakes.','small',615)){text(line,426,y,'small',LIGHT,'center');y+=54;}}
  }
- if(!uploadBusy&&uploadLand){MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,s.name,[122+i*206,1320,318+i*206,1388],'small',uploadSize===i));}
- if(!uploadBusy&&uploadLand)button('upload_regenerate','Regenerate Territories',[122,1398,730,1488]);
- if(!uploadBusy)button('upload_another','Upload Another Map',[122,1498,730,1588]);
+ if(!uploadBusy&&uploadLand){MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,s.name,[122+i*206,1320,318+i*206,1410],'small',uploadSize===i));}
+ if(!uploadBusy&&uploadLand)button('upload_regenerate','Regenerate Territories',[122,1420,730,1510]);
+ if(!uploadBusy)button('upload_another','Upload Another Map',[122,1520,730,1610]);
  button('upload_back','Back',[122,1620,730,1710]);
 }
 
