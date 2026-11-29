@@ -724,8 +724,14 @@ function drawRead(){
   button('back','Back to Orders',[165,1644,687,1716]);
 }
 function drawConquest(){let p=state.lords[state.human],r=state.castleReserve(state.human);header('Seek Conquest',status());lines([`At: ${T[p.campaign_province][0]}`,`${r&& !state.provinces[p.campaign_province].home_castle?'Castle':'Stronghold'}: ${SUMMARY(r||p.home_army)}`,`Field: ${SUMMARY(p.campaign_army)}`,`Robin: ${p.robin_uses_remaining} times left${state.robin_pending?' - Pledged':''}`],1188,63,'small');button('transfer','Transfer Troops',[165,1460,687,1532],'body',false,false,state.transferHere(state.human));button('move','Move Army',[165,1540,687,1612]);button('robin','See Robin',[165,1620,687,1692]);button('back','Back',[165,1700,687,1772]);}
-function drawArmy(){let p=state.lords[state.human];header('Build Army',`Treasury: ${p.treasury} gold  /  Income: ${state.income(state.human)}`);[['soldiers','Soldiers',1],['knights','Knights',8],['catapults','Catapults',15],['castle','Castle',20]].forEach(([u,label,cost],i)=>{let y=1180+i*74;text(`${label}  ${cost} g`,123,y+6,'body',INK);text(u==='castle'?+(wantCastle):quantity[u],550,y+7,'body',INK,'right');button('minus:'+u,'-',[577,y,638,y+62]);button('plus:'+u,'+',[662,y,724,y+62]);});text('Field troops: '+SUMMARY(p.campaign_army),426,1474,'small',INK,'center');text('Stronghold: '+SUMMARY(p.home_army),426,1528,'small',INK,'center');let cost=costOf();text(`Total: ${cost}   Remaining: ${Math.max(0,p.treasury-cost)}`,426,1582,'small',INK,'center');button('buy','Confirm Purchase',[165,1634,687,1699]);button('back','Back',[165,1710,687,1775]);}
-function drawCastlePick(){header('Place Thy Castle','Tap owned land without fortifications');text(selectedCastle?T[selectedCastle][0]:'None selected',426,1262,'name',INK,'center');lines(['Castle cost: 20 gold','Includes a 10 soldier garrison','This purchase ends your turn'],1382,70,'small');button('build_confirm','Confirm Purchase',[165,1598,687,1670]);button('back','Cancel',[165,1678,687,1750]);}
+function validCastleSite(game,id){
+  const pr=game.provinces[id];
+  return Boolean(pr&&pr.owner===game.human&&!pr.home_castle&&!pr.secondary_castle);
+}
+function hasCastleSite(game){return game.ids.some(id=>validCastleSite(game,id));}
+function canConfirmPurchase(){const cost=costOf();return cost>0&&cost<=state.lords[state.human].treasury&&(!wantCastle||hasCastleSite(state));}
+function drawArmy(){let p=state.lords[state.human];header('Build Army',`Treasury: ${p.treasury} gold  /  Income: ${state.income(state.human)}`);[['soldiers','Soldiers',1],['knights','Knights',8],['catapults','Catapults',15],['castle','Castle',20]].forEach(([u,label,cost],i)=>{let y=1180+i*74;text(`${label}  ${cost} g`,123,y+6,'body',INK);text(u==='castle'?+(wantCastle):quantity[u],550,y+7,'body',INK,'right');button('minus:'+u,'-',[577,y,638,y+62],'body',false,false,u==='castle'?wantCastle:quantity[u]>0);button('plus:'+u,'+',[662,y,724,y+62],'body',false,false,p.treasury-costOf()>=cost&&(u!=='castle'||(!wantCastle&&hasCastleSite(state))));});text('Field troops: '+SUMMARY(p.campaign_army),426,1474,'small',INK,'center');text('Stronghold: '+SUMMARY(p.home_army),426,1528,'small',INK,'center');let cost=costOf();text(`Total: ${cost}   Remaining: ${Math.max(0,p.treasury-cost)}`,426,1582,'small',INK,'center');button('buy','Confirm Purchase',[165,1634,687,1699],'body',false,false,canConfirmPurchase());button('back','Back',[165,1710,687,1775]);}
+function drawCastlePick(){header('Place Thy Castle','Tap owned land without fortifications');text(selectedCastle?T[selectedCastle][0]:'None selected',426,1262,'name',INK,'center');lines(['Castle cost: 20 gold','Includes a 10 soldier garrison','This purchase ends your turn'],1382,70,'small');button('build_confirm','Confirm Purchase',[165,1598,687,1670],'body',false,false,canConfirmPurchase()&&validCastleSite(state,selectedCastle));button('back','Cancel',[165,1678,687,1750]);}
 // A signed draft represents the net number moving from castle to field.
 // Positive values go right; negative values go left. No engine state is
 // changed until the player confirms.
@@ -1002,9 +1008,63 @@ function drawInvitation(maiden){
 function drawAi(){header('The Lords\' Turns',status());lines([aiMessage||'The other lords prepare their orders.'],1260,70,'small');}
 // The engine starts at turn zero: the second human turn is turn one.
 const SECOND_GUIDE_TARGETS={build:'army',buy_soldiers:'plus:soldiers',buy_confirm:'buy'};
+const isCorrectiveGuide=()=>guide==='help_troops'||guide==='help_catapult';
+// Derive each next step from the actual army, reserves and treasury rather
+// than sending the player toward a disabled control or an illegal move.
+function correctiveGuideTarget(){
+  if(!isCorrectiveGuide()||!state)return null;
+  const p=state.lords[state.human],cat=guide==='help_catapult',r=state.castleReserve(state.human);
+  const has=a=>Boolean(a&&(cat?a.catapults>0:a.soldiers+a.knights>0));
+  if(has(p.campaign_army))return null;
+  const local=has(r),home=has(p.home_army);
+  const returnHome=p.campaign_province!==p.home_province&&state.legalMove(state.human,p.home_province)[0];
+  const canBuy=p.treasury>=(cat?PRICES.catapults:PRICES.soldiers);
+  const canRecruit=canBuy&&(p.campaign_province===p.home_province||returnHome);
+  if(mode==='transfer'){
+    const u=cat?'catapults':r?.soldiers>0?'soldiers':'knights';
+    const staged=cat?transferDraft.catapults>0:p.campaign_army.soldiers+transferDraft.soldiers+p.campaign_army.knights+transferDraft.knights>0;
+    return staged?{key:'transfer_confirm'}:local?{key:'transfer_right:'+u}:{key:'back'};
+  }
+  if(mode==='army'){
+    if(local||home)return {key:'back'};
+    const u=cat?'catapults':'soldiers';
+    if(cat?quantity.catapults>0:quantity.soldiers+quantity.knights>0)return {key:'buy'};
+    return canRecruit?{key:'plus:'+u}:null;
+  }
+  if(mode==='move'){
+    if(local)return {key:'transfer'};
+    if(home&&returnHome)return {province:p.home_province};
+    return canRecruit?{key:'back'}:null;
+  }
+  if(mode==='conquest'){
+    if(local)return {key:'transfer'};
+    if(home&&returnHome)return {key:'move'};
+    return canRecruit?{key:'back'}:null;
+  }
+  if(mode==='orders'){
+    if(local||(home&&returnHome))return {key:'conquest'};
+    return canRecruit?{key:'army'}:null;
+  }
+  return null;
+}
+function showCorrectiveGuide(kind){guide=kind;guideTarget=0;guideTicks=0;}
+function movementNotice(why){
+  if(why==='The army is already there'||why==='Choose a territory'){render();return;}
+  const p=state.lords[state.human],r=state.castleReserve(state.human);
+  if(why==='Transfer soldiers or knights before marching'){
+    const local=r&&(r.soldiers+r.knights>0);
+    const extra=local?'':p.campaign_province===p.home_province&&p.treasury>=PRICES.soldiers?' Recruit soldiers at Build Army first.':' Thy army needs soldiers or knights at its present location.';
+    alertText(why+extra,'move');return;
+  }
+  if(why.startsWith('You need a catapult to siege this ')){
+    const extra=r?.catapults>0?' Transfer one from thy garrison.':p.home_army.catapults>0?' A catapult awaits at thy Stronghold.':' A catapult costs '+PRICES.catapults+' gold at Build Army.';
+    alertText(why+'.'+extra,'move');return;
+  }
+  alertText(why,'move');
+}
 function startSecondGuide(){
  if(mode==='orders'&&state?.turn===1&&!secondGuideStarted){
-   secondGuideStarted=true;guide='build';guideTicks=0;
+   secondGuideStarted=true;if(!isCorrectiveGuide()){guide='build';guideTicks=0;}
  }
 }
 function secondGuideTap(key){
@@ -1017,7 +1077,7 @@ function secondGuideTap(key){
  // Confirm finishes the tutorial; any unrelated button dismisses it for this turn.
  guide='off';
 }
-function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);let x,y;if(guide==='province'||guide==='border_hint'){let pt=mapInfo?.type==='random'?mapInfo.horses[guideTarget]:HORSES[guideTarget];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
+function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
 function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=mode==='report'?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null){message=s;backMode=back;noticePortrait=face;noticeIllustration=illustration;mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=file;sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
@@ -1164,7 +1224,7 @@ function showBorderHint(){
   guideTicks=0;
 }
 function guideTap(key){
-  if(guide==='off')return;
+  if(guide==='off'||isCorrectiveGuide())return;
   // Keep guiding toward confirmation while the player adjusts the draft.
   if(mode==='transfer'&&key.startsWith('transfer_')&&key!=='transfer_confirm'){
     if(guide==='confirm'||(guide==='plus'&&key==='transfer_right:soldiers')){
@@ -1192,7 +1252,7 @@ function visitRobin(returnTo){
   try{
     state.useRobin();
     sceneShow('robin_sherwood.png',returnTo,'Robin pledges aid: My archers shall join thee, my lord, and weaken thy foes in thy next battle.',returnTo);
-  }catch(e){alertText(e.message,returnTo,'Robin Hood');}
+  }catch(e){alertText(e.message==='Robin cannot help again'?'My lord, I have given thee all the aid I can. My men can help thee no more.':e.message,returnTo,'Robin Hood');}
 }
 // A home castle always deserves Battle Orders, even when its garrison is empty.
 function needsBattleOrders(game,id){
@@ -1262,12 +1322,14 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
     action('back');
     if(id===from){render();return;}
   }
+  // A harmless tap on the current location should not interrupt navigation.
+  if(['orders','conquest','move','history','accounts','army','transfer'].includes(mode)&&id===state.lords[state.human].campaign_province){render();return;}
   // Navigate to Move Army only from screens that can be safely left.
   if(!prepareMapShortcut())return;
   if(mode==='read'){selected=id;render();return;}
   if(mode==='castle_pick'){selected=id;selectedCastle=id;render();return;}
   if(mode==='move'){
-    let [ok,why]=state.legalMove(state.human,id);if(!ok){alertText(why,'move');return;}if(guide==='border_hint'){guide='off';guideTarget=0;}else if(guide==='province'&&guideTarget===id)guide='off';
+    let [ok,why]=state.legalMove(state.human,id);if(!ok){movementNotice(why);return;}if(isCorrectiveGuide()&&!(guide==='help_catapult'&&id===state.lords[state.human].home_province)){guide='off';guideTarget=0;}if(guide==='border_hint'){guide='off';guideTarget=0;}else if(guide==='province'&&guideTarget===id)guide='off';
     pendingTarget=id;selected=id;attackingAlly=false;
     const pr=state.provinces[id],owner=pr.owner;
     if(owner===state.human){state.move(state.human,id);render();return;}
@@ -1284,7 +1346,7 @@ function action(k){
   if(k.startsWith('profile:')&&state&&mode!=='setup'&&mode!=='ai_phase'){const lord=k.slice(8);if(characterDetails(state,lord)){profileLord=lord;profileReturnMode=mode;mode='profile';}return;}
   if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;openMapPicker();}else if(k==='setup_map:random'){options.randomSize=options.map==='random'?(options.randomSize+1)%MAP_SIZES.length:0;options.map='random';}else if(k.startsWith('setup_map:'))options.map=k.split(':')[1];else if(k==='setup_begin')startCampaign();return;}
   if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='setup';}else if(k==='upload_another')openMapPicker();else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';mode='setup';}return;}
-  if(k==='notice_ok'){let back=backMode;if(back==='__story__')storyNext();else if(back==='__home_flash__')afterHomeFlash();else if(back==='__home_resume__'){pendingHomeAttack=null;resumeAi();}else if(back==='__home_defeat__'){pendingHomeAttack=null;finishReport();}else{mode=back;if(back==='move'&&message==='Move into a bordering province')showBorderHint();}return;}
+  if(k==='notice_ok'){let back=backMode;if(back==='__story__')storyNext();else if(back==='__home_flash__')afterHomeFlash();else if(back==='__home_resume__'){pendingHomeAttack=null;resumeAi();}else if(back==='__home_defeat__'){pendingHomeAttack=null;finishReport();}else{mode=back;if(back==='move'){if(message==='Move into a bordering province')showBorderHint();else if(message.startsWith('Transfer soldiers or knights before marching'))showCorrectiveGuide('help_troops');else if(message.startsWith('You need a catapult to siege this '))showCorrectiveGuide('help_catapult');}}return;}
   if(k==='history_newer'){historyScroll=Math.max(0,historyScroll-1);return;}if(k==='history_older'){historyScroll++;return;}
   if(k==='report_ok'){if(state.outcome)showEnding();else enterOrders(true);return;}
   if(k==='tournament_yes'){state.tournament_pending=false;state.tournament_held=true;state.changeLeadership(state.human,.04);let r=state.changeRank(state.human,1);storyBegin([['scene','tournament_trumpets.png'],['text_top','Heralds sound their trumpets, and the lords gather before the lists.','tournament_field.png'],['scene','tournament_joust.png'],['text_top',`Before the assembled court, thou hast ridden with courage and won new renown. Thy leadership is now ${r}.`,'tournament_knight.png']]);return;}
@@ -1299,16 +1361,16 @@ function action(k){
     changeTransferDraft(r,state.lords[state.human].campaign_army,transferDraft,u,k.startsWith('transfer_right:')?1:-1);
     guideTap(k);return;
   }
-  if(k.startsWith('minus:')||k.startsWith('plus:')){let sign=k.startsWith('plus:')?1:-1,u=k.split(':')[1];if(u==='castle'){if(sign<0)wantCastle=false;else if(state.lords[state.human].treasury>=costOf()+20)wantCastle=true;return;}let step=u==='soldiers'?5:1;if(mode==='army'){let available=state.lords[state.human].treasury-costOf();if(sign>0)quantity[u]+=Math.max(0,Math.min(step,Math.floor(available/PRICES[u])));else quantity[u]=Math.max(0,quantity[u]-step);}return;}
-  if(k==='buy'){if(costOf()<=0)throw Error('Choose soldiers, knights, catapults or a castle');if(costOf()>state.lords[state.human].treasury)throw Error('Not enough gold');if(wantCastle){mode='castle_pick';selected=0;selectedCastle=null;return;}completePurchase();return;}
-  if(k==='build_confirm'){completePurchase();return;}
+  if(k.startsWith('minus:')||k.startsWith('plus:')){let sign=k.startsWith('plus:')?1:-1,u=k.split(':')[1];if(u==='castle'){if(sign<0)wantCastle=false;else if(!wantCastle&&state.lords[state.human].treasury>=costOf()+20&&hasCastleSite(state))wantCastle=true;return;}let step=u==='soldiers'?5:1;if(mode==='army'){let available=state.lords[state.human].treasury-costOf();if(sign>0)quantity[u]+=Math.max(0,Math.min(step,Math.floor(available/PRICES[u])));else quantity[u]=Math.max(0,quantity[u]-step);}return;}
+  if(k==='buy'){if(!canConfirmPurchase())return;if(wantCastle){mode='castle_pick';selected=0;selectedCastle=null;return;}completePurchase();return;}
+  if(k==='build_confirm'){if(canConfirmPurchase()&&validCastleSite(state,selectedCastle))completePurchase();return;}
   if(k==='transfer'&&(mode==='conquest'||mode==='move')){if(!state.transferHere(state.human))return;guideTap(k);transferReturnMode=mode;mode='transfer';resetTransferDraft();return;}
-  if(k==='transfer_confirm'&&mode==='transfer'){confirmTransfer(state,state.human,transferDraft);guideTap(k);resetTransferDraft();mode=transferReturnMode;transferReturnMode='conquest';return;}
+  if(k==='transfer_confirm'&&mode==='transfer'){confirmTransfer(state,state.human,transferDraft);guideTap(k);resetTransferDraft();mode=transferReturnMode;transferReturnMode='conquest';if(isCorrectiveGuide()){const army=state.lords[state.human].campaign_army;if(guide==='help_catapult'?army.catapults>0:army.soldiers+army.knights>0){guide=mode==='conquest'?'move':'off';guideTarget=0;}}return;}
   if(k==='move'){guideTap(k);mode='move';selected=0;return;}
   if(k==='robin'){visitRobin('conquest');return;}
   if(k.startsWith('tactic:')){tactic=k.split(':').slice(1).join(':');return;}
   if(k==='pass_safe'){state.move(state.human,pendingTarget,'Stand and Fight',true);mode='move';selected=pendingTarget;pendingTarget=null;return;}
-  if(k==='pass_attack'){attackingAlly=true;if(!needsBattleOrders(state,pendingTarget)){humanAttack(pendingTarget,'Stand and Fight',false,false);return;}mode='battle';tactic='Stand and Fight';return;}
+  if(k==='pass_attack'){const pr=state.provinces[pendingTarget];if((pr.home_castle||pr.secondary_castle)&&state.lords[state.human].campaign_army.catapults<1){action('back');movementNotice('You need a catapult to siege this '+(pr.home_castle?'Stronghold':'Castle'));return;}attackingAlly=true;if(!needsBattleOrders(state,pendingTarget)){humanAttack(pendingTarget,'Stand and Fight',false,false);return;}mode='battle';tactic='Stand and Fight';return;}
   if(k==='fight'){humanAttack(pendingTarget,tactic,!attackingAlly,true);return;}
 }
 function humanAttack(id,tactic,passage,showSiege){
