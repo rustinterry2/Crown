@@ -1,9 +1,9 @@
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
-import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES} from './engine.js?v=realm-sizes-v2';
+import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES} from './engine.js?v=norman-reserve-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
-let profileLord=null,profileReturnMode=null;
+let profileLord=null,profileReturnMode=null,visualDossiers=null,visualStatus=null;
 let secondGuideStarted=false;
 let mode='splash',state=null,options={character:null,difficulty:'easy',map:'england',randomSize:0},mapInfo=null;
 let selected=0,pendingTarget=null,attackingAlly=false,tactic='Stand and Fight',quantity={soldiers:0,knights:0,catapults:0},wantCastle=false,selectedCastle=null;
@@ -46,7 +46,7 @@ function button(key,label,rect,style='body',active=false){
   text(label,(x+x2)/2+(pressed?2:0),y+Math.max(1,(y2-y-fontMetrics[style].tile[1])/2)+(pressed?4:0),style,INK,'center');
 }
 function header(title,sub=null){text(title,426,1013,'title',INK,'center');if(sub)text(sub,426,1091,'small',LIGHT,'center');rule(1154);}
-function status(){let p=state.lords[state.human];return `${MONTH[state.month-1]} ${state.year}     Gold ${p.treasury}     Income ${state.income(state.human)}`;}
+function status(){if(visualStatus!==null)return visualStatus;let p=state.lords[state.human];return `${MONTH[state.month-1]} ${state.year}     Gold ${p.treasury}     Income ${state.income(state.human)}`;}
 function portraitPath(l){
   // Story characters have dedicated artwork; never silently substitute Robin.
   if(l==='Lady Catherine')return img['lady_catherine.png'];
@@ -133,7 +133,7 @@ const artScale=()=>mapInfo?.artScale||1;
 const HORSE_SCALE=1.6,HORSE_HALF_W=26,HORSE_HALF_H=20;
 function horse(x,y,isHuman=false){
   c.save();c.translate(Math.round(x-25.6*artScale()),Math.round(y-20*artScale()));c.scale(artScale(),artScale());
-  c.fillStyle=isHuman?'#505050':'#14110f';
+  c.fillStyle=isHuman?'#14110f':'#505050';
   for(let py=0;py<HORSE_B.length;py++){
     const row=HORSE_B[py];
     for(let px=0;px<row.length;px++)if(row[px]==='#'){
@@ -309,9 +309,11 @@ function captureVisualState(){
     alive:Object.fromEntries(Object.entries(state.lords).map(([n,p])=>[n,p.alive]))};
 }
 function holdVisualState(snapshot){
+  visualDossiers=snapshot.dossiers||null;visualStatus=snapshot.status||null;
   visualOwners=snapshot.owners;visualCastles=snapshot.castles;visualHorsePos=snapshot.horses;visualAlive=snapshot.alive;coloredMapKey='';
 }
 function clearVisualState(){
+  visualDossiers=null;visualStatus=null;
   visualOwners=null;visualCastles=null;visualHorsePos=null;visualAlive=null;coloredMapKey='';
 }
 function renderMap(){
@@ -587,19 +589,24 @@ const CHARACTER_FLAVOR={
  'Reginald Front-de-Boeuf':'A stern lord who rules through strength and fear.'
 };
 function characterRecord(game,lord){
- const record={wins:0,losses:0,conquests:0,defeated:0,castles:0};
+ const record={wins:0,losses:0,unopposedWins:0,unopposedLosses:0,conquests:0,defeated:0,castles:0};
  for(const e of game.ledger){
    if(e.action==='battle'){
      if(e.lord===lord){if(e.won)record.wins++;else record.losses++;}
      else if(e.defender===lord){if(e.won)record.losses++;else record.wins++;}
+   }
+   if(e.action==='unopposed_capture'){
+     if(e.lord===lord)record.unopposedWins++;
+     else if(e.defender===lord)record.unopposedLosses++;
    }
    if(e.lord!==lord)continue;
    if(e.action==='claim')record.conquests++;
    if(e.action==='lord_defeated')record.defeated++;
    if(e.action==='build_castle')record.castles++;
  }
- // Unopposed claims are conquests, not battles. Renown is earned, not AI ability.
- const points=record.wins+2*record.defeated+Math.floor(record.conquests/3);
+ // Neutral claims are conquests only; hostile unopposed captures are victories,
+ // counted separately from actual combat. Renown is not AI ability.
+ const points=record.wins+record.unopposedWins+2*record.defeated+Math.floor(record.conquests/3);
  const tiers=['Unproven','Noted','Renowned','Formidable','Feared','Legendary'];
  const thresholds=[0,2,5,9,14,21];
  record.reputation=tiers[thresholds.reduce((idx,threshold,i)=>points>=threshold?i:idx,0)];
@@ -627,7 +634,8 @@ function characterDetails(game,lord){
    ['Relationship',own?'Thy lord':game.friendly(game.human,lord)?'Ally':'Enemy'],
    ['Territories held',game.territoryCount(lord)+' of '+game.ids.length],
    ['Territories conquered',r.conquests],['Castles built',r.castles],
-   ['Battles won / lost',r.wins+' / '+r.losses],['Lords defeated',r.defeated],
+   ['Victories / defeats',(r.wins+r.unopposedWins)+' / '+(r.losses+r.unopposedLosses)],
+   ['Unopposed wins / losses',r.unopposedWins+' / '+r.unopposedLosses],['Lords defeated',r.defeated],
    ['Vassals recruited',p.vassals_recruited_total],['Troops lost',p.troops_lost_total]
  ];
  if(p.spouse)rows.push(['Spouse',p.spouse]);
@@ -640,7 +648,7 @@ function profileFit(value,x,y,style,max,ink=INK,align='center'){
  c.save();c.translate(x,y);c.scale(scale,scale);text(s,0,0,style,ink,align);c.restore();
 }
 function drawCharacterProfile(){
- const details=characterDetails(state,profileLord);
+ const details=visualDossiers?.[profileLord]||characterDetails(state,profileLord);
  if(!details)return;
  c.drawImage(img['board.png'],0,0);
  c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);
@@ -665,7 +673,7 @@ function drawCharacterProfile(){
  button('profile_back','Back',[165,1640,687,1720]);
 }
 
-function drawOrders(){header('Your orders?',status());[['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1484],['history','Chronicle',1570]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+82]));drawPortrait(state.human,[565,1140,751,1350]);text('Leadership',658,1396,'small',LIGHT,'center');text(state.rank(state.human),658,1450,'small',INK,'center');let p=state.lords[state.human];if(p.spouse){drawPortrait('Lady Catherine',[565,1494,751,1704]);text(`${SHORT[state.human]} of ${T[p.home_province][0]}`,285,1697,'small',INK,'center');}else fit(`${SHORT[state.human]} of ${T[p.home_province][0]}  /  Robin: ${p.robin_uses_remaining}`,426,1690);}
+function drawOrders(){header('Your orders?',status());[['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1484],['history','Chronicle',1570]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+82]));let p=state.lords[state.human],dy=p.spouse?0:30;drawPortrait(state.human,[565,1140+dy,751,1350+dy]);text('Leadership',658,1396+dy,'small',LIGHT,'center');text(state.rank(state.human),658,1450+dy,'small',INK,'center');if(p.spouse){drawPortrait('Lady Catherine',[565,1494,751,1704]);text(`${SHORT[state.human]} of ${T[p.home_province][0]}`,285,1697,'small',INK,'center');}else fit(`${SHORT[state.human]} of ${T[p.home_province][0]}  /  Robin: ${p.robin_uses_remaining}`,426,1690);}
 function drawRead(){
   header('Read Map','Tap any territory above');
   if(selected===-1){
@@ -791,7 +799,7 @@ function ledgerEntry(r,chronicle=false){
     case 'purchase_troops':text='Recruited '+unitList(r.units)+' for '+r.cost+' gold.';break;
     case 'transfer':if(chronicle)return null;text='Moved '+unitList(r.units)+(r.direction==='out'?' to the field':' into the '+(r.fortification||(state.provinces[r.province]?.home_castle?'Stronghold':'Castle')))+' at '+p+'.';break;
     case 'build_castle':text='Built a castle at '+p+'.';break;
-    case 'monthly_tax':if(chronicle&&r.lord!==state.human)return null;text='Received '+r.received+' gold in taxes (treasury '+r.balance+').';break;
+    case 'monthly_tax':if(r.lord!==state.human)return null;text='Received '+r.received+' gold in taxes (treasury '+r.balance+').';break;
     case 'alliance_broken':text='Broke alliance with '+SHORT[r.enemy]+'.';break;
     case 'maiden_union':text='United with '+SHORT[r.ally]+'; gained '+r.territories+' territories'+(r.garrison_added?' and '+r.garrison_added+' soldiers at '+p:'')+'.';break;
     case 'robin_pledged':text='Won Robin Hood\'s pledge.';break;
@@ -1018,6 +1026,9 @@ function nextAiStep(){
     const l=queue[queueIndex++],home=state.lords[state.human].home_province;
     if(!state.lords[l].alive){setTimeout(loop,0);return;}
     const before=captureVisualState(),offset=state.ledger.length;
+    // Hold the dossier and header at the same moment as the pre-battle map.
+    // Do not expose a resolved siege before the warning/flash concludes.
+    if(l!==state.human){before.dossiers=Object.fromEntries(Object.keys(state.lords).map(n=>[n,characterDetails(state,n)]));before.status=status();}
     const msg=state.aiOne(l),events=state.ledger.slice(offset);
     const attack=events.find(e=>e.action==='battle'||e.action==='unopposed_capture');
     const target=attack?.province;

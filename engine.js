@@ -77,7 +77,7 @@ function reachableTargets(g,l){
 }
 function reinforcement(g,l,config,danger){
  const p=g.lords[l],a=p.campaign_army;
- if(p.campaign_province!==p.home_province||danger>=.45||p.home_army.soldiers<(config.zero?0:7))return null;
+ if(p.campaign_province!==p.home_province||danger>=.45||p.home_army.soldiers<(p.faction==='Norman'?20:config.zero?0:7))return null;
  const budget=config.budget?Math.min(65,Math.max(0,p.treasury)):Math.min(25,Math.max(0,p.treasury-3));if(budget<5)return null;
  const candidates=reachableTargets(g,l);
  // A goal is reachable through owned/allied/unfortified neutral land; hostile
@@ -134,6 +134,8 @@ export class CrownState{
     }
     this.convertedLords=this.rng.sample(others,{easy:0,medium:1,hard:2}[difficulty]);
     this.convertedLords.forEach(n=>this.lords[n].faction='Norman');
+    // Reserve policy follows current faction, including converted Saxons.
+    for(const p of Object.values(this.lords))if(p.faction==='Norman')p.home_army.soldiers+=20;
     this.norman_home_ids=CASTLES.filter(p=>this.lords[assignments[p]].faction==='Norman');
     this.maiden_rescue_done=difficulty==='hard';this.robin_pending=false;this.tournament_pending=false;this.tournament_held=false;this.outcome=null;this.last_result='';this.last_taxes={};this.last_battle_target=0;this.hostilities=[];this.ai_goals={};this.norman_rivalry_emerged=false;
     this.colors={[this.human]:[132,172,255]};
@@ -174,6 +176,7 @@ export class CrownState{
     let from=direction==='out'?r:p.campaign_army,to=direction==='out'?p.campaign_army:r;
     if(!U.some(u=>units[u]>0))throw Error('Choose some troops to transfer');
     for(let u of U){if(!Number.isInteger(units[u]||0)||units[u]<0||units[u]>from[u])throw Error('Not enough '+u+' to transfer');}
+    if(p.faction==='Norman'&&direction==='out'&&p.campaign_province===p.home_province&&(units.soldiers||0)>Math.max(0,p.home_army.soldiers-20))throw Error('Norman Strongholds must retain 20 soldiers when possible');
     for(let u of U){from[u]-=units[u];to[u]+=units[u];}
     if(p.campaign_province!==p.home_province){let pr=this.provinces[p.campaign_province];pr.castle_garrison=r.soldiers;pr.castle_equipment={knights:r.knights,catapults:r.catapults};}
     this.event('transfer',l,p.campaign_province,{direction,units:{...units},fortification:this.provinces[p.campaign_province].home_castle?'Stronghold':'Castle'});
@@ -207,7 +210,7 @@ export class CrownState{
     if(victim){if((pr.home_castle||pr.secondary_castle)&&p.campaign_army.catapults<1)throw Error('A catapult is required to attack this '+(pr.home_castle?'Stronghold':'Castle'));if(peace&&!passage)this.declareWar(l,victim);}
     if(!victim){this.attackerCasualties(l,Math.min(.09,this.rng.uniform(0,.07)));p.campaign_province=id;let got=this.claimWar(id,l);return {ends_turn:true,win:true,text:`Claimed ${T[id][0]}.${got?' +'+got+' vassals.':''}`};}
     let defenders=this.defenders(id),castle=pr.home_castle||pr.secondary_castle;this.last_battle_target=id;
-    if(!COUNT(defenders)){if(castle&&p.campaign_army.catapults<1)throw Error('A catapult is required to attack this '+(pr.home_castle?'Stronghold':'Castle'));p.campaign_province=id;this.claimWar(id,l);this.event('unopposed_capture',l,id);return {ends_turn:true,win:true,text:`${T[id][0]} taken without resistance.`};}
+    if(!COUNT(defenders)){if(castle&&p.campaign_army.catapults<1)throw Error('A catapult is required to attack this '+(pr.home_castle?'Stronghold':'Castle'));p.campaign_province=id;this.claimWar(id,l);this.event('unopposed_capture',l,id,{defender:victim,castle,won:true});return {ends_turn:true,win:true,text:`${T[id][0]} taken without resistance.`};}
     for(let v of this.visiting(id))this.declareWar(l,v);
     let robin=this.consumeRobin(l,victim),atk=this.strength(p.campaign_army,l,t)*this.rng.uniform(.87,1.15),df=this.defensePower(id)*this.rng.uniform(.88,1.13);if(castle)df*=Math.max(1.10,1.85-.16*p.campaign_army.catapults);if(robin)df*=.74;df=Math.max(df,castle?4:.01);let win=this.rng.random()<odds(atk,df),lost=0,enemyLost=0,text='';
     if(win){lost=this.attackerCasualties(l,clamp(.055+.20*Math.pow(df/Math.max(1,atk),.70),.025,.52));enemyLost=this.defenderCasualties(id,clamp(.57+.12*Math.pow(atk/Math.max(1,df),.35),.38,.82),true);if(victim&&this.lords[victim].alive&&this.lords[victim].campaign_province===id)this.retreat(victim);if(castle&&p.campaign_army.catapults>0&&this.rng.random()<.18){this.casualties(l,'campaign',{soldiers:0,knights:0,catapults:1});lost++;}p.campaign_province=id;let got=this.claimWar(id,l);text=`${T[id][0]} captured!`+(lost?` Lost ${lost}.`:'')+(enemyLost?` Enemy lost ${enemyLost}.`:'')+(got?` +${got} vassals.`:'');}
@@ -230,12 +233,12 @@ export class CrownState{
   }
   aiPlan(l){let p=this.lords[l];if(!p.campaign_army.soldiers&&!p.campaign_army.knights)return null;let {dist,paths}=this.aiPaths(l),ranked=[];for(let [raw,path] of Object.entries(paths)){let id=+raw;if(!path.length||this.provinces[id].owner===l||this.friendly(l,this.provinces[id].owner))continue;let value=this.aiGoal(l,id);if(!value)continue;let [t,od]=this.aiTactic(l,id),a=p.campaign_army,unit=a.soldiers+8*a.knights+15*a.catapults,score=(od*value-.45*unit*(1-od)*.25)/(1+.43*Math.max(0,dist[id]-1));if(this.ai_goals[l]===id)score*=1.16;ranked.push({score,goal:id,path,tactic:t,odds:od});}ranked.sort((a,b)=>b.score-a.score||b.odds-a.odds||a.goal-b.goal);return ranked[0]?.score>=4?ranked[0]:null;}
   aiNeedSiege(l){let p=this.lords[l];if(p.home_army.catapults+p.campaign_army.catapults>0)return false;if(p.faction==='Norman'&&this.aiAccessible(l,3))return true;if(this.aiPlan(l))return false;let frontier=new Set(this.neighbors[p.campaign_province]);for(let n of [...frontier])for(let id of this.neighbors[n]){let o=this.provinces[id].owner;if(!o||o===l||this.friendly(l,o))frontier.add(id);}return [...frontier].some(id=>this.provinces[id].owner!==l&&!this.friendly(l,this.provinces[id].owner)&&(this.provinces[id].home_castle||this.provinces[id].secondary_castle));}
-  aiRecruit(l,plan,danger){let p=this.lords[l];if(p.campaign_province!==p.home_province)return 0;let a=p.campaign_army,current=a.soldiers+5*a.knights,reserved=p.home_army.soldiers+5*p.home_army.knights,target=plan?14:34;if(p.faction==='Norman')target=Math.max(target,26);if(p.faction==='Norman'&&this.aiAccessible(l,3)){let enemies=this.ids.filter(id=>{let o=this.provinces[id].owner;return o&&this.lords[o].faction==='Saxon'&&this.provinces[id].home_castle;});if(enemies.length){let best=Math.min(...enemies.map(id=>this.defensePower(id)*Math.max(1.1,1.85-.16*Math.max(1,a.catapults+p.home_army.catapults))));target=Math.max(target,Math.min(75,Math.floor(1.8*best/LEAD[l])));}}if(danger>=.48)target=Math.max(target,30);let deficit=Math.max(0,target-current-Math.max(0,reserved-7));if(danger>=.45&&p.home_army.soldiers<11)deficit=Math.max(deficit,11-p.home_army.soldiers);return Math.min(25,deficit);}
+  aiRecruit(l,plan,danger){let p=this.lords[l];if(p.campaign_province!==p.home_province)return 0;let a=p.campaign_army,current=a.soldiers+5*a.knights,reserved=p.home_army.soldiers+5*p.home_army.knights,target=plan?14:34;if(p.faction==='Norman')target=Math.max(target,26);if(p.faction==='Norman'&&this.aiAccessible(l,3)){let enemies=this.ids.filter(id=>{let o=this.provinces[id].owner;return o&&this.lords[o].faction==='Saxon'&&this.provinces[id].home_castle;});if(enemies.length){let best=Math.min(...enemies.map(id=>this.defensePower(id)*Math.max(1.1,1.85-.16*Math.max(1,a.catapults+p.home_army.catapults))));target=Math.max(target,Math.min(75,Math.floor(1.8*best/LEAD[l])));}}if(danger>=.48)target=Math.max(target,30);let deficit=Math.max(0,target-current-Math.max(0,reserved-(p.faction==='Norman'?Math.min(20,p.home_army.soldiers):7)));if(danger>=.45&&p.home_army.soldiers<11)deficit=Math.max(deficit,11-p.home_army.soldiers);return Math.min(25,deficit);}
   // Compare a safe territorial acquisition with a paid recruitment turn.
   // Value three monthly tax receipts and unused vassals in gold equivalents.
   aiExpansion(l,plan,danger,recruitCount){
     const p=this.lords[l],a=p.campaign_army;
-    if(p.campaign_province!==p.home_province||danger>=.45||p.home_army.soldiers<7||a.soldiers+5*a.knights<8)return null;
+    if(p.campaign_province!==p.home_province||danger>=.45||p.home_army.soldiers<(p.faction==='Norman'?20:7)||a.soldiers+5*a.knights<8)return null;
     // Do not divert an army already poised for a favorable enemy siege.
     if(plan&&plan.path.length===1&&this.provinces[plan.goal].owner&&
        (this.provinces[plan.goal].home_castle||this.provinces[plan.goal].secondary_castle)&&
@@ -258,8 +261,16 @@ export class CrownState{
   }
   aiFortress(l){let p=this.lords[l];if(p.treasury<44)return null;let candidates=[];for(let id of this.ids){let pr=this.provinces[id];if(pr.owner!==l||pr.home_castle||pr.secondary_castle)continue;let en=this.neighbors[id].filter(n=>this.provinces[n].owner&&!this.friendly(l,this.provinces[n].owner)&&this.provinces[n].owner!==l);if(!en.length)continue;let armies=Object.keys(this.lords).filter(e=>e!==l&&this.lords[e].alive&&!this.friendly(l,e)&&this.neighbors[id].includes(this.lords[e].campaign_province)).length;let exp=2*en.length+3*armies+T[id][1]*.35;if(exp>=5)candidates.push([exp,id]);}candidates.sort((a,b)=>b[0]-a[0]||b[1]-a[1]);return candidates[0]?.[1]??null;}
   aiOne(l){let p=this.lords[l];if(!p.alive)return '';let home=p.home_province,location=p.campaign_province,funds=p.treasury,danger=this.aiHomeDanger(l);let name=SHORT[l],config=this.aiProfile(l),model=this.ai_profiles?.[l]||'M3';
+    // Restore the Norman reserve before discretionary recruitment or conquest.
+    // Soldiers can be moved in when the field army is home; recruitment at
+    // the Stronghold consumes the normal purchase turn and available gold.
+    if(p.faction==='Norman'&&p.home_army.soldiers<20){
+      if(location===home&&p.campaign_army.soldiers>0){const n=Math.min(20-p.home_army.soldiers,p.campaign_army.soldiers);this.transfer(l,{soldiers:n},'in');}
+      const n=Math.min(20-p.home_army.soldiers,p.treasury);
+      if(n>0){this.purchase(l,{soldiers:n});return `${name}: Reinforced the Stronghold with ${n} soldiers.`;}
+    }
     if(!config.zero&&danger>=.50&&location!==home&&COUNT(p.campaign_army)>0){this.move(l,home);delete this.ai_goals[l];return `${name}: Returned to defend the Stronghold.`;}
-    if(location===home){let reserve=config.zero?0:danger>=.45?11:7,units={soldiers:Math.max(0,p.home_army.soldiers-reserve),knights:p.home_army.knights,catapults:p.home_army.catapults};if(COUNT(units))this.transfer(l,units);}
+    if(location===home){let reserve=p.faction==='Norman'?20:config.zero?0:danger>=.45?11:7,units={soldiers:Math.max(0,p.home_army.soldiers-reserve),knights:p.home_army.knights,catapults:p.home_army.catapults};if(COUNT(units))this.transfer(l,units);}
     let plan=this.aiPlan(l);
     if(location===home&&funds>=15&&this.aiNeedSiege(l)&&(p.faction==='Norman'&&this.aiAccessible(l,3)||!plan)&&p.campaign_army.soldiers+5*p.campaign_army.knights>=12){this.purchase(l,{catapults:1});return `${name}: Recruited a catapult for a planned siege.`;}
     // Isolated research intervention: only blocked conquest, only at home.
