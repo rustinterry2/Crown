@@ -1,5 +1,5 @@
-import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v1';
-import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES} from './engine.js?v=realm-sizes-v1';
+import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
+import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES} from './engine.js?v=realm-sizes-v2';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -509,7 +509,7 @@ function setupMapButton(kind,label,x,y){
   buttons.push({key,rect:[x,y,x+184,y+282]});
   buttonFrame(rect,active,true,pressed);
   if(active){c.strokeStyle='#ffe088';c.lineWidth=4;c.strokeRect(x+13,y+13,158,196);}
-  if(kind==='random'&&active){setupMapIcon(kind,x+92+(pressed?2:0),y+91+(pressed?4:0),[.55,.73,.91][options.randomSize]);text(MAP_SIZES[options.randomSize].name,x+92,y+167,'small',INK,'center');}else setupMapIcon(kind,x+92+(pressed?2:0),y+111+(pressed?4:0));
+  if(kind==='random'&&active){setupMapIcon(kind,x+92+(pressed?2:0),y+91+(pressed?4:0),[.55,.73,.94][options.randomSize]);text(MAP_SIZES[options.randomSize].name,x+92,y+174,'small',INK,'center');}else setupMapIcon(kind,x+92+(pressed?2:0),y+111+(pressed?4:0));
   text(label,x+92,y+229,'small',active?INK:LIGHT,'center');
 }
 function setupCampaignButton(rect){
