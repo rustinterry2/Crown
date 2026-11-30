@@ -1,5 +1,5 @@
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
-import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=ally-betrayal-v1';
+import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,LEAD,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=random-event-notices-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -7,6 +7,7 @@ let profileLord=null,profileReturnMode=null,visualDossiers=null,visualStatus=nul
 let secondGuideStarted=false;
 let mode='splash',state=null,options={character:null,difficulty:'easy',map:'england',randomSize:0},mapInfo=null;
 let pendingBetrayalSiege=null;
+let randomEventTitle='';
 let selected=0,pendingTarget=null,attackingAlly=false,tactic='Stand and Fight',quantity={soldiers:0,knights:0,catapults:0},wantCastle=false,selectedCastle=null;
 let transferDraft={soldiers:0,knights:0,catapults:0},transferReturnMode='conquest';
 let message='',backMode='orders',scene='',sceneReturn='orders',sceneNotice='',sceneNoticeBack='',sceneOverlay='',story=[],storyEnd='orders',pendingMaiden=null,summary=[],reportScroll=0,flashId=0,flashVisible=false,visualOwners=null,visualHorsePos=null,visualAlive=null,guide='conquest',guideTarget=0,guideTicks=0;
@@ -347,7 +348,7 @@ function renderMap(){
       if(p){placed.push(p.box);horseHitTargets.push({id,x:p.x,y:p.y});horse(p.x,p.y,l===state.human);}
     });
   }
-  if(selected>0&&['read','move','castle_pick','battle','passage','revolt'].includes(mode))c.drawImage(territoryOutline(selected),0,0);
+  if(selected>0&&['read','move','castle_pick','battle','passage','random_event'].includes(mode))c.drawImage(territoryOutline(selected),0,0);
   if(flashVisible&&flashId)c.drawImage(territoryOutline(flashId),0,0);
   }finally{
     if(hold){for(const id of state.ids)Object.assign(state.provinces[id],hold.castles[id],{owner:hold.owners[id]});coloredMapKey='';}
@@ -879,9 +880,9 @@ function ledgerEntry(r,chronicle=false){
     case 'robin_aid':text='Received Robin Hood\'s aid in battle.';break;
     case 'leadership_rank_changed':text=r.reason==='ally_attack'?(r.previous===r.rank?'Leadership remains '+r.rank+' after attacking '+SHORT[r.ally]+'.':'Leadership fell from '+r.previous+' to '+r.rank+' for attacking '+SHORT[r.ally]+'.'):'Leadership rank changed.';break;
     case 'leadership_adjusted':return null;
-    case 'tax_robbery':text='Lost gold to robbers.';break;
+    case 'tax_robbery':text=r.gold_lost===undefined?'Lost gold to robbers.':'Lost '+r.gold_lost+' gold to robbers.';break;
     case 'province_revolt':text='Lost '+p+' to revolt.';break;
-    case 'sabotage':text='A catapult was sabotaged.';break;
+    case 'sabotage':text=r.location?'A catapult in the '+(r.location==='home'?'Stronghold':'field army')+' was sabotaged.':'A catapult was sabotaged.';break;
     case 'research_preparation':if(r.reason)text='Saved gold for a siege at '+p+'.';else return null;break;
     case 'turn_passed':text='Passed the month.';break;
     case 'guarded':text='Guarded '+p+'.';break;
@@ -1001,12 +1002,32 @@ function drawBetrayal(){
   drawNoticeText(message,426,1180,1600,650);
   button('betrayal_ok','Continue',[165,1626,687,1716]);
 }
-function drawRevolt(){
-  header('A Province Revolts',reportMonth);
+function showRandomEvent(event){
+  const lord=SHORT[event.lord],human=event.lord===state.human;
+  const possessive=human?'thy':lord+"'s";
+  selected=0;
+  if(event.action==='province_revolt'){
+    const province=T[event.province][0];
+    randomEventTitle='A Province Revolts';
+    message=human?`${province} has risen in revolt against thee. The province is no longer under thy rule.`:`${province} has risen in revolt against ${lord}. The province is no longer under ${possessive} rule.`;
+    if(event.castle_lost)message+=` ${human?'Thy':possessive} castle${event.garrison_lost?' and its garrison are lost.':' is lost.'}`;
+    if(event.army_withdrew)message+=` ${human?'Thy':possessive} field army has returned to ${possessive} Stronghold.`;
+    selected=event.province;
+  }else if(event.action==='tax_robbery'){
+    randomEventTitle='Robbers Strike';
+    message=`Robbers have stolen ${event.gold_lost} gold from ${possessive} treasury.`;
+  }else if(event.action==='sabotage'){
+    randomEventTitle='Sabotage!';
+    message=`A catapult in ${possessive} ${event.location==='home'?'Stronghold':'field army'} has been sabotaged.`;
+  }
+  aiRunning=false;mode='random_event';render();
+}
+function drawRandomEvent(){
+  header(randomEventTitle,reportMonth);
   const im=img['revolt_council.webp'],w=320,h=Math.round(w*im.height/im.width);
   c.save();c.imageSmoothingEnabled=false;c.drawImage(im,(W-w)/2,1168,w,h);c.restore();
   drawNoticeText(message,426,1168+h+12,1610,650);
-  button('revolt_ok','Continue',[165,1626,687,1716]);
+  button('random_event_ok','Continue',[165,1626,687,1716]);
 }
 function drawNotice(){
   header('A Royal Message',status());
@@ -1123,7 +1144,7 @@ function secondGuideTap(key){
  guide='off';
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
-function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=mode==='report'?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'revolt':drawRevolt();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
+function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=mode==='report'?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null){message=s;backMode=back;noticePortrait=face;noticeIllustration=illustration;mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=file;sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
@@ -1218,19 +1239,15 @@ function nextAiStep(){
       if(!state.outcome){
         const offset=state.ledger.length;
         state.randomEvent();
-        const revolt=state.ledger.slice(offset).find(e=>e.action==='province_revolt');
+        const randomEvent=state.ledger.slice(offset).find(e=>['province_revolt','tax_robbery','sabotage'].includes(e.action));
         state.advanceMonth();
         const rivalry=state.possiblyRivalry();if(rivalry)state.event('campaign_note',null,null,{text:rivalry});
         state.checkEnd();
         if(!state.outcome&&!state.tournament_held&&!state.tournament_pending&&!state.maidenCandidate()&&state.rng.random()<.10)state.tournament_pending=true;
-        // Show a revolt once, before the monthly report. The month is already
-        // advanced, so Continue must never repeat the AI or random-event step.
-        if(revolt&&!state.outcome){
-          const province=T[revolt.province][0],lord=SHORT[revolt.lord],human=revolt.lord===state.human;
-          message=human?`${province} has risen in revolt against thee. The province is no longer under thy rule.`:`${province} has risen in revolt against ${lord}. The province is no longer under his rule.`;
-          if(revolt.castle_lost)message+=human?' Thy castle and its garrison are lost.':' His castle and its garrison are lost.';
-          if(revolt.army_withdrew)message+=human?' Thy field army has returned to thy Stronghold.':' His field army has returned to his Stronghold.';
-          selected=revolt.province;aiRunning=false;mode='revolt';render();return;
+        // Display exactly one event notice before the monthly report.
+        // The month has already advanced; Continue must not rerun it.
+        if(randomEvent&&!state.outcome){
+          showRandomEvent(randomEvent);return;
         }
       }
       finishReport();return;
@@ -1337,7 +1354,7 @@ function prepareMapShortcut(){
 function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){mode='setup';render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
-  if(mode==='setup'||mode==='upload_preview'||mode==='profile'||mode==='revolt'||mode==='betrayal')return;
+  if(mode==='setup'||mode==='upload_preview'||mode==='profile'||mode==='random_event'||mode==='betrayal')return;
   const artworkTarget=castleHitAt(x,y)||horseHitAt(x,y);
   const forestTap=!artworkTarget&&isSherwood(x,y);
   const id=artworkTarget||(!forestTap&&provinceAt(x,y));
@@ -1406,7 +1423,7 @@ function action(k){
   if(k==='notice_ok'){let back=backMode;if(back==='__story__')storyNext();else if(back==='__home_flash__')afterHomeFlash();else if(back==='__home_resume__'){pendingHomeAttack=null;resumeAi();}else if(back==='__home_defeat__'){pendingHomeAttack=null;finishReport();}else{mode=back;if(back==='move'){if(message==='Move into a bordering province')showBorderHint();else if(message.startsWith('Transfer soldiers or knights before marching'))showCorrectiveGuide('help_troops');else if(message.startsWith('You need a catapult to siege this '))showCorrectiveGuide('help_catapult');}}return;}
   if(k==='history_newer'){historyScroll=Math.max(0,historyScroll-1);return;}if(k==='history_older'){historyScroll++;return;}
   if(k==='betrayal_ok'&&mode==='betrayal'){const art=pendingBetrayalSiege;pendingBetrayalSiege=null;if(art)sceneShow(art,'__resume_ai__');else resumeAi();return;}
-  if(k==='revolt_ok'&&mode==='revolt'){selected=0;finishReport();return;}
+  if(k==='random_event_ok'&&mode==='random_event'){selected=0;randomEventTitle='';finishReport();return;}
   if(k==='report_ok'){if(state.outcome)showEnding();else enterOrders(true);return;}
   if(k==='tournament_yes'){state.tournament_pending=false;state.tournament_held=true;state.changeLeadership(state.human,.04);let r=state.changeRank(state.human,1);storyBegin([['scene','tournament_trumpets.png'],['text_top','Heralds sound their trumpets, and the lords gather before the lists.','tournament_field.png'],['scene','tournament_joust.png'],['text_top',`Before the assembled court, thou hast ridden with courage and won new renown. Thy leadership is now ${r}.`,'tournament_knight.png']]);return;}
   if(k==='tournament_no'){state.tournament_pending=false;state.tournament_held=true;state.changeLeadership(state.human,-.04);let r=state.changeRank(state.human,-1);alertText(`Thou hast declined the tournament. Thy leadership is now ${r}.`,'orders');return;}

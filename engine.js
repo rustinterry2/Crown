@@ -335,16 +335,18 @@ export class CrownState{
     for(const kind of this.rng.shuffle(['robbery','revolt','sabotage'])){
       if(kind==='robbery'&&p.treasury>=2){
         const n=Math.max(1,Math.floor(p.treasury/2));p.treasury-=n;
-        this.event('tax_robbery',l);return `${SHORT[l]}: Robbers stole ${n} gold.`;
+        this.event('tax_robbery',l,null,{gold_lost:n});return `${SHORT[l]}: Robbers stole ${n} gold.`;
       }
       if(kind==='revolt'){
         const can=this.ids.filter(id=>this.provinces[id].owner===l&&!this.provinces[id].home_castle);
         if(can.length){
           const id=this.rng.choice(can),pr=this.provinces[id];
-          const castle_lost=Boolean(pr.secondary_castle),army_withdrew=p.campaign_province===id;
+          const castle_lost=Boolean(pr.secondary_castle),army_here=p.campaign_province===id;
+          const garrison_lost=castle_lost&&(pr.castle_garrison>0||pr.castle_equipment.knights>0||pr.castle_equipment.catapults>0);
+          const army_withdrew=army_here&&COUNT(p.campaign_army)>0;
           pr.owner=null;pr.secondary_castle=false;pr.castle_garrison=0;pr.castle_equipment={knights:0,catapults:0};
-          if(army_withdrew)p.campaign_province=p.home_province;
-          this.event('province_revolt',l,id,{castle_lost,army_withdrew});
+          if(army_here)p.campaign_province=p.home_province;
+          this.event('province_revolt',l,id,{castle_lost,garrison_lost,army_withdrew});
           return `${SHORT[l]}: ${T[id][0]} revolted.`;
         }
       }
@@ -352,7 +354,7 @@ export class CrownState{
         const avail=['home','campaign'].filter(k=>p[k+'_army'].catapults>0);
         if(avail.length){
           const k=this.rng.choice(avail);this.casualties(l,k,{soldiers:0,knights:0,catapults:1});
-          this.event('sabotage',l);return `${SHORT[l]}: A catapult was sabotaged.`;
+          this.event('sabotage',l,k==='home'?p.home_province:p.campaign_province,{location:k});return `${SHORT[l]}: A catapult was sabotaged.`;
         }
       }
     }
