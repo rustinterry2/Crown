@@ -1144,7 +1144,7 @@ function secondGuideTap(key){
  guide='off';
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
-function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=mode==='report'?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
+function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null){message=s;backMode=back;noticePortrait=face;noticeIllustration=illustration;mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=file;sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
@@ -1354,18 +1354,18 @@ function prepareMapShortcut(){
 function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){mode='setup';render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
-  if(mode==='setup'||mode==='upload_preview'||mode==='profile'||mode==='random_event'||mode==='betrayal')return;
+  if(mode==='setup'||mode==='upload_preview'||mode==='profile')return;
   const artworkTarget=castleHitAt(x,y)||horseHitAt(x,y);
   const forestTap=!artworkTarget&&isSherwood(x,y);
   const id=artworkTarget||(!forestTap&&provinceAt(x,y));
   if(!id&&!forestTap)return;
-  // A land/forest tap on either Continue-only screen acknowledges that
-  // screen exactly once. Resume the normal map shortcut only if the
-  // continuation leads back to an interactive human-turn screen.
+  // A land/forest tap acknowledges any map-based Continue-only screen
+  // exactly once. Continue with the ordinary map shortcut only on a human turn.
   // Never skip another notice, a story scene, an invitation or AI activity.
-  if(mode==='notice'||mode==='report'){
+  const continueKey={notice:'notice_ok',report:'report_ok',random_event:'random_event_ok',betrayal:'betrayal_ok'}[mode];
+  if(continueKey){
     const wasReport=mode==='report';
-    action(wasReport?'report_ok':'notice_ok');
+    action(continueKey);
     if(wasReport&&mode!=='orders')return;
     if(!['orders','conquest','move','history','accounts','army','transfer','read','castle_pick','battle'].includes(mode))return;
   }
@@ -1468,14 +1468,47 @@ function humanAttack(id,tactic,passage,showSiege){
 function completePurchase(){if(costOf()>state.lords[state.human].treasury)throw Error('Not enough gold');if(wantCastle){let id=selectedCastle,pr=state.provinces[id];if(!id||pr.owner!==state.human||pr.home_castle||pr.secondary_castle)throw Error('Choose owned land without a Stronghold or Castle');}let cost=costOf();if(COUNT(quantity))state.purchase(state.human,quantity);if(wantCastle)state.purchaseCastle(state.human,selectedCastle,true);clearQty();finishTurn(`Army purchased for ${cost} gold.`);}
 function pointerPosition(ev){const r=gameCanvas.getBoundingClientRect();return [(ev.clientX-r.left)*W/r.width,(ev.clientY-r.top)*H/r.height];}
 function buttonAt(x,y){return buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key||null;}
+// Repeat only troop quantity controls; never repeat a purchase confirmation,
+// castle toggle, move, or navigation action.
+let repeatPress=null,repeatTimer=null;
+function repeatableTroopKey(key){
+  return Boolean(key&&((mode==='army'&&/^(plus|minus):(soldiers|knights|catapults)$/.test(key))||
+    (mode==='transfer'&&/^transfer_(left|right):(soldiers|knights|catapults)$/.test(key))));
+}
+function stopTroopRepeat(){if(repeatTimer!==null)clearTimeout(repeatTimer);repeatTimer=null;}
+function repeatTroopStep(press){
+  repeatTimer=null;
+  if(repeatPress!==press||press.cancelled||pressedPointer!==press.pointer||mode!==press.mode)return;
+  // Enabled buttons are the only hit targets. Stop at treasury/troop limits.
+  if(!buttons.some(b=>b.key===press.key))return;
+  press.didRepeat=true;
+  action(press.key);render();
+  if(mode!==press.mode||!buttons.some(b=>b.key===press.key))return;
+  const elapsed=Date.now()-press.started;
+  repeatTimer=setTimeout(()=>repeatTroopStep(press),elapsed>=2400?45:elapsed>=1200?75:130);
+}
+function cancelPointerPress(){
+  stopTroopRepeat();repeatPress=null;pressedKey=null;pressedPointer=null;render();
+}
 gameCanvas.addEventListener('pointerdown',ev=>{
   if(tapActive||mode==='ai_phase'||pressedPointer!==null||reportDrag)return;
   const [x,y]=pointerPosition(ev);
   if(reportHit(x,y)){reportDrag={id:ev.pointerId,y,scroll:reportScroll};gameCanvas.setPointerCapture?.(ev.pointerId);return;}
   pressedKey=buttonAt(x,y);pressedPointer=ev.pointerId;pressedAt=Date.now();
+  if(repeatableTroopKey(pressedKey)){
+    const rect=buttons.find(b=>b.key===pressedKey).rect.slice();
+    const press={key:pressedKey,mode,pointer:ev.pointerId,started:pressedAt,rect,didRepeat:false,cancelled:false};
+    repeatPress=press;
+    gameCanvas.setPointerCapture?.(ev.pointerId);
+    repeatTimer=setTimeout(()=>repeatTroopStep(press),350);
+  }
   if(pressedKey)render();
 });
 gameCanvas.addEventListener('pointermove',ev=>{
+  if(repeatPress&&repeatPress.pointer===ev.pointerId&&!repeatPress.cancelled){
+    const [x,y]=pointerPosition(ev),[l,t,r,b]=repeatPress.rect;
+    if(x<l||x>r||y<t||y>b){repeatPress.cancelled=true;stopTroopRepeat();pressedKey=null;render();}
+  }
   if(!reportDrag||reportDrag.id!==ev.pointerId)return;
   if(mode!=='report'){reportDrag=null;return;}
   const [,y]=pointerPosition(ev);setReportScroll(reportDrag.scroll+reportDrag.y-y);
@@ -1486,14 +1519,26 @@ gameCanvas.addEventListener('wheel',ev=>{
   const delta=ev.deltaMode===1?ev.deltaY*18:ev.deltaMode===2?ev.deltaY*r.height:ev.deltaY;
   setReportScroll(reportScroll+delta*H/r.height);
 },{passive:false});
-gameCanvas.addEventListener('pointercancel',()=>{reportDrag=null;pressedKey=null;pressedPointer=null;render();});
-gameCanvas.addEventListener('pointerleave',()=>{if(pressedPointer!==null){pressedKey=null;pressedPointer=null;render();}});
+gameCanvas.addEventListener('contextmenu',ev=>{if(['army','transfer'].includes(mode))ev.preventDefault();});
+gameCanvas.addEventListener('pointercancel',ev=>{
+  if(reportDrag?.id===ev.pointerId)reportDrag=null;
+  if(pressedPointer===ev.pointerId)cancelPointerPress();
+});
+gameCanvas.addEventListener('lostpointercapture',ev=>{
+  if(reportDrag?.id===ev.pointerId)reportDrag=null;
+  if(pressedPointer===ev.pointerId)cancelPointerPress();
+});
+gameCanvas.addEventListener('pointerleave',()=>{if(pressedPointer!==null)cancelPointerPress();});
+window.addEventListener('blur',()=>{reportDrag=null;if(pressedPointer!==null)cancelPointerPress();});
 gameCanvas.addEventListener('pointerup',ev=>{
   if(reportDrag){if(reportDrag.id===ev.pointerId){reportDrag=null;if(gameCanvas.hasPointerCapture?.(ev.pointerId))gameCanvas.releasePointerCapture(ev.pointerId);}return;}
   if(tapActive)return;
   const [x,y]=pointerPosition(ev),key=pressedKey,wasPointer=pressedPointer;
-  if(wasPointer!==null&&wasPointer!==ev.pointerId)return;
-  pressedPointer=null;
+  if(wasPointer!==ev.pointerId)return;
+  const held=repeatPress;stopTroopRepeat();repeatPress=null;pressedPointer=null;
+  // A long press already applied its increments; release must not add one.
+  // A drag off the control must not accidentally tap a different control.
+  if(held&&(held.didRepeat||held.cancelled)){pressedKey=null;render();return;}
   if(key&&key!==buttonAt(x,y)){pressedKey=null;render();return;}
   tapActive=true;
   // File picker must run synchronously inside the user gesture on iOS.
