@@ -14,11 +14,16 @@ export const SAXON=[1,5,9], NORMAN=[8,14,19];
 export const SAXONS=['Wilfred of Ivanhoe','Cedric of Rotherwood','Geoffrey Longsword','Wolfric the Wild'];
 export const NORMANS=['Brian de Bois-Guilbert','Edmund the Grim','Philip Malvoisin','Roger Falconbridge','Reginald Front-de-Boeuf'];
 export const SHORT={'Wilfred of Ivanhoe':'Wilfred','Cedric of Rotherwood':'Cedric','Geoffrey Longsword':'Geoffrey','Wolfric the Wild':'Wolfric','Brian de Bois-Guilbert':'Brian','Edmund the Grim':'Edmund','Philip Malvoisin':'Philip','Roger Falconbridge':'Roger','Reginald Front-de-Boeuf':'Reginald'};
-export const LEAD={'Wilfred of Ivanhoe':1.13,'Cedric of Rotherwood':.96,'Geoffrey Longsword':.84,'Wolfric the Wild':.80,'Brian de Bois-Guilbert':1.11,'Edmund the Grim':1.24,'Philip Malvoisin':1.09,'Roger Falconbridge':1.11,'Reginald Front-de-Boeuf':.97};
 export const TIERS=['Pathetic','Weak','Average','Fair','Strong','Excellent','Exalted','Peerless'];
+// The displayed rank is the sole source of combat leadership.
+export const LEADERSHIP_MULTIPLIER=Object.freeze({Pathetic:.60,Weak:.70,Average:.80,Fair:.90,Strong:1.00,Excellent:1.10,Exalted:1.20,Peerless:1.30});
+// Outflank rewards tactical leadership above Average and penalizes ranks below it.
+export const OUTFLANK_MULTIPLIER=Object.freeze({Pathetic:.90,Weak:.95,Average:1.00,Fair:1.05,Strong:1.10,Excellent:1.15,Exalted:1.20,Peerless:1.25});
 // Probability of attempting one adverse random event after selecting a living lord.
 export const RANDOM_EVENT_CHANCE=Object.freeze({Pathetic:.20,Weak:.17,Average:.14,Fair:.12,Strong:.10,Excellent:.08,Exalted:.05,Peerless:.03});
-export const START_RANK={'Wolfric the Wild':'Average','Geoffrey Longsword':'Fair','Cedric of Rotherwood':'Strong','Wilfred of Ivanhoe':'Excellent','Reginald Front-de-Boeuf':'Strong','Philip Malvoisin':'Strong','Brian de Bois-Guilbert':'Excellent','Roger Falconbridge':'Excellent','Edmund the Grim':'Excellent'};
+export const START_RANK={'Wolfric the Wild':'Average','Geoffrey Longsword':'Fair','Cedric of Rotherwood':'Strong','Wilfred of Ivanhoe':'Excellent','Reginald Front-de-Boeuf':'Strong','Philip Malvoisin':'Strong','Brian de Bois-Guilbert':'Excellent','Roger Falconbridge':'Excellent','Edmund the Grim':'Exalted'};
+// Legacy starting-strength export, derived from ranks rather than independent values.
+export const LEAD=Object.freeze(Object.fromEntries(Object.entries(START_RANK).map(([lord,rank])=>[lord,LEADERSHIP_MULTIPLIER[rank]])));
 export const COLORS={1:[84,91,191],5:[132,172,255],9:[33,39,140],8:[227,157,100],14:[216,67,83],19:[126,43,51]};
 export const HORSES={1:[365,244],2:[505,227],3:[380,321],4:[575,386],5:[487,429],6:[279,416],7:[455,511],8:[656,454],9:[354,521],10:[579,532],12:[259,599],13:[404,630],14:[508,557],15:[623,640],16:[506,727],17:[372,760],18:[650,748],19:[175,846]};
 export const CASTLE_POS={1:[391,228],5:[474,384],9:[356,457],8:[680,519],14:[496,634],19:[226,825],2:[500,210],3:[360,380],4:[564,425],6:[251,474],7:[435,500],10:[560,505],12:[231,647],13:[410,590],15:[622,609],16:[554,738],17:[385,815],18:[659,724]};
@@ -142,7 +147,7 @@ export class CrownState{
     this.provinces={};this.lords={};this.ledger=[];this.turn=0;this.month=10;this.year=1199;
     for(let pid of this.ids){let lord=assignments[pid]||null,home=Boolean(lord);
       this.provinces[pid]={owner:lord,initial_vassals:T[pid][2],vassals_claimed:home||T[pid][2]===0,home_castle:home,secondary_castle:false,castle_garrison:0,castle_equipment:{knights:0,catapults:0}};
-      if(lord) this.lords[lord]={faction:SAXON.includes(pid)?'Saxon':'Norman',home_province:pid,treasury:11,home_army:{soldiers:20,knights:0,catapults:0},campaign_army:EMPTY(),campaign_province:pid,alive:true,robin_uses_remaining:3,leadership_bonus:0,leadership_tier:START_RANK[lord],spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};
+      if(lord) this.lords[lord]={faction:SAXON.includes(pid)?'Saxon':'Norman',home_province:pid,treasury:11,home_army:{soldiers:20,knights:0,catapults:0},campaign_army:EMPTY(),campaign_province:pid,alive:true,robin_uses_remaining:3,leadership_tier:START_RANK[lord],spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};
     }
     this.convertedLords=this.rng.sample(others,{easy:0,medium:1,hard:2}[difficulty]);
     this.convertedLords.forEach(n=>this.lords[n].faction='Norman');
@@ -172,11 +177,10 @@ export class CrownState{
     return candidates[0]||null;
   }
   remainingVassals(id){let p=this.provinces[id];return p.vassals_claimed?0:p.initial_vassals;}
-  leadershipValue(l){return Math.max(.65,LEAD[l]+this.lords[l].leadership_bonus);}
+  leadershipValue(l){return LEADERSHIP_MULTIPLIER[this.rank(l)];}
   rank(l){return this.lords[l].leadership_tier;}
   changeRank(l,d,details={}){let p=this.lords[l],previous=p.leadership_tier;p.leadership_tier=TIERS[clamp(TIERS.indexOf(previous)+d,0,7)];this.event('leadership_rank_changed',l,null,{previous,rank:p.leadership_tier,...details});return p.leadership_tier;}
-  penalizeAllyAttack(l,ally,id){const previous=this.rank(l),rank=this.changeRank(l,-1,{reason:'ally_attack',ally,target:id});if(rank!==previous)this.changeLeadership(l,-.04);return {ally,previous,rank,province:id};}
-  changeLeadership(l,d){this.lords[l].leadership_bonus=clamp(this.lords[l].leadership_bonus+d,-.22,.22);this.event('leadership_adjusted',l);}
+  penalizeAllyAttack(l,ally,id){const previous=this.rank(l),rank=this.changeRank(l,-1,{reason:'ally_attack',ally,target:id});return {ally,previous,rank,province:id};}
   friendly(a,b){return Boolean(b&&a!==b&&this.lords[b]&&this.lords[a].faction===this.lords[b].faction&&!this.hostilities.includes([a,b].sort().join('|')));}
   declareWar(a,b){if(this.friendly(a,b)){this.hostilities.push([a,b].sort().join('|'));this.event('alliance_broken',a,null,{enemy:b});return true;}return false;}
   retreat(l){if(this.lords[l]?.alive){let p=this.lords[l];let old=p.campaign_province;p.campaign_province=p.home_province;this.event('army_retreated',l,p.home_province,{from_province:old});}}
@@ -200,7 +204,7 @@ export class CrownState{
   useRobin(){let p=this.lords[this.human];if(this.robin_pending)throw Error('Robin is already pledged');if(p.robin_uses_remaining<=0)throw Error('Robin cannot help again');this.robin_pending=true;this.event('robin_pledged',this.human);}
   consumeRobin(a,b){if(a!==this.human||!this.robin_pending||!b)return false;let p=this.lords[a];this.robin_pending=false;if(p.robin_uses_remaining<1)return false;p.robin_uses_remaining--;this.event('robin_aid',a);return true;}
   legalMove(l,id){let p=this.lords[l],from=p.campaign_province;if(!this.provinces[id])return [false,'Choose a territory'];if(id===from)return [false,'The army is already there'];if(!this.neighbors[from].includes(id)&&!(id===p.home_province&&this.provinces[id].owner===l))return [false,'Move into a bordering province'];if(p.campaign_army.soldiers+p.campaign_army.knights===0)return [false,'Transfer soldiers or knights before marching'];let owner=this.provinces[id].owner,pr=this.provinces[id];if(owner!==l&&!this.friendly(l,owner)&&(pr.home_castle||pr.secondary_castle)&&p.campaign_army.catapults<1)return [false,'You need a catapult to siege this '+(pr.home_castle?'Stronghold':'Castle')];return [true,''];}
-  strength(stack,l,t='Stand and Fight'){let soldier=stack.soldiers,knight=stack.knights*(t==='Ferocious Attack'?6.6:5),cat=stack.catapults*(t==='Bombard'?11:3),lead=this.leadershipValue(l);if(t==='Outflank')lead*=1.20;if(t==='Ferocious Attack')soldier*=1.12;return(soldier+knight+cat)*lead;}
+  strength(stack,l,t='Stand and Fight'){let soldier=stack.soldiers,knight=stack.knights*(t==='Ferocious Attack'?6.6:5),cat=stack.catapults*(t==='Bombard'?11:3),lead=this.leadershipValue(l);if(t==='Outflank')lead*=OUTFLANK_MULTIPLIER[this.rank(l)];if(t==='Ferocious Attack')soldier*=1.12;return(soldier+knight+cat)*lead;}
   visiting(id){let owner=this.provinces[id].owner;if(!owner||!this.lords[owner].alive)return [];return Object.keys(this.lords).filter(l=>l!==owner&&this.lords[l].alive&&this.lords[l].campaign_province===id&&COUNT(this.lords[l].campaign_army)>0&&this.friendly(owner,l));}
   stacks(id){let pr=this.provinces[id],owner=pr.owner;if(!owner)return [];let p=this.lords[owner],a=[];if(pr.home_castle&&p.home_province===id)a.push({lord:owner,kind:'home',stack:p.home_army});if(p.campaign_province===id&&COUNT(p.campaign_army))a.push({lord:owner,kind:'campaign',stack:p.campaign_army});if((pr.home_castle||pr.secondary_castle)&&p.home_province!==id){let c={soldiers:pr.castle_garrison,...pr.castle_equipment};if(COUNT(c))a.push({lord:owner,kind:'castle',stack:c});}for(let visitor of this.visiting(id))a.push({lord:visitor,kind:'campaign',stack:this.lords[visitor].campaign_army});return a;}
   defenders(id){let a=EMPTY();for(let s of this.stacks(id))for(let u of U)a[u]+=s.stack[u];return a;}
@@ -250,7 +254,7 @@ export class CrownState{
   }
   aiPlan(l){let p=this.lords[l];if(!p.campaign_army.soldiers&&!p.campaign_army.knights)return null;let {dist,paths}=this.aiPaths(l),ranked=[];for(let [raw,path] of Object.entries(paths)){let id=+raw;if(!path.length||this.provinces[id].owner===l||this.friendly(l,this.provinces[id].owner))continue;let value=this.aiGoal(l,id);if(!value)continue;let [t,od]=this.aiTactic(l,id),a=p.campaign_army,unit=a.soldiers+8*a.knights+15*a.catapults,score=(od*value-.45*unit*(1-od)*.25)/(1+.43*Math.max(0,dist[id]-1));if(this.ai_goals[l]===id)score*=1.16;ranked.push({score,goal:id,path,tactic:t,odds:od});}ranked.sort((a,b)=>b.score-a.score||b.odds-a.odds||a.goal-b.goal);return ranked[0]?.score>=4?ranked[0]:null;}
   aiNeedSiege(l){let p=this.lords[l];if(p.home_army.catapults+p.campaign_army.catapults>0)return false;if(p.faction==='Norman'&&this.aiAccessible(l,3))return true;if(this.aiPlan(l))return false;let frontier=new Set(this.neighbors[p.campaign_province]);for(let n of [...frontier])for(let id of this.neighbors[n]){let o=this.provinces[id].owner;if(!o||o===l||this.friendly(l,o))frontier.add(id);}return [...frontier].some(id=>this.provinces[id].owner!==l&&!this.friendly(l,this.provinces[id].owner)&&(this.provinces[id].home_castle||this.provinces[id].secondary_castle));}
-  aiRecruit(l,plan,danger){let p=this.lords[l];if(p.campaign_province!==p.home_province)return 0;let a=p.campaign_army,current=a.soldiers+5*a.knights,reserved=p.home_army.soldiers+5*p.home_army.knights,target=plan?14:34;if(p.faction==='Norman')target=Math.max(target,26);if(p.faction==='Norman'&&this.aiAccessible(l,3)){let enemies=this.ids.filter(id=>{let o=this.provinces[id].owner;return o&&this.lords[o].faction==='Saxon'&&this.provinces[id].home_castle;});if(enemies.length){let best=Math.min(...enemies.map(id=>this.defensePower(id)*Math.max(1.1,1.85-.16*Math.max(1,a.catapults+p.home_army.catapults))));target=Math.max(target,Math.min(75,Math.floor(1.8*best/LEAD[l])));}}if(danger>=.48)target=Math.max(target,30);let deficit=Math.max(0,target-current-Math.max(0,reserved-(p.faction==='Norman'?Math.min(20,p.home_army.soldiers):7)));if(danger>=.45&&p.home_army.soldiers<11)deficit=Math.max(deficit,11-p.home_army.soldiers);return Math.min(25,deficit);}
+  aiRecruit(l,plan,danger){let p=this.lords[l];if(p.campaign_province!==p.home_province)return 0;let a=p.campaign_army,current=a.soldiers+5*a.knights,reserved=p.home_army.soldiers+5*p.home_army.knights,target=plan?14:34;if(p.faction==='Norman')target=Math.max(target,26);if(p.faction==='Norman'&&this.aiAccessible(l,3)){let enemies=this.ids.filter(id=>{let o=this.provinces[id].owner;return o&&this.lords[o].faction==='Saxon'&&this.provinces[id].home_castle;});if(enemies.length){let best=Math.min(...enemies.map(id=>this.defensePower(id)*Math.max(1.1,1.85-.16*Math.max(1,a.catapults+p.home_army.catapults))));target=Math.max(target,Math.min(75,Math.floor(1.8*best/this.leadershipValue(l))));}}if(danger>=.48)target=Math.max(target,30);let deficit=Math.max(0,target-current-Math.max(0,reserved-(p.faction==='Norman'?Math.min(20,p.home_army.soldiers):7)));if(danger>=.45&&p.home_army.soldiers<11)deficit=Math.max(deficit,11-p.home_army.soldiers);return Math.min(25,deficit);}
   // Compare a safe territorial acquisition with a paid recruitment turn.
   // Value three monthly tax receipts and unused vassals in gold equivalents.
   aiExpansion(l,plan,danger,recruitCount){
@@ -370,7 +374,7 @@ export class CrownState{
     // other castles. Existing buildings and the player's own troops stay intact.
     owned.forEach(id=>{const pr=this.provinces[id];pr.owner=l;pr.castle_garrison=0;pr.castle_equipment={knights:0,catapults:0};});
     const fort=this.provinces[home];fort.home_castle=true;fort.secondary_castle=false;fort.castle_garrison=30;fort.castle_equipment={knights:0,catapults:0};
-    p.spouse=this.lady;p.spouse_ally=ally;this.changeLeadership(l,.08);
+    p.spouse=this.lady;p.spouse_ally=ally;
     friend.alive=false;friend.home_army=EMPTY();friend.campaign_army=EMPTY();friend.campaign_province=home;this.maiden_rescue_done=true;
     this.event('maiden_union',l,home,{ally,lady:p.spouse,territories:owned.length,garrison_added:30});this.checkEnd();return owned.length;
   }
