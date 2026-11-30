@@ -1496,6 +1496,8 @@ gameCanvas.addEventListener('pointerdown',ev=>{
   if(reportHit(x,y)){reportDrag={id:ev.pointerId,y,scroll:reportScroll};gameCanvas.setPointerCapture?.(ev.pointerId);return;}
   pressedKey=buttonAt(x,y);pressedPointer=ev.pointerId;pressedAt=Date.now();
   if(repeatableTroopKey(pressedKey)){
+    // Suppress native selection/long-press gestures while the game owns this press.
+    if(ev.cancelable)ev.preventDefault();
     const rect=buttons.find(b=>b.key===pressedKey).rect.slice();
     const press={key:pressedKey,mode,pointer:ev.pointerId,started:pressedAt,rect,didRepeat:false,cancelled:false};
     repeatPress=press;
@@ -1519,7 +1521,17 @@ gameCanvas.addEventListener('wheel',ev=>{
   const delta=ev.deltaMode===1?ev.deltaY*18:ev.deltaMode===2?ev.deltaY*r.height:ev.deltaY;
   setReportScroll(reportScroll+delta*H/r.height);
 },{passive:false});
-gameCanvas.addEventListener('contextmenu',ev=>{if(['army','transfer'].includes(mode))ev.preventDefault();});
+// iOS WebKit can invoke its text magnifier from touch events even on a canvas.
+// Cancel only the native gesture on troop controls; pointer handlers still
+// perform the tap or repeat and maintain the existing confirmation workflow.
+gameCanvas.addEventListener('touchstart',ev=>{
+  if(!['army','transfer'].includes(mode)||!ev.cancelable)return;
+  const t=ev.changedTouches[0];if(!t)return;
+  const [x,y]=pointerPosition(t);
+  if(repeatableTroopKey(buttonAt(x,y))||repeatPress)ev.preventDefault();
+},{passive:false});
+gameCanvas.addEventListener('selectstart',ev=>ev.preventDefault());
+gameCanvas.addEventListener('contextmenu',ev=>ev.preventDefault());
 gameCanvas.addEventListener('pointercancel',ev=>{
   if(reportDrag?.id===ev.pointerId)reportDrag=null;
   if(pressedPointer===ev.pointerId)cancelPointerPress();
