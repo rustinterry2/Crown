@@ -47,3 +47,9 @@ The legacy homepage-hosted copy remains at `https://rustinterry2.github.io/crown
 - Lady Catherine's dedicated portrait rather than Robin's
 - Lord-color log markers, outlined territory selection, Sherwood visits, unopposed captures, victory ending
 
+
+## Install Crown on iPhone / offline play
+
+Open the published Crown URL in Safari, choose Share → Add to Home Screen, enable Open as Web App, and launch the Home Screen icon while online. Wait for **Ready for offline play** in the installed app before testing in airplane mode. All required game files, including the exact query-versioned JavaScript modules, fonts, map data and illustrations, are precached. Uploaded images are processed locally as before. No campaign save/resume was added.
+
+For future releases, update `sw.js`: increment the cache version and update the precache resource URLs whenever `index.html`, module imports, the asset manifest or art dependencies change. The worker installs the new complete cache in the background and activates when old game clients close, avoiding a mid-campaign reload. Keep `manifest.webmanifest` scope relative to this repository. No other GitHub Pages project should share this worker scope. Offline storage is subject to browser/iOS eviction.

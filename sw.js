@@ -1,0 +1,104 @@
+/* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
+const PREFIX='crown-offline-';
+const CACHE=PREFIX+'v1';
+const ROOT=self.registration.scope;
+const PATHS=[
+  "index.html",
+  "style.css?v=no-longpress-callout-v1",
+  "app.js?v=no-longpress-callout-v1",
+  "random-map.js?v=realm-sizes-v2",
+  "engine.js?v=rank-leadership-v1",
+  "manifest.webmanifest",
+  "pwa.js",
+  "icon-180.png",
+  "icon-192.png",
+  "icon.svg",
+  "assets/asset_manifest.json?v=conquest-complete-v1",
+  "assets/font_metrics.json",
+  "assets/board.webp",
+  "assets/font_atlas.webp",
+  "assets/hitmask.webp",
+  "assets/home_castle_fallen.webp",
+  "assets/home_castle_under_attack.webp",
+  "assets/lady_catherine.webp",
+  "assets/maiden_swordfight.webp",
+  "assets/norman_castle.png",
+  "assets/paint_alpha.webp",
+  "assets/portrait_brian.webp",
+  "assets/portrait_cedric.png",
+  "assets/portrait_edmund.webp",
+  "assets/portrait_geoffrey.png",
+  "assets/portrait_philip.webp",
+  "assets/portrait_reginald.webp",
+  "assets/portrait_robin.webp",
+  "assets/portrait_roger.webp",
+  "assets/portrait_wilfred.png",
+  "assets/portrait_wolfric.png",
+  "assets/robin_sherwood.webp",
+  "assets/saxon_castle.webp",
+  "assets/the_end.webp",
+  "assets/title_splash.webp",
+  "assets/tournament_joust.webp",
+  "assets/tournament_trumpets.webp",
+  "assets/lady_anne.webp",
+  "assets/lady_katherine.png",
+  "assets/lady_rebecca.png?v=77d4fc7fbd54",
+  "assets/lady_rosalind.png?v=1c9e568f2407",
+  "assets/rescue_castle_night.png",
+  "assets/rescue_fireplace.png",
+  "assets/tournament_field.png",
+  "assets/tournament_knight.png",
+  "assets/stronghold_fallen_message.png",
+  "assets/victory_message.png",
+  "assets/conquest_complete.jpg",
+  "assets/castle_under_construction.webp",
+  "assets/revolt_council.webp"
+];
+const URLS=PATHS.map(path=>new URL(path,ROOT).href);
+const REQUIRED=new Set(URLS);
+const HOME=new URL('index.html',ROOT).href;
+async function fillCache(){
+  const cache=await caches.open(CACHE);
+  const missing=(await Promise.all(URLS.map(async url=>(await cache.match(url))?null:url))).filter(Boolean);
+  if(missing.length)await cache.addAll(missing.map(url=>new Request(url,{cache:'reload'})));
+  return cache;
+}
+self.addEventListener('install',event=>{
+  // Do not activate until the complete release has been downloaded.
+  event.waitUntil(fillCache());
+});
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    const names=await caches.keys();
+    await Promise.all(names.filter(name=>name.startsWith(PREFIX)&&name!==CACHE).map(name=>caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch',event=>{
+  const request=event.request;
+  if(request.method!=='GET')return;
+  const url=new URL(request.url);
+  if(url.origin!==new URL(ROOT).origin||!url.href.startsWith(ROOT))return;
+  const isHome=request.mode==='navigate'&&(url.pathname===new URL(ROOT).pathname||url.pathname===new URL(HOME).pathname);
+  const key=isHome?HOME:url.href;
+  if(!REQUIRED.has(key))return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    const saved=await cache.match(key);
+    if(saved)return saved;
+    const response=await fetch(new Request(key,{cache:'reload'}));
+    if(response.ok)await cache.put(key,response.clone());
+    return response;
+  })());
+});
+self.addEventListener('message',event=>{
+  if(event.data?.type!=='CROWN_OFFLINE_STATUS'||!event.ports[0])return;
+  event.waitUntil((async()=>{
+    try{
+      await fillCache();
+      event.ports[0].postMessage({ready:true,version:CACHE,count:URLS.length});
+    }catch(error){
+      event.ports[0].postMessage({ready:false,reason:String(error)});
+    }
+  })());
+});
