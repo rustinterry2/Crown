@@ -1039,8 +1039,7 @@ function noticeLayout(value,areaWidth,areaHeight){
 }
 // Keep every illustration and text block within the Royal Message content
 // area, below the dividing rule (1154) and above Continue (1626).
-function drawNoticeText(value,x,top,bottom,areaWidth){
-  const layout=noticeLayout(value,areaWidth,bottom-top);
+function drawNoticeText(value,x,top,bottom,areaWidth,layout=noticeLayout(value,areaWidth,bottom-top)){
   const y=top+(bottom-top-layout.height*layout.scale)/2;
   c.save();
   c.translate(x,y);c.scale(layout.scale,layout.scale);
@@ -1057,11 +1056,30 @@ function rescueIllustrationLayout(value,im){
   const w=Math.round(im.width*scale),h=Math.round(im.height*scale);
   return {x:Math.round((W-w)/2),y:top,w,h,textTop:top+h+gap,textBottom:bottom};
 }
+// Rewrap at the actual rendered width rather than shrinking a narrow block
+// of already-wrapped lines. Keep other royal-message layouts unchanged.
+function betrayalTextLayout(value,areaWidth,areaHeight){
+  let best=null;
+  for(const style of ['body','small']){
+    const tile=fontMetrics[style].tile[1],step=tile+5;
+    for(let pct=100;pct>=35;pct--){
+      const scale=pct/100,rows=wrap(value,style,areaWidth/scale);
+      const height=tile+Math.max(0,rows.length-1)*step;
+      const longest=Math.max(1,...rows.map(line=>width(line,style)));
+      if(height*scale>areaHeight||longest*scale>areaWidth)continue;
+      if(!best||tile*scale>fontMetrics[best.style].tile[1]*best.scale)best={style,rows,step,height,scale};
+      break;
+    }
+  }
+  return best||noticeLayout(value,areaWidth,areaHeight);
+}
 function drawBetrayal(){
   header('An Alliance Broken',reportMonth);
-  const im=img['saxon_castle.png'],r=rescueIllustrationLayout(message,im);
-  c.save();c.imageSmoothingEnabled=false;c.drawImage(im,r.x,r.y,r.w,r.h);c.restore();
-  drawNoticeText(message,426,r.textTop,r.textBottom,650);
+  const im=img['saxon_castle.png'],top=1168,scale=Math.min(440/im.width,190/im.height);
+  const w=Math.round(im.width*scale),h=Math.round(im.height*scale);
+  c.save();c.imageSmoothingEnabled=false;c.drawImage(im,Math.round((W-w)/2),top,w,h);c.restore();
+  const textTop=top+h+10,textBottom=1612,areaWidth=710;
+  drawNoticeText(message,426,textTop,textBottom,areaWidth,betrayalTextLayout(message,areaWidth,textBottom-textTop));
   button('betrayal_ok','Continue',[165,1626,687,1716]);
 }
 function showRandomEvent(event){
