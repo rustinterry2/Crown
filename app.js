@@ -1,5 +1,5 @@
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
-import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-v1';
+import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-v2';
 import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=rank-leadership-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
@@ -442,7 +442,32 @@ const GALLERY={left:108,right:744,top:245,bottom:1490,row:402,gap:16};
 function galleryMax(){return Math.max(0,Math.ceil(BUILTIN_MAPS.length/2)*GALLERY.row-GALLERY.gap-(GALLERY.bottom-GALLERY.top));}
 function setGalleryScroll(value){const next=Math.max(0,Math.min(galleryMax(),value));if(next!==galleryScroll){galleryScroll=next;render();}}
 function galleryHit(x,y){return mode==='map_gallery'&&x>=GALLERY.left&&x<=GALLERY.right&&y>=GALLERY.top&&y<=GALLERY.bottom;}
+const galleryMasks=new Map();
 function drawGalleryCoast(map,x,y,w,h){
+  if(map.maskRuns){
+    if(!galleryMasks.has(map.id))galleryMasks.set(map.id,builtinLand(map));
+    const land=galleryMasks.get(map.id),[left,top,right,bottom]=map.bounds;
+    const mw=right-left,mh=bottom-top,s=Math.min(w/mw,h/mh);
+    c.save();c.translate(x+(w-mw*s)/2-left*s,y+(h-mh*s)/2-top*s);c.scale(s,s);
+    c.fillStyle='#c5b384';
+    for(let yy=top;yy<bottom;yy++){
+      let start=-1;
+      for(let xx=left;xx<=right;xx++){
+        if(xx<right&&land[yy*213+xx]){if(start<0)start=xx;}
+        else if(start>=0){c.fillRect(start,yy,xx-start,1);start=-1;}
+      }
+    }
+    // Stroke only the edges between land and water, including the lake.
+    c.beginPath();
+    for(let yy=top;yy<bottom;yy++)for(let xx=left;xx<right;xx++){
+      const i=yy*213+xx;if(!land[i])continue;
+      if(!land[i-213]){c.moveTo(xx,yy);c.lineTo(xx+1,yy);}
+      if(!land[i+213]){c.moveTo(xx,yy+1);c.lineTo(xx+1,yy+1);}
+      if(!land[i-1]){c.moveTo(xx,yy);c.lineTo(xx,yy+1);}
+      if(!land[i+1]){c.moveTo(xx+1,yy);c.lineTo(xx+1,yy+1);}
+    }
+    c.lineWidth=2/s;c.strokeStyle='#65472e';c.lineCap='square';c.stroke();c.restore();return;
+  }
   const s=Math.min(w/map.w,h/map.h),ox=x+(w-map.w*s)/2,oy=y+(h-map.h*s)/2;
   c.beginPath();map.points.forEach(([px,py],i)=>i?c.lineTo(ox+px*s,oy+py*s):c.moveTo(ox+px*s,oy+py*s));c.closePath();
   c.fillStyle='#c5b384';c.fill();c.lineWidth=3;c.strokeStyle='#65472e';c.lineJoin='round';c.stroke();
