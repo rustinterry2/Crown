@@ -1,4 +1,5 @@
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
+import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-v1';
 import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=rank-leadership-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
@@ -17,6 +18,7 @@ const outlineCache=new Map();
 let visualCastles=null,pressedKey=null,pressedPointer=null,pressedAt=0,reportTurn=0,reportMonth='',historyScroll=0,reportEntries=[];
 const homeCastleSprites={};
 let uploadLand=null,uploadPreview=null,acceptedUpload=null,uploadError='',uploadBusy=false,uploadTicket=0,uploadSize=1;
+let galleryScroll=0,galleryDrag=null;
 function loadImage(file){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Failed loading '+file));im.src=A+(assetMap[file]||file);});}
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
@@ -435,6 +437,39 @@ mapPicker.addEventListener('change',async()=>{
  try{const land=await readMapImage(file);if(ticket!==uploadTicket)return;uploadLand=land;generateUpload();}
  catch(e){if(ticket!==uploadTicket)return;uploadError=e.message;uploadBusy=false;render();}
 });
+// The fixed parchment frame and footer surround a separately scrolling gallery.
+const GALLERY={left:108,right:744,top:245,bottom:1490,row:402,gap:16};
+function galleryMax(){return Math.max(0,Math.ceil(BUILTIN_MAPS.length/2)*GALLERY.row-GALLERY.gap-(GALLERY.bottom-GALLERY.top));}
+function setGalleryScroll(value){const next=Math.max(0,Math.min(galleryMax(),value));if(next!==galleryScroll){galleryScroll=next;render();}}
+function galleryHit(x,y){return mode==='map_gallery'&&x>=GALLERY.left&&x<=GALLERY.right&&y>=GALLERY.top&&y<=GALLERY.bottom;}
+function drawGalleryCoast(map,x,y,w,h){
+  const s=Math.min(w/map.w,h/map.h),ox=x+(w-map.w*s)/2,oy=y+(h-map.h*s)/2;
+  c.beginPath();map.points.forEach(([px,py],i)=>i?c.lineTo(ox+px*s,oy+py*s):c.moveTo(ox+px*s,oy+py*s));c.closePath();
+  c.fillStyle='#c5b384';c.fill();c.lineWidth=3;c.strokeStyle='#65472e';c.lineJoin='round';c.stroke();
+}
+function renderMapGallery(){
+  c.drawImage(img['board.png'],0,0);c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
+  const heading='Choose Thy Kingdom';
+  text(heading,426,111,width(heading,'title')<=700?'title':'name',INK,'center');rule(210);
+  const v=GALLERY,max=galleryMax(),cw=(v.right-v.left-v.gap)/2;
+  c.save();c.beginPath();c.rect(v.left,v.top,v.right-v.left,v.bottom-v.top);c.clip();
+  BUILTIN_MAPS.forEach((map,i)=>{
+    const x=v.left+(i%2)*(cw+v.gap),y=v.top+Math.floor(i/2)*v.row-galleryScroll,h=v.row-v.gap;
+    if(y+h<=v.top||y>=v.bottom)return;
+    const key='gallery_map:'+map.id;
+    buttonFrame([x,y,x+cw,y+h],false,true,pressedKey===key);
+    drawGalleryCoast(map,x+20,y+20,cw-40,h-90);
+    fit(map.name,x+cw/2,y+h-63,'small',cw-22);
+    buttons.push({key,rect:[x,Math.max(y,v.top),x+cw,Math.min(y+h,v.bottom)]});
+  });
+  c.restore();
+  if(max>0){
+    const x=753,h=v.bottom-v.top,thumb=Math.max(45,h*h/(h+max));
+    c.fillStyle='#b48b57';c.fillRect(x,v.top,7,h);c.fillStyle='#704326';c.fillRect(x-2,v.top+(h-thumb)*galleryScroll/max,11,thumb);
+  }
+  button('gallery_upload','Upload Your Own Map',[122,1520,730,1610]);
+  button('gallery_back','Back',[122,1620,730,1710]);
+}
 function uploadAcceptButton(rect){
   const key='upload_accept',pressed=pressedKey===key;
   const [x,y,x2,y2]=rect,cx=(x+x2)/2,cy=(y+y2)/2;
@@ -530,10 +565,10 @@ function setupMapIcon(kind,cx,cy,iconScale=1){
     const pts=[[-23,-83],[4,-76],[23,-84],[42,-65],[36,-44],[59,-29],[64,-7],[47,9],[58,32],[41,53],[13,56],[-3,81],[-29,71],[-37,47],[-60,34],[-52,14],[-64,-5],[-46,-22],[-49,-46],[-29,-53]];
     pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
   }else{
-    // Upload arrow and open tray, drawn in the same sepia outline style.
-    c.moveTo(0,28);c.lineTo(0,-66);
-    c.moveTo(-35,-31);c.lineTo(0,-66);c.lineTo(35,-31);
-    c.moveTo(-57,15);c.lineTo(-57,56);c.lineTo(57,56);c.lineTo(57,15);
+    // Folded parchment map, rather than an upload arrow.
+    c.moveTo(-65,-48);c.lineTo(-22,-66);c.lineTo(22,-48);c.lineTo(65,-66);c.lineTo(65,48);c.lineTo(22,66);c.lineTo(-22,48);c.lineTo(-65,66);c.closePath();
+    c.moveTo(-22,-66);c.lineTo(-22,48);c.moveTo(22,-48);c.lineTo(22,66);
+    c.moveTo(-52,8);c.lineTo(-35,-5);c.lineTo(-8,13);c.lineTo(11,-13);c.lineTo(36,2);c.lineTo(52,-22);
   }
   c.stroke();c.restore();
 }
@@ -601,7 +636,7 @@ function renderSetup(){
   text('Choose Thy Kingdom',426,946,'name',INK,'center');
   setupMapButton('england','England',122,1020);
   setupMapButton('random','Random',334,1020);
-  setupMapButton('upload','Upload',546,1020);
+  setupMapButton('upload','Custom Map',546,1020);
   rule(1314);
   setupCampaignButton([122,1338,730,1745]);
 }
@@ -1144,7 +1179,7 @@ function secondGuideTap(key){
  guide='off';
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
-function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
+function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null){message=s;backMode=back;noticePortrait=face;noticeIllustration=illustration;mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=file;sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
@@ -1353,8 +1388,8 @@ function prepareMapShortcut(){
 }
 function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){mode='setup';render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
-  if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
-  if(mode==='setup'||mode==='upload_preview'||mode==='profile')return;
+  if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
+  if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile')return;
   const artworkTarget=castleHitAt(x,y)||horseHitAt(x,y);
   const forestTap=!artworkTarget&&isSherwood(x,y);
   const id=artworkTarget||(!forestTap&&provinceAt(x,y));
@@ -1418,8 +1453,17 @@ function action(k){
   secondGuideTap(k);
   if(mode==='profile'){if(k==='profile_back'){mode=profileReturnMode;profileLord=null;profileReturnMode=null;}return;}
   if(k.startsWith('profile:')&&state&&mode!=='setup'&&mode!=='ai_phase'){const lord=k.slice(8);if(characterDetails(state,lord)){profileLord=lord;profileReturnMode=mode;mode='profile';}return;}
-  if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;openMapPicker();}else if(k==='setup_map:random'){options.randomSize=options.map==='random'?(options.randomSize+1)%MAP_SIZES.length:0;options.map='random';}else if(k.startsWith('setup_map:'))options.map=k.split(':')[1];else if(k==='setup_begin')startCampaign();return;}
-  if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='setup';}else if(k==='upload_another')openMapPicker();else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';mode='setup';}return;}
+  if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;galleryScroll=0;mode='map_gallery';}else if(k==='setup_map:random'){options.randomSize=options.map==='random'?(options.randomSize+1)%MAP_SIZES.length:0;options.map='random';}else if(k.startsWith('setup_map:'))options.map=k.split(':')[1];else if(k==='setup_begin')startCampaign();return;}
+  if(mode==='map_gallery'){
+    if(k==='gallery_back'){mode='setup';}
+    else if(k==='gallery_upload')openMapPicker();
+    else if(k.startsWith('gallery_map:')){
+      const map=BUILTIN_MAPS.find(m=>m.id===k.slice('gallery_map:'.length));
+      if(map){uploadLand=null;uploadPreview=null;uploadLand=builtinLand(map);generateUpload();}
+    }
+    return;
+  }
+  if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='map_gallery';}else if(k==='upload_another')openMapPicker();else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';mode='setup';}return;}
   if(k==='notice_ok'){let back=backMode;if(back==='__story__')storyNext();else if(back==='__home_flash__')afterHomeFlash();else if(back==='__home_resume__'){pendingHomeAttack=null;resumeAi();}else if(back==='__home_defeat__'){pendingHomeAttack=null;finishReport();}else{mode=back;if(back==='move'){if(message==='Move into a bordering province')showBorderHint();else if(message.startsWith('Transfer soldiers or knights before marching'))showCorrectiveGuide('help_troops');else if(message.startsWith('You need a catapult to siege this '))showCorrectiveGuide('help_catapult');}}return;}
   if(k==='history_newer'){historyScroll=Math.max(0,historyScroll-1);return;}if(k==='history_older'){historyScroll++;return;}
   if(k==='betrayal_ok'&&mode==='betrayal'){const art=pendingBetrayalSiege;pendingBetrayalSiege=null;if(art)sceneShow(art,'__resume_ai__');else resumeAi();return;}
@@ -1491,8 +1535,12 @@ function cancelPointerPress(){
   stopTroopRepeat();repeatPress=null;pressedKey=null;pressedPointer=null;render();
 }
 gameCanvas.addEventListener('pointerdown',ev=>{
-  if(tapActive||mode==='ai_phase'||pressedPointer!==null||reportDrag)return;
+  if(tapActive||mode==='ai_phase'||pressedPointer!==null||reportDrag||galleryDrag)return;
   const [x,y]=pointerPosition(ev);
+  if(galleryHit(x,y)){
+    galleryDrag={id:ev.pointerId,y,x,scroll:galleryScroll,key:buttonAt(x,y),moved:false};
+    pressedKey=galleryDrag.key;gameCanvas.setPointerCapture?.(ev.pointerId);render();return;
+  }
   if(reportHit(x,y)){reportDrag={id:ev.pointerId,y,scroll:reportScroll};gameCanvas.setPointerCapture?.(ev.pointerId);return;}
   pressedKey=buttonAt(x,y);pressedPointer=ev.pointerId;pressedAt=Date.now();
   if(repeatableTroopKey(pressedKey)){
@@ -1507,6 +1555,7 @@ gameCanvas.addEventListener('pointerdown',ev=>{
   if(pressedKey)render();
 });
 gameCanvas.addEventListener('pointermove',ev=>{
+  if(galleryDrag?.id===ev.pointerId){const [x,y]=pointerPosition(ev);if(Math.abs(y-galleryDrag.y)>12||Math.abs(x-galleryDrag.x)>12)galleryDrag.moved=true;if(galleryDrag.moved){pressedKey=null;setGalleryScroll(galleryDrag.scroll+galleryDrag.y-y);render();}return;}
   if(repeatPress&&repeatPress.pointer===ev.pointerId&&!repeatPress.cancelled){
     const [x,y]=pointerPosition(ev),[l,t,r,b]=repeatPress.rect;
     if(x<l||x>r||y<t||y>b){repeatPress.cancelled=true;stopTroopRepeat();pressedKey=null;render();}
@@ -1516,7 +1565,7 @@ gameCanvas.addEventListener('pointermove',ev=>{
   const [,y]=pointerPosition(ev);setReportScroll(reportDrag.scroll+reportDrag.y-y);
 });
 gameCanvas.addEventListener('wheel',ev=>{
-  const [x,y]=pointerPosition(ev);if(!reportHit(x,y))return;
+  const [x,y]=pointerPosition(ev);if(galleryHit(x,y)){ev.preventDefault();const r=gameCanvas.getBoundingClientRect();const delta=ev.deltaMode===1?ev.deltaY*18:ev.deltaMode===2?ev.deltaY*r.height:ev.deltaY;setGalleryScroll(galleryScroll+delta*H/r.height);return;}if(!reportHit(x,y))return;
   ev.preventDefault();const r=gameCanvas.getBoundingClientRect();
   const delta=ev.deltaMode===1?ev.deltaY*18:ev.deltaMode===2?ev.deltaY*r.height:ev.deltaY;
   setReportScroll(reportScroll+delta*H/r.height);
@@ -1533,16 +1582,19 @@ gameCanvas.addEventListener('touchstart',ev=>{
 gameCanvas.addEventListener('selectstart',ev=>ev.preventDefault());
 gameCanvas.addEventListener('contextmenu',ev=>ev.preventDefault());
 gameCanvas.addEventListener('pointercancel',ev=>{
+  if(galleryDrag?.id===ev.pointerId){galleryDrag=null;pressedKey=null;render();}
   if(reportDrag?.id===ev.pointerId)reportDrag=null;
   if(pressedPointer===ev.pointerId)cancelPointerPress();
 });
 gameCanvas.addEventListener('lostpointercapture',ev=>{
+  if(galleryDrag?.id===ev.pointerId){galleryDrag=null;pressedKey=null;render();}
   if(reportDrag?.id===ev.pointerId)reportDrag=null;
   if(pressedPointer===ev.pointerId)cancelPointerPress();
 });
 gameCanvas.addEventListener('pointerleave',()=>{if(pressedPointer!==null)cancelPointerPress();});
-window.addEventListener('blur',()=>{reportDrag=null;if(pressedPointer!==null)cancelPointerPress();});
+window.addEventListener('blur',()=>{reportDrag=null;if(galleryDrag){galleryDrag=null;pressedKey=null;render();}if(pressedPointer!==null)cancelPointerPress();});
 gameCanvas.addEventListener('pointerup',ev=>{
+  if(galleryDrag){if(galleryDrag.id!==ev.pointerId)return;const drag=galleryDrag,[x,y]=pointerPosition(ev);galleryDrag=null;pressedKey=null;if(gameCanvas.hasPointerCapture?.(ev.pointerId))gameCanvas.releasePointerCapture(ev.pointerId);if(!drag.moved&&Math.abs(y-drag.y)<=12&&Math.abs(x-drag.x)<=12&&drag.key&&drag.key===buttonAt(x,y)){handleClick(x,y);}render();return;}
   if(reportDrag){if(reportDrag.id===ev.pointerId){reportDrag=null;if(gameCanvas.hasPointerCapture?.(ev.pointerId))gameCanvas.releasePointerCapture(ev.pointerId);}return;}
   if(tapActive)return;
   const [x,y]=pointerPosition(ev),key=pressedKey,wasPointer=pressedPointer;
@@ -1554,7 +1606,7 @@ gameCanvas.addEventListener('pointerup',ev=>{
   if(key&&key!==buttonAt(x,y)){pressedKey=null;render();return;}
   tapActive=true;
   // File picker must run synchronously inside the user gesture on iOS.
-  const immediate=key==='setup_map:upload'||key==='upload_another';
+  const immediate=key==='gallery_upload'||key==='upload_another';
   const execute=()=>{pressedKey=null;try{handleClick(x,y);}finally{render();setTimeout(()=>tapActive=false,45);}};
   if(immediate||!key)execute();else setTimeout(execute,Math.max(0,85-(Date.now()-pressedAt)));
 });
