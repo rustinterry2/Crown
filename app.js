@@ -1424,9 +1424,16 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
   // Never skip another notice, a story scene, an invitation or AI activity.
   const continueKey={notice:'notice_ok',report:'report_ok',random_event:'random_event_ok',betrayal:'betrayal_ok'}[mode];
   if(continueKey){
-    const wasReport=mode==='report';
+    const wasReport=mode==='report',wasRandomEvent=mode==='random_event';
     action(continueKey);
-    if(wasReport&&mode!=='orders')return;
+    // A random event is shown after the AI and month advancement are complete.
+    // A map tap acknowledges both the event and its monthly report, while
+    // the actual Continue button still opens the report as before.
+    if(wasRandomEvent&&mode==='report')action('report_ok');
+    if((wasReport||wasRandomEvent)&&mode!=='orders')return;
+    // Use the usual movement navigation and target rules. Even tapping
+    // the army's current location opens Move Army from a random event.
+    if(wasRandomEvent&&!prepareMapShortcut())return;
     if(!['orders','conquest','move','history','accounts','army','transfer','read','castle_pick','battle'].includes(mode))return;
   }
   if(forestTap){
