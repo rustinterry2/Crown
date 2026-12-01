@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v7-england-gallery';
+const CACHE=PREFIX+'v8-continue-taps';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=england-gallery-v1",
+  "app.js?v=continue-taps-v1",
   "map-library.js?v=gallery-v4",
   "random-map.js?v=realm-sizes-v2",
   "engine.js?v=rank-leadership-v1",
