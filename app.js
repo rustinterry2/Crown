@@ -459,7 +459,7 @@ function renderMapGallery(){
     const key='gallery_map:'+map.id;
     buttonFrame([x,y,x+cw,y+h],false,true,pressedKey===key);
     drawGalleryCoast(map,x+20,y+20,cw-40,h-90);
-    fit(map.name,x+cw/2,y+h-63,'small',cw-22);
+    fit(map.name,x+cw/2,y+h-63,'small',cw-12);
     buttons.push({key,rect:[x,Math.max(y,v.top),x+cw,Math.min(y+h,v.bottom)]});
   });
   c.restore();
