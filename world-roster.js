@@ -1,0 +1,93 @@
+// Known World only: independent campaign roster and geographically optimal starts.
+export const HISTORICAL_ROSTER=Object.freeze({
+ 'Charlemagne':{short:'Charlemagne',gender:'male',anchor:[113,108],forest:'Ardennes Forest',asset:'world_charlemagne.webp',flavor:'Frankish emperor whose reign united much of western Europe.'},
+ 'Joan of Arc':{short:'Joan of Arc',gender:'female',anchor:[110,112],forest:'Forest of Orleans',asset:'world_joan.webp',flavor:'French warrior whose courage rallied a kingdom.'},
+ 'Genghis Khan':{short:'Genghis Khan',gender:'male',anchor:[174,102],forest:'Khentii Forest',asset:'world_genghis.webp',flavor:'Mongol ruler who united the tribes of the steppe.'},
+ 'Saladin':{short:'Saladin',gender:'male',anchor:[122,134],forest:'Cedar Forest',asset:'world_saladin.webp',flavor:'Ayyubid sultan renowned for military leadership and statecraft.'},
+ 'Pachacuti':{short:'Pachacuti',gender:'male',anchor:[56,164],forest:'Andean Forest',asset:'world_pachacuti.webp',flavor:'Inca ruler who transformed a kingdom into a great empire.'},
+ 'Shaka Zulu':{short:'Shaka Zulu',gender:'male',anchor:[121,179],forest:'Zululand Forest',asset:'world_shaka.webp',flavor:'Zulu king and military reformer of southern Africa.'},
+ 'Kamehameha I':{short:'Kamehameha',gender:'male',anchor:[18,131],forest:'Sacred Koa Forest',asset:'world_kamehameha.webp',flavor:'Hawaiian monarch who united the Hawaiian islands.'},
+ 'Wu Zetian':{short:'Wu Zetian',gender:'female',anchor:[177,115],forest:'Imperial Forest',asset:'world_wu.webp',flavor:'Chinese empress who ruled in her own right.'},
+ 'Hatshepsut':{short:'Hatshepsut',gender:'female',anchor:[123,136],forest:'Sacred Grove',asset:'world_hatshepsut.webp',flavor:'Egyptian pharaoh whose reign fostered trade and monumental building.'},
+ 'Queen Nzinga':{short:'Nzinga',gender:'female',anchor:[114,165],forest:'Ndongo Forest',asset:'world_nzinga.webp',flavor:'Ruler of Ndongo and Matamba, celebrated for diplomacy and resistance.'},
+ 'Rani Lakshmibai':{short:'Lakshmibai',gender:'female',anchor:[164,131],forest:'Bundelkhand Forest',asset:'world_lakshmibai.webp',flavor:'Queen of Jhansi and leader in the Indian uprising of 1857.'},
+ 'Queen Liliuokalani':{short:'Liliuokalani',gender:'female',anchor:[18,131],forest:'Royal Koa Forest',asset:'world_liliuokalani.webp',flavor:'Hawaii’s last reigning monarch and advocate for her kingdom.'}
+});
+export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
+export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
+export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
+export function worldChoices(rng){return rng.shuffle([...HISTORICAL_NAMES]).slice(0,4);}
+function cloneMap(map){return {...map,cells:[...map.cells],neighbors:Object.fromEntries(Object.entries(map.neighbors).map(([k,v])=>[k,[...v]])),castles:Object.fromEntries(Object.entries(map.castles).map(([k,v])=>[k,[...v]])),horses:Object.fromEntries(Object.entries(map.horses).map(([k,v])=>[k,[...v]])),forest:[...map.forest]};}
+// Reverse the same normalized land bounds used by the Known World atlas.
+function projection(map){
+ let x0=Infinity,y0=Infinity,x1=-1,y1=-1;
+ for(let i=0;i<map.cells.length;i++)if(map.cells[i]){let x=i%map.w,y=i/map.w|0;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+ const scale=4;
+ return {toGeo:(x,y)=>[17+(x-x0)*183/Math.max(1,x1-x0),64+(y-y0)*137/Math.max(1,y1-y0)],toPixel:(x,y)=>[x0+(x-17)*(x1-x0)/183,y0+(y-64)*(y1-y0)/137],scale};
+}
+const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+// Six strongholds: only permute IDs, preserving all geometry, adjacency and
+// faction-specific castle sprites, army policy, income and vassal mechanics.
+function relabelHomes(map,permutation){
+ const relabel=id=>permutation[id]??id;
+ const out=cloneMap(map);
+ out.cells=map.cells.map(id=>id?relabel(id):0);
+ out.neighbors=Object.fromEntries(Object.entries(map.neighbors).map(([id,ns])=>[relabel(+id),ns.map(relabel).sort((a,b)=>a-b)]));
+ for(const key of ['castles','horses'])out[key]=Object.fromEntries(Object.entries(map[key]).map(([id,p])=>[relabel(+id),[...p]]));
+ delete out.territoryNames;return out;
+}
+function forestNear(map,name,proj,homes){
+ const target=proj.toPixel(...HISTORICAL_ROSTER[name].anchor);
+ const w=map.w,h=map.h,s=proj.scale,clearance=map.artScale||1;
+ // Require a fully inland footprint. Do not obscure any starting stronghold
+ // or its army artwork. Keep the generator's safe position if no site fits.
+ const rx=Math.ceil(48*clearance/s),ry=Math.ceil(32*clearance/s);
+ let best=null,bestDist=Infinity;
+ for(let y=ry;y<h-ry;y+=2)for(let x=rx;x<w-rx;x+=2){
+  if(!map.cells[y*w+x])continue;
+  const pt=[x*s,y*s];
+  if(homes.some(id=>distance(pt,map.castles[id])<80*clearance||distance(pt,map.horses[id])<80*clearance))continue;
+  let ok=true;for(let yy=y-ry;yy<=y+ry&&ok;yy++)for(let xx=x-rx;xx<=x+rx;xx++)if(!map.cells[yy*w+xx]){ok=false;break;}
+  if(!ok)continue;
+  const d=distance([x,y],target);if(d<bestDist){best=pt;bestDist=d;}
+ }
+ return best||map.forest;
+}
+export function prepareWorld(map,choices,selected,rng,minimumAssignment,saxon,norman,enemyRanks){
+ if(choices.length!==4||new Set(choices).size!==4||choices.some(n=>!HISTORICAL_ROSTER[n]))throw Error('Invalid Known World choices');
+ const human=choices.includes(selected)?selected:rng.choice(choices);
+ const allies=rng.shuffle(choices.filter(n=>n!==human)).slice(0,2);
+ const enemies=rng.shuffle(HISTORICAL_NAMES.filter(n=>!choices.includes(n))).slice(0,3);
+ const active=[human,...allies,...enemies],homes=[...saxon,...norman],slots=[...saxon,...norman];
+ const ranks=Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
+ const eRanks=rng.shuffle([...enemyRanks]).slice(0,3);enemies.forEach((n,i)=>ranks[n]=eRanks[i]);
+ const unused=HISTORICAL_NAMES.filter(n=>!active.includes(n)),opposite=n=>HISTORICAL_ROSTER[n].gender!==HISTORICAL_ROSTER[human].gender;
+ const eligible=unused.filter(n=>unused.some(other=>other!==n&&opposite(other)));
+ const benefactor=rng.choice(eligible);
+ const rescuePool=unused.filter(n=>n!==benefactor&&opposite(n));
+ const proj=projection(map);
+ const points=homes.map(id=>proj.toGeo(map.castles[id][0]/proj.scale,map.castles[id][1]/proj.scale));
+ const match=minimumAssignment(active.map(n=>points.map(p=>distance(HISTORICAL_ROSTER[n].anchor,p))));
+ const permutation=Object.fromEntries(match.map((index,i)=>[homes[index],slots[i]]));
+ const mapped=relabelHomes(map,permutation);
+ mapped.forest=forestNear(mapped,benefactor,projection(mapped),homes);
+ const homeGeo=Object.fromEntries(homes.map(id=>[id,proj.toGeo(mapped.castles[id][0]/proj.scale,mapped.castles[id][1]/proj.scale)]));
+ return {map:mapped,world:{human,allies,enemies,ranks,benefactor,rescuePool,homeGeo,forest:HISTORICAL_ROSTER[benefactor].forest,shorts:Object.fromEntries(active.map(n=>[n,HISTORICAL_ROSTER[n].short]))}};
+}
+// Pair eligible allied houses and an unused opposite-gender character with
+// the closest living hostile stronghold. Geography influences the pairing,
+// never the established rescue eligibility or land/garrison reward.
+export function royalRescue(game,allies,rng){
+ if(!game.world||!allies.length)return null;
+ const foes=Object.keys(game.lords).filter(n=>game.lords[n].alive&&game.lords[n].faction==='Norman');
+ if(!foes.length)return null;
+ const choices=[];
+ for(const name of game.world.rescuePool)for(const ally of allies){
+  const a=HISTORICAL_ROSTER[name].anchor,allyId=game.lords[ally].home_province;
+  const ranked=foes.map(n=>({id:game.lords[n].home_province,d:distance(a,game.world.homeGeo[game.lords[n].home_province])})).sort((a,b)=>a.d-b.d);
+  choices.push({name,ally,captiveHome:ranked[0].id,cost:ranked[0].d+.35*distance(a,game.world.homeGeo[allyId])});
+ }
+ choices.sort((a,b)=>a.cost-b.cost);
+ const good=choices.filter(c=>c.cost<=choices[0].cost+12);
+ return rng.choice(good);
+}
