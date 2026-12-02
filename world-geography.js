@@ -172,7 +172,7 @@ New Zealand|195,188`
 // Major regions are overlapping reference areas, not exclusive political units.
 // Rectangles are clipped to the calibrated continent and original land outline.
 const REGIONS = [
-['Greenland','NA',65,63,107,94],['Alaska','NA',16,72,36,97],
+['Greenland','NA',65,63,107,94],['Northern Greenland','NA',65,63,107,78],['Southern Greenland','NA',65,78,107,94],['Western Greenland','NA',65,63,85,94],['Eastern Greenland','NA',85,63,107,94],
 ['Northern Canada','NA',32,76,65,102],['Western Canada','NA',30,89,46,110],['Eastern Canada','NA',46,89,78,110],
 ['Central Canada','NA',39,88,57,108],['Canadian Arctic','NA',45,76,65,97],['Pacific Northwest','NA',32,103,42,118],
 ['Western United States','NA',32,104,45,129],['Eastern United States','NA',47,105,66,128],['Central United States','NA',40,107,55,128],
@@ -216,6 +216,7 @@ function parseCountries(){
  return a;
 }
 function parsePoints(rows,region,kind){return rows.split(';').map(r=>{const [name,x,y]=r.split(',');return {name,region,anchors:[[+x,+y]],kind,label:labelFor(name)};});}
+const SMALL_COUNTRIES=new Set('Belize|Bahamas|Jamaica|Haiti|Dominican Republic|Luxembourg|Montenegro|Slovenia|Cyprus|Lebanon|Palestine|Israel|Bahrain|Qatar|Kuwait|Singapore|Brunei|Timor-Leste|Djibouti|Gambia|Equatorial Guinea|Rwanda|Burundi|Lesotho|Eswatini'.split('|'));
 const countries=parseCountries();
 const states=parsePoints(STATES,'NA','state');
 const cities=Object.entries(CITIES).flatMap(([r,rows])=>parsePoints(rows,r,'city'));
@@ -252,12 +253,17 @@ function buildReference(map){
   const isAlaska=p.region==='NA'&&p.x<=35&&p.y<=96;
   if(isGreen)active.add(greenland);
   else if(isAlaska){active.add(alaska);active.add(countries.find(a=>a.name==='United States'));}
-  else if(country){active.add(country);if(country.name==='United States')active.add(nearest(stateAnchors,p.x,p.y));}
-  for(const region of regions)if(region.region===p.region&&inside(p.x,p.y,region.box)&&(!isGreen||region===greenland)&&(!isAlaska||region.name==='Alaska'))active.add(region);
+  else if(country){
+   // Small islands and microstates must not acquire a huge mainland catchment.
+   const tiny=SMALL_COUNTRIES.has(country.name),radius=tiny?2.5:Infinity;
+   if(country.anchors.some(a=>d2(p.x,p.y,a)<=radius*radius))active.add(country);
+   if(country.name==='United States')active.add(nearest(stateAnchors,p.x,p.y));
+  }
+  for(const region of regions)if(region.region===p.region&&inside(p.x,p.y,region.box)&&(!isGreen||region.name.includes('Greenland'))&&!isAlaska)active.add(region);
   // Cities occupy a small local reference area. Large provinces naturally
   // score poorly for them; cities outside their drawn area never qualify.
   if(!isGreen)for(const city of cityGroups[p.region])if(d2(p.x,p.y,city.anchors[0])<=16)active.add(city);
-  for(const a of active)if(a){let total=areas.get(a.name);if(!total)areas.set(a.name,total={...a,n:0,x:0,y:0});total.n++;total.x+=p.x;total.y+=p.y;t.hits.set(a.name,(t.hits.get(a.name)||0)+1);}
+  const seenNames=new Set();for(const a of active)if(a&&!seenNames.has(a.name)){seenNames.add(a.name);let total=areas.get(a.name);if(!total)areas.set(a.name,total={...a,n:0,x:0,y:0});total.n++;total.x+=p.x;total.y+=p.y;t.hits.set(a.name,(t.hits.get(a.name)||0)+1);}
  }
  return {territories:[...territories.values()].sort((a,b)=>a.id-b.id),areas};
 }
@@ -265,14 +271,20 @@ function score(t,a,hit){
  if(!hit)return -1000;
  const purity=hit/t.n,coverage=hit/a.n;
  // Explicit eligibility ensures a name cannot be moved to a distant province.
- if(purity<.10||coverage<.06)return -1000;
+ if(purity<.15||coverage<.06)return -1000;
+ if(a.kind==='city'&&(purity<.20||t.n>3*a.n))return -1000;
+ if((a.kind==='country'||a.kind==='state')&&t.n>4*a.n)return -1000;
  const scale=Math.min(t.n,a.n)/Math.max(t.n,a.n);
  const dist=Math.hypot(t.x/t.n-a.x/a.n,t.y/t.n-a.y/a.n);
  const proximity=Math.exp(-dist/15);
  let s=.40*purity+.35*coverage+.15*scale+.10*proximity;
+ // A continent name is inappropriate for a small piece of a continent.
+ if(a.kind==='continent'&&coverage<.45)s-=.28;
+ if(a.kind==='region'&&coverage<.30)s-=.08;
  if(a.kind==='city')s-=.12;
  // Prefer recognisable political/geographic areas when scores are essentially tied.
  if(a.kind==='country'||a.kind==='state')s+=.025;
+ if(a.name==='Greenland'&&coverage>.55)s+=.06;
  return s;
 }
 function worldTerritoryNames(map,minimumAssignment){
@@ -285,7 +297,8 @@ function worldTerritoryNames(map,minimumAssignment){
   const r=Object.entries(t.regions).sort((a,b)=>b[1]-a[1])[0][0];
   const local=candidates.filter(a=>a.region===r&&a.kind!=='city'&&(t.hits.get(a.name)||0)/t.n>=.25)
    .sort((a,b)=>score(t,b,t.hits.get(b.name))-score(t,a,t.hits.get(a.name)));
-  const base=local[0]||areas.get(CONTINENTS[r]);
+  const greenShare=(t.hits.get('Greenland')||0)/t.n;
+  const base=greenShare>=.40?areas.get('Greenland'):(local[0]||areas.get(CONTINENTS[r]));
   const dx=t.x/t.n-base.x/base.n,dy=t.y/t.n-base.y/base.n;
   const dirs=Math.abs(dx)>Math.abs(dy)?[dx<0?'Western':'Eastern',dy<0?'Northern':'Southern']: [dy<0?'Northern':'Southern',dx<0?'Western':'Eastern'];
   const stem=base.name.replace(/^(Northern|Southern|Eastern|Western|Central) /,'');
@@ -294,7 +307,7 @@ function worldTerritoryNames(map,minimumAssignment){
   used.add(name);fallbacks.push({name,label:labelFor(name),kind:'fallback',region:r,owner:t.id,n:t.n,x:t.x,y:t.y});
  }
  candidates.push(...fallbacks);
- const cost=territories.map(t=>candidates.map(a=>a.kind==='fallback'?(a.owner===t.id?-.24:1000):-score(t,a,t.hits.get(a.name)||0)));
+ const cost=territories.map(t=>candidates.map(a=>a.kind==='fallback'?(a.owner===t.id?-.35:1000):-score(t,a,t.hits.get(a.name)||0)));
  const match=minimumAssignment(cost);
  return Object.fromEntries(territories.map((t,i)=>{const a=candidates[match[i]];return [t.id,{name:a.name,label:a.label,region:a.region,kind:a.kind,overlap:a.kind==='fallback'?null:(t.hits.get(a.name)||0)/t.n}];}));
 }
