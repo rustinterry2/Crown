@@ -1,3 +1,4 @@
+import {worldTerritoryNames} from './world-geography.js?v=footprint-v1';
 // Map identity is presentation-only. Coordinates are approximate anchors in the original supplied coastline, normalized after generation.
 function config(name,land,friend,foe,forest,pool=null,bounds=null){return {name,land,friend,foe,forest,pool,bounds};}
 function normalizePool(pool,bounds){const [x0,y0,x1,y1]=bounds;return pool.map(([name,x,y,label,region])=>({name,x:(x-x0)/(x1-x0),y:(y-y0)/(y1-y0),label:label||name,region}));}
@@ -1626,6 +1627,7 @@ function minimumAssignment(cost){
 }
 function territoryNames(map,cfg){
  if(!map||!cfg.pool)return {};
+ if(cfg===configs['known-world'])return worldTerritoryNames(map,minimumAssignment);
  const stats=new Map();let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
  for(let i=0;i<map.cells.length;i++){const id=map.cells[i];if(!id)continue;const x=i%map.w,y=Math.floor(i/map.w);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);let t=stats.get(id);if(!t)stats.set(id,t=[0,0,0]);t[0]+=x;t[1]+=y;t[2]++;}
  const points=[...stats].sort((a,b)=>a[0]-b[0]).map(([id,[x,y,n]])=>({id,x:(x/n-x0)/Math.max(1,x1-x0),y:(y/n-y0)/Math.max(1,y1-y0)}));
