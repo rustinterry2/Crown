@@ -1,16 +1,17 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v13-world-capital-names';
+const CACHE=PREFIX+'v14-historical-roster';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=world-capital-v1",
+  "app.js?v=historical-roster-v1",
   "campaign-identity.js?v=capital-v1",
+  "world-roster.js?v=historical-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=gallery-v5",
   "random-map.js?v=realm-sizes-v2",
-  "engine.js?v=rank-leadership-v1",
+  "engine.js?v=historical-v1",
   "manifest.webmanifest",
   "pwa.js",
   "icon-180.png",
@@ -59,11 +60,16 @@ const PATHS=[
 ];
 const URLS=PATHS.map(path=>new URL(path,ROOT).href);
 const REQUIRED=new Set(URLS);
+const PORTRAITS=['charlemagne','joan','genghis','saladin','pachacuti','shaka','kamehameha','wu','hatshepsut','nzinga','lakshmibai','liliuokalani'].map(n=>new URL('assets/world_'+n+'.webp',ROOT).href);
+const OPTIONAL=new Set(PORTRAITS);
 const HOME=new URL('index.html',ROOT).href;
 async function fillCache(){
   const cache=await caches.open(CACHE);
   const missing=(await Promise.all(URLS.map(async url=>(await cache.match(url))?null:url))).filter(Boolean);
   if(missing.length)await cache.addAll(missing.map(url=>new Request(url,{cache:'reload'})));
+  // Portrait uploads can be completed independently. Cache available files,
+  // but never block the existing offline game on missing optional artwork.
+  await Promise.allSettled(PORTRAITS.map(async url=>{if(!(await cache.match(url))){const response=await fetch(new Request(url,{cache:'reload'}));if(response.ok&&response.headers.get('content-type')?.startsWith('image/'))await cache.put(url,response);}}));
   return cache;
 }
 self.addEventListener('install',event=>{
@@ -84,13 +90,13 @@ self.addEventListener('fetch',event=>{
   if(url.origin!==new URL(ROOT).origin||!url.href.startsWith(ROOT))return;
   const isHome=request.mode==='navigate'&&(url.pathname===new URL(ROOT).pathname||url.pathname===new URL(HOME).pathname);
   const key=isHome?HOME:url.href;
-  if(!REQUIRED.has(key))return;
+  if(!REQUIRED.has(key)&&!OPTIONAL.has(key))return;
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE);
     const saved=await cache.match(key);
     if(saved)return saved;
     const response=await fetch(new Request(key,{cache:'reload'}));
-    if(response.ok)await cache.put(key,response.clone());
+    if(response.ok&&(!OPTIONAL.has(key)||response.headers.get('content-type')?.startsWith('image/')))await cache.put(key,response.clone());
     return response;
   })());
 });
