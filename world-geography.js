@@ -190,12 +190,12 @@ const REGIONS = [
 // Hawaii is retained in the library but explicitly unavailable on this coastline.
 const STATES=`Washington,35,107;Oregon,35,111;California,34,119;Nevada,38,117;Idaho,39,110;Montana,43,108;Wyoming,43,113;Utah,41,118;Colorado,45,118;Arizona,39,124;New Mexico,44,124;North Dakota,47,108;South Dakota,47,112;Nebraska,48,116;Kansas,48,119;Oklahoma,48,122;Texas,47,127;Minnesota,51,108;Iowa,51,114;Missouri,52,118;Arkansas,52,122;Louisiana,52,126;Wisconsin,54,110;Illinois,54,116;Michigan,57,109;Indiana,56,116;Ohio,58,115;Kentucky,57,119;Tennessee,56,122;Mississippi,54,125;Alabama,57,125;Georgia,59,124;Florida,60,129;South Carolina,61,122;North Carolina,62,119;Virginia,62,116;West Virginia,60,117;Pennsylvania,61,113;New York,63,109;Maine,67,106;Vermont,64,108;New Hampshire,66,108;Massachusetts,66,111;Rhode Island,66,112;Connecticut,65,113;New Jersey,64,114;Delaware,64,116;Maryland,63,116;Alaska,25,85;Hawaii,-999,-999`;
 const CITIES = {
-NA:`Vancouver,34,103;Seattle,35,107;Portland,35,111;San Francisco,34,117;Los Angeles,35,122;San Diego,36,124;Phoenix,39,123;Las Vegas,38,118;Denver,45,116;Dallas,48,124;Houston,49,127;Austin,47,126;Chicago,54,114;Detroit,57,112;Minneapolis,51,109;St. Louis,52,118;Kansas City,49,117;New Orleans,53,127;Atlanta,58,123;Miami,60,130;Washington DC,63,116;Philadelphia,63,114;New York City,64,112;Boston,66,110;Toronto,57,108;Montreal,62,105;Ottawa,60,105;Quebec City,65,104;Calgary,41,100;Edmonton,41,96;Winnipeg,49,101;Mexico City,45,133;Guadalajara,42,132;Monterrey,47,130;Havana,66,132;Guatemala City,52,141;Panama City,60,146;Anchorage,25,87;Fairbanks,25,82`,
-SA:`Bogota,59,150;Caracas,68,148;Quito,54,155;Lima,55,163;La Paz,61,170;Santiago,55,185;Buenos Aires,64,184;Montevideo,66,184;Asuncion,67,177;Sao Paulo,69,175;Rio de Janeiro,72,174;Brasilia,69,166;Manaus,64,158;Recife,77,163;Salvador,75,168;Medellin,58,149;Guayaquil,54,158`,
-EU:`Reykjavik,99,96;Dublin,100,105;London,106,106;Edinburgh,104,101;Lisbon,96,117;Madrid,103,116;Barcelona,107,115;Paris,109,110;Brussels,113,108;Amsterdam,114,106;Berlin,120,105;Munich,118,110;Zurich,116,111;Vienna,123,110;Prague,122,108;Rome,121,116;Milan,118,113;Naples,123,119;Copenhagen,117,101;Oslo,119,94;Stockholm,124,96;Helsinki,130,94;Warsaw,127,106;Budapest,127,112;Belgrade,130,116;Athens,132,122;Bucharest,135,114;Kyiv,139,108;Minsk,135,103;Riga,131,102;Tallinn,131,100`,
-AF:`Casablanca,96,130;Algiers,103,131;Tunis,109,129;Tripoli,114,132;Cairo,122,133;Alexandria,121,131;Dakar,94,145;Bamako,103,142;Accra,107,152;Lagos,114,151;Abuja,114,148;Kinshasa,118,163;Luanda,114,169;Nairobi,128,160;Addis Ababa,128,151;Khartoum,125,142;Dar es Salaam,127,165;Kampala,125,158;Lusaka,120,170;Harare,119,175;Johannesburg,116,179;Cape Town,111,182;Maputo,123,178;Mogadishu,130,154`,
-AS:`Moscow,140,93;Saint Petersburg,133,88;Novosibirsk,160,95;Yekaterinburg,151,94;Omsk,154,98;Krasnoyarsk,169,91;Irkutsk,176,96;Yakutsk,186,83;Vladivostok,190,106;Istanbul,137,119;Ankara,141,120;Tbilisi,143,115;Baku,148,117;Damascus,141,124;Jerusalem,139,130;Baghdad,146,126;Riyadh,148,137;Jeddah,144,139;Dubai,154,138;Tehran,153,124;Kabul,158,121;Tashkent,153,114;Almaty,160,112;Astana,155,105;Karachi,160,132;Lahore,162,126;Delhi,164,128;Mumbai,163,137;Kolkata,169,132;Bengaluru,165,142;Chennai,167,143;Dhaka,169,130;Kathmandu,166,125;Ulaanbaatar,174,102;Beijing,182,111;Shanghai,187,121;Chengdu,174,119;Wuhan,180,120;Guangzhou,183,127;Hong Kong,185,128;Chongqing,176,121;Xi'an,177,115;Lhasa,166,123;Urumqi,163,108;Seoul,189,120;Pyongyang,188,115;Tokyo,195,111;Osaka,194,115;Taipei,191,129;Yangon,173,137;Bangkok,176,139;Hanoi,180,134;Ho Chi Minh City,181,143;Kuala Lumpur,177,148;Singapore,179,151;Jakarta,179,156;Surabaya,185,157;Manila,192,141`,
-OC:`Perth,168,182;Darwin,179,166;Adelaide,181,183;Melbourne,188,187;Sydney,194,182;Brisbane,196,176;Canberra,191,184;Port Moresby,192,158;Auckland,195,187;Wellington,195,190`
+NA:`Vancouver,34,103;Seattle,35,107;Portland,35,111;San Francisco,34,117;Los Angeles,35,122;San Diego,36,124;Phoenix,39,123;Las Vegas,38,118;Denver,45,116;Dallas,48,124;Houston,49,127;Austin,47,126;Chicago,54,114;Detroit,57,112;Minneapolis,51,109;St. Louis,52,118;Kansas City,49,117;New Orleans,53,127;Atlanta,58,123;Miami,60,130;Washington DC,63,116;Philadelphia,63,114;New York City,64,112;Boston,66,110;Toronto,57,108;Montreal,62,105;Ottawa,60,105;Quebec City,65,104;Calgary,41,100;Edmonton,41,96;Winnipeg,49,101;Mexico City,45,133;Guadalajara,42,132;Monterrey,47,130;Havana,66,132;Guatemala City,52,141;Panama City,60,146;Anchorage,25,87;Fairbanks,25,82;Nuuk,74,89;Ilulissat,76,81;Sisimiut,74,85;Upernavik,73,75;Qaanaaq,74,68;Tasiilaq,98,85;Ittoqqortoormiit,101,76;Qaqortoq,82,92;Kangerlussuaq,81,83;Narsarsuaq,87,90;Yellowknife,42,87;Whitehorse,34,88;Inuvik,36,80;Iqaluit,60,90;Rankin Inlet,52,91;Churchill,52,95;Resolute,59,79;Cambridge Bay,48,80;Baker Lake,49,88;Fort Smith,43,93;Kuujjuaq,65,97;Sept-Iles,65,101;St. John's,75,108;Halifax,69,110;Regina,46,100;Saskatoon,46,97;Prince George,36,99;Nome,20,85;Utqiagvik,27,77`,
+SA:`Bogota,59,150;Caracas,68,148;Quito,54,155;Lima,55,163;La Paz,61,170;Santiago,55,185;Buenos Aires,64,184;Montevideo,66,184;Asuncion,67,177;Sao Paulo,69,175;Rio de Janeiro,72,174;Brasilia,69,166;Manaus,64,158;Recife,77,163;Salvador,75,168;Medellin,58,149;Guayaquil,54,158;Iquitos,59,159;Leticia,62,156;Porto Velho,62,165;Rio Branco,60,168;Boa Vista,67,153;Santarem,70,158;Belem,75,157;Macapa,75,154;Cuiaba,66,172;Campo Grande,68,177;Goiania,70,169;Belo Horizonte,73,172;Curitiba,68,179;Porto Alegre,66,182;Cordoba,61,181;Mendoza,58,183;Salta,60,176;Neuquen,58,189;Bariloche,57,191;Comodoro Rivadavia,61,193;Rio Gallegos,59,197;Ushuaia,60,200;Punta Arenas,56,198;Coyhaique,55,194;Puerto Montt,54,190`,
+EU:`Reykjavik,99,96;Dublin,100,105;London,106,106;Edinburgh,104,101;Lisbon,96,117;Madrid,103,116;Barcelona,107,115;Paris,109,110;Brussels,113,108;Amsterdam,114,106;Berlin,120,105;Munich,118,110;Zurich,116,111;Vienna,123,110;Prague,122,108;Rome,121,116;Milan,118,113;Naples,123,119;Copenhagen,117,101;Oslo,119,94;Stockholm,124,96;Helsinki,130,94;Warsaw,127,106;Budapest,127,112;Belgrade,130,116;Athens,132,122;Bucharest,135,114;Kyiv,139,108;Minsk,135,103;Riga,131,102;Tallinn,131,100;Bergen,116,93;Trondheim,118,89;Tromso,121,84;Bodo,119,87;Kiruna,124,87;Lulea,126,91;Rovaniemi,130,87;Oulu,129,91;Turku,128,95;Gothenburg,122,99;Malmo,121,101;Seville,100,119;Valencia,106,119;Bilbao,104,113;Bordeaux,108,113;Lyon,112,113;Marseille,113,116;Hamburg,118,103;Frankfurt,117,108;Cologne,115,107;Gdansk,126,103;Krakow,127,109;Lviv,133,110;Odesa,138,114;Kharkiv,141,105;Sofia,135,117;Thessaloniki,133,120`,
+AF:`Casablanca,96,130;Algiers,103,131;Tunis,109,129;Tripoli,114,132;Cairo,122,133;Alexandria,121,131;Dakar,94,145;Bamako,103,142;Accra,107,152;Lagos,114,151;Abuja,114,148;Kinshasa,118,163;Luanda,114,169;Nairobi,128,160;Addis Ababa,128,151;Khartoum,125,142;Dar es Salaam,127,165;Kampala,125,158;Lusaka,120,170;Harare,119,175;Johannesburg,116,179;Cape Town,111,182;Maputo,123,178;Mogadishu,130,154;Nouakchott,94,139;Atar,97,137;Timbuktu,105,138;Gao,108,141;Tamanrasset,106,135;Agadez,112,139;Niamey,110,146;Zinder,115,145;Faya-Largeau,119,138;N'Djamena,118,147;El Fasher,123,145;Dongola,125,138;Aswan,123,136;Kufra,119,134;Sebha,114,135;Ghadames,110,132;Benghazi,117,131;Port Sudan,128,140;Bangui,120,154;Kisangani,122,158;Mbandaka,117,159;Lubumbashi,122,167;Bujumbura,124,164;Kigali,125,162;Gaborone,118,177;Windhoek,113,173;Walvis Bay,111,175;Livingstone,119,173;Ndola,121,169;Bulawayo,119,176;Beira,124,174;Antananarivo,129,177`,
+AS:`Moscow,140,93;Saint Petersburg,133,88;Novosibirsk,160,95;Yekaterinburg,151,94;Omsk,154,98;Krasnoyarsk,169,91;Irkutsk,176,96;Yakutsk,186,83;Vladivostok,190,106;Istanbul,137,119;Ankara,141,120;Tbilisi,143,115;Baku,148,117;Damascus,141,124;Jerusalem,139,130;Baghdad,146,126;Riyadh,148,137;Jeddah,144,139;Dubai,154,138;Tehran,153,124;Kabul,158,121;Tashkent,153,114;Almaty,160,112;Astana,155,105;Karachi,160,132;Lahore,162,126;Delhi,164,128;Mumbai,163,137;Kolkata,169,132;Bengaluru,165,142;Chennai,167,143;Dhaka,169,130;Kathmandu,166,125;Ulaanbaatar,174,102;Beijing,182,111;Shanghai,187,121;Chengdu,174,119;Wuhan,180,120;Guangzhou,183,127;Hong Kong,185,128;Chongqing,176,121;Xi'an,177,115;Lhasa,166,123;Urumqi,163,108;Seoul,189,120;Pyongyang,188,115;Tokyo,195,111;Osaka,194,115;Taipei,191,129;Yangon,173,137;Bangkok,176,139;Hanoi,180,134;Ho Chi Minh City,181,143;Kuala Lumpur,177,148;Singapore,179,151;Jakarta,179,156;Surabaya,185,157;Manila,192,141;Murmansk,130,83;Arkhangelsk,137,85;Vorkuta,146,79;Salekhard,151,83;Norilsk,160,73;Dudinka,157,72;Igarka,161,79;Turukhansk,162,84;Tura,170,81;Khatanga,174,70;Tiksi,182,68;Chokurdakh,190,72;Pevek,197,69;Anadyr,198,82;Magadan,193,88;Srednekolymsk,190,80;Verkhoyansk,184,77;Oymyakon,189,86;Mirny,178,88;Lensk,178,94;Bratsk,170,95;Ust-Kut,173,92;Chita,182,99;Blagoveshchensk,188,100;Khabarovsk,192,102;Tomsk,162,92;Kemerovo,164,96;Barnaul,160,99;Surgut,151,90;Nizhnevartovsk,155,89;Tyumen,148,98;Perm,145,93;Syktyvkar,141,88;Kirov,141,95;Ufa,146,99;Chelyabinsk,151,99;Nizhny Novgorod,138,98;Kazan,141,100;Samara,143,104;Saratov,140,106;Volgograd,142,109;Astrakhan,145,111;Atyrau,148,111;Aktobe,151,108;Karaganda,158,108;Semey,162,106;Kyzyl,167,103;Olgii,169,105;Hohhot,178,108`,
+OC:`Perth,168,182;Darwin,179,166;Adelaide,181,183;Melbourne,188,187;Sydney,194,182;Brisbane,196,176;Canberra,191,184;Port Moresby,192,158;Auckland,195,187;Wellington,195,190;Alice Springs,181,176;Broome,169,167;Port Hedland,167,173;Karratha,167,176;Geraldton,168,179;Kalgoorlie,174,180;Esperance,175,185;Albany,171,187;Katherine,180,169;Mount Isa,187,173;Cairns,196,168;Townsville,196,171;Rockhampton,196,174;Toowoomba,194,178;Dubbo,191,180;Broken Hill,185,180;Mildura,185,184;Bendigo,188,185;Hobart,188,190`
 };
 const CONTINENTS={NA:'North America',SA:'South America',EU:'Europe',AF:'Africa',AS:'Asia',OC:'Oceania'};
 const labelFor=name=>({'United States':'USA','United Kingdom':'UK','North America':'N. America','South America':'S. America','Democratic Republic of the Congo':'DR Congo','United Arab Emirates':'UAE','Bosnia and Herzegovina':'Bosnia','North Macedonia':'N. Macedonia','Central African Republic':'Central Africa','Washington DC':'Washington DC'}[name]||name.replace(/^Northern /,'N. ').replace(/^Southern /,'S. ').replace(/^Eastern /,'E. ').replace(/^Western /,'W. '));
@@ -287,6 +287,47 @@ function score(t,a,hit){
  if(a.name==='Greenland'&&coverage>.55)s+=.06;
  return s;
 }
+// Reversible presentation rule. Disable to restore the footprint names.
+const USE_CAPITAL_NAMES=true;
+const CAPITAL_CITIES=new Set(["Ottawa","Washington DC","Mexico City","Havana","Guatemala City","Panama City","Bogota","Caracas","Quito","Lima","La Paz","Santiago","Buenos Aires","Montevideo","Asuncion","Brasilia","Reykjavik","Dublin","London","Lisbon","Madrid","Paris","Brussels","Amsterdam","Berlin","Vienna","Prague","Rome","Copenhagen","Oslo","Stockholm","Helsinki","Warsaw","Budapest","Belgrade","Athens","Bucharest","Kyiv","Minsk","Riga","Tallinn","Algiers","Tunis","Tripoli","Cairo","Dakar","Bamako","Accra","Abuja","Kinshasa","Luanda","Nairobi","Addis Ababa","Khartoum","Kampala","Lusaka","Harare","Maputo","Mogadishu","Moscow","Ankara","Tbilisi","Baku","Damascus","Jerusalem","Baghdad","Riyadh","Tehran","Kabul","Tashkent","Astana","Delhi","Dhaka","Kathmandu","Ulaanbaatar","Beijing","Seoul","Pyongyang","Tokyo","Taipei","Bangkok","Hanoi","Kuala Lumpur","Jakarta","Manila","Canberra","Port Moresby","Wellington","Nuuk","Whitehorse","Yellowknife","Iqaluit","Nouakchott","Niamey","N'Djamena","Bangui","Kigali","Gaborone","Windhoek","Antananarivo","Sofia"]);
+const MAJOR_CITIES=new Set(["New York City","Chicago","Los Angeles","San Francisco","Toronto","Montreal","Vancouver","Houston","Dallas","Atlanta","Miami","Boston","Philadelphia","Seattle","Sao Paulo","Rio de Janeiro","Manaus","Barcelona","Munich","Milan","Saint Petersburg","Istanbul","Lagos","Johannesburg","Cape Town","Casablanca","Alexandria","Novosibirsk","Yekaterinburg","Omsk","Krasnoyarsk","Irkutsk","Yakutsk","Vladivostok","Dubai","Karachi","Lahore","Mumbai","Kolkata","Bengaluru","Shanghai","Chengdu","Wuhan","Guangzhou","Hong Kong","Chongqing","Xi'an","Osaka","Ho Chi Minh City","Sydney","Melbourne","Perth","Brisbane","Auckland"]);
+// Resolve each calibrated city anchor to exactly one occupied pixel. A tiny
+// coastal/raster adjustment is permitted, but never borrow a city from a
+// different province or move it to a remote landmass.
+function capitalStyleNames(map,territories,assigned,minimumAssignment){
+ if(!USE_CAPITAL_NAMES)return assigned;
+ const pixels=mappedPixels(map);
+ const generic=new Set(['region','continent','fallback']);
+ const targets=territories.filter(t=>generic.has(assigned[t.id].kind));
+ if(!targets.length)return assigned;
+ const reserved=new Set(territories.filter(t=>!generic.has(assigned[t.id].kind)).map(t=>assigned[t.id].name));
+ const cityOptions=[];
+ for(const city of cities){
+  if(reserved.has(city.name))continue;
+  const [x,y]=city.anchors[0];let best=null,dist=Infinity;
+  for(const p of pixels){
+   if(p.region!==city.region)continue;
+   const d=(p.x-x)**2+(p.y-y)**2;
+   if(d<dist){dist=d;best=p;}
+  }
+  if(best&&dist<=4)cityOptions.push({...city,owner:best.id,px:best.x,py:best.y});
+ }
+ // Each original geographic name is a private fallback, preserving a
+ // sensible name when there is no calibrated city inside the territory.
+ const choices=[...cityOptions,...targets.map(t=>({owner:t.id,fallback:true}))];
+ const cost=targets.map(t=>choices.map(city=>{
+  if(city.owner!==t.id)return 10000;
+  if(city.fallback)return 1000;
+  const d=Math.hypot(city.px-t.x/t.n,city.py-t.y/t.n);
+  return d-(CAPITAL_CITIES.has(city.name)?5:MAJOR_CITIES.has(city.name)?3:0);
+ }));
+ const match=minimumAssignment(cost);
+ for(let i=0;i<targets.length;i++){
+  const t=targets[i],city=choices[match[i]],original=assigned[t.id];
+  if(!city.fallback)assigned[t.id]={...original,name:city.name,label:city.label,kind:'capital',originalName:original.name,originalKind:original.kind,cityAnchor:city.anchors[0],cityPixel:[city.px,city.py]};
+ }
+ return assigned;
+}
 function worldTerritoryNames(map,minimumAssignment){
  const {territories,areas}=buildReference(map);
  const candidates=[...areas.values()];
@@ -309,7 +350,8 @@ function worldTerritoryNames(map,minimumAssignment){
  candidates.push(...fallbacks);
  const cost=territories.map(t=>candidates.map(a=>a.kind==='fallback'?(a.owner===t.id?-.35:1000):-score(t,a,t.hits.get(a.name)||0)));
  const match=minimumAssignment(cost);
- return Object.fromEntries(territories.map((t,i)=>{const a=candidates[match[i]];return [t.id,{name:a.name,label:a.label,region:a.region,kind:a.kind,overlap:a.kind==='fallback'?null:(t.hits.get(a.name)||0)/t.n}];}));
+ const assigned=Object.fromEntries(territories.map((t,i)=>{const a=candidates[match[i]];return [t.id,{name:a.name,label:a.label,region:a.region,kind:a.kind,overlap:a.kind==='fallback'?null:(t.hits.get(a.name)||0)/t.n}];}));
+ return capitalStyleNames(map,territories,assigned,minimumAssignment);
 }
 function atlasCounts(){return {countries:countries.length,states:states.length,cities:cities.length,regions:regions.length,continents:continents.length};}
 export {worldTerritoryNames,atlasCounts,buildReference};
