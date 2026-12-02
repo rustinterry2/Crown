@@ -135,19 +135,21 @@ function reinforcement(g,l,config,danger){
 }
 
 export class CrownState{
-  constructor({seed,difficulty='easy',humanChoice=null,neighbors=ENGLAND,ladyChoice=null}={}){
+  constructor({seed,difficulty='easy',humanChoice=null,neighbors=ENGLAND,ladyChoice=null,world=null}={}){
     this.seed=seed??((Date.now()^Math.random()*4294967296)>>>0);
     this.rng=new Rng(this.seed);this.difficulty=difficulty;this.normanStyle='balanced';this.neighbors=neighbors;this.ids=Object.keys(neighbors).map(Number);
     // Separate seeded draw so adding a maiden does not change existing game RNG.
-    this.lady=Object.hasOwn(LADIES,ladyChoice)?ladyChoice:new Rng((this.seed^0x6ce5a921)>>>0).choice(Object.keys(LADIES));
-    this.human=humanChoice||this.rng.choice(SAXONS);
-    let sax=this.rng.shuffle([...SAXON]);const others=this.rng.sample(SAXONS.filter(x=>x!==this.human),2);
-    let normans=this.rng.sample(NORMANS,3);
+    this.world=world;
+    this.lady=world?null:Object.hasOwn(LADIES,ladyChoice)?ladyChoice:new Rng((this.seed^0x6ce5a921)>>>0).choice(Object.keys(LADIES));
+    this.human=world?world.human:humanChoice||this.rng.choice(SAXONS);
+    if(world)Object.assign(SHORT,world.shorts);
+    let sax=world?[...SAXON]:this.rng.shuffle([...SAXON]);const others=world?[...world.allies]:this.rng.sample(SAXONS.filter(x=>x!==this.human),2);
+    let normans=world?[...world.enemies]:this.rng.sample(NORMANS,3);
     const assignments={};[this.human,...others].forEach((x,i)=>assignments[sax[i]]=x);normans.forEach((x,i)=>assignments[NORMAN[i]]=x);
-    this.provinces={};this.lords={};this.ledger=[];this.turn=0;this.month=10;this.year=1199;
+    this.provinces={};this.lords={};this.ledger=[];this.turn=0;this.month=10;this.year=world?1:1199;
     for(let pid of this.ids){let lord=assignments[pid]||null,home=Boolean(lord);
       this.provinces[pid]={owner:lord,initial_vassals:T[pid][2],vassals_claimed:home||T[pid][2]===0,home_castle:home,secondary_castle:false,castle_garrison:0,castle_equipment:{knights:0,catapults:0}};
-      if(lord) this.lords[lord]={faction:SAXON.includes(pid)?'Saxon':'Norman',home_province:pid,treasury:11,home_army:{soldiers:20,knights:0,catapults:0},campaign_army:EMPTY(),campaign_province:pid,alive:true,robin_uses_remaining:3,leadership_tier:START_RANK[lord],spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};
+      if(lord) this.lords[lord]={faction:SAXON.includes(pid)?'Saxon':'Norman',home_province:pid,treasury:11,home_army:{soldiers:20,knights:0,catapults:0},campaign_army:EMPTY(),campaign_province:pid,alive:true,robin_uses_remaining:3,leadership_tier:world?world.ranks[lord]:START_RANK[lord],spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};
     }
     this.convertedLords=this.rng.sample(others,{easy:0,medium:1,hard:2}[difficulty]);
     this.convertedLords.forEach(n=>this.lords[n].faction='Norman');
@@ -170,12 +172,13 @@ export class CrownState{
   event(action,lord=null,province=null,details={}){this.ledger.push({id:this.ledger.length+1,turn:this.turn,year:this.year,month:this.month,action,lord,province,...details});}
   income(l){return this.ids.filter(id=>this.provinces[id].owner===l).reduce((n,id)=>n+T[id][1],0);}
   territoryCount(l){return this.ids.filter(id=>this.provinces[id].owner===l).length;}
-  maidenCandidate(){
-    if(this.turn<MAIDEN_MIN_TURN||this.maiden_rescue_done||this.lords[this.human].spouse)return null;
+  maidenCandidates(){
+    if(this.turn<MAIDEN_MIN_TURN||this.maiden_rescue_done||this.lords[this.human].spouse)return [];
     const candidates=Object.keys(this.lords).filter(l=>l!==this.human&&this.lords[l].alive&&this.lords[l].faction==='Saxon'&&this.friendly(this.human,l)&&this.territoryCount(l)===2);
     candidates.sort((a,b)=>this.lords[a].treasury-this.lords[b].treasury||a.localeCompare(b));
-    return candidates[0]||null;
+    return candidates;
   }
+  maidenCandidate(){return this.maidenCandidates()[0]||null;}
   remainingVassals(id){let p=this.provinces[id];return p.vassals_claimed?0:p.initial_vassals;}
   leadershipValue(l){return LEADERSHIP_MULTIPLIER[this.rank(l)];}
   rank(l){return this.lords[l].leadership_tier;}
