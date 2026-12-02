@@ -752,6 +752,30 @@ const CHARACTER_FLAVOR={
  'Roger Falconbridge':'A seasoned warrior of formidable military skill.',
  'Reginald Front-de-Boeuf':'A stern lord who rules through strength and fear.'
 };
+// Character-specific reputation before the first earned renown tier.
+const START_REPUTATION=Object.freeze({
+  "Charlemagne": "Majestic",
+  "Joan of Arc": "Inspirational",
+  "Genghis Khan": "Relentless",
+  "Saladin": "Chivalrous",
+  "Pachacuti": "Visionary",
+  "Shaka Zulu": "Fearless",
+  "Kamehameha I": "Indomitable",
+  "Wu Zetian": "Astute",
+  "Hatshepsut": "Distinguished",
+  "Queen Nzinga": "Defiant",
+  "Rani Lakshmibai": "Valiant",
+  "Queen Liliuokalani": "Dignified",
+  "Wilfred of Ivanhoe": "Honorable",
+  "Cedric of Rotherwood": "Steadfast",
+  "Geoffrey Longsword": "Ambitious",
+  "Wolfric the Wild": "Reckless",
+  "Brian de Bois-Guilbert": "Ruthless",
+  "Edmund the Grim": "Merciless",
+  "Philip Malvoisin": "Cunning",
+  "Roger Falconbridge": "Calculating",
+  "Reginald Front-de-Boeuf": "Brutal"
+});
 function characterRecord(game,lord){
  const record={wins:0,losses:0,unopposedWins:0,unopposedLosses:0,conquests:0,defeated:0,castles:0};
  for(const e of game.ledger){
@@ -771,7 +795,7 @@ function characterRecord(game,lord){
  // Neutral claims are conquests only; hostile unopposed captures are victories,
  // counted separately from actual combat. Renown is not AI ability.
  const points=record.wins+record.unopposedWins+2*record.defeated+Math.floor(record.conquests/3);
- const tiers=['Unproven','Noted','Renowned','Formidable','Feared','Legendary'];
+ const tiers=[START_REPUTATION[lord]||'Unproven','Noted','Renowned','Formidable','Feared','Legendary'];
  const thresholds=[0,2,5,9,14,21];
  record.reputation=tiers[thresholds.reduce((idx,threshold,i)=>points>=threshold?i:idx,0)];
  return record;
