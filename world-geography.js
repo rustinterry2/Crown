@@ -219,7 +219,7 @@ function parsePoints(rows,region,kind){return rows.split(';').map(r=>{const [nam
 const SMALL_COUNTRIES=new Set('Belize|Bahamas|Jamaica|Haiti|Dominican Republic|Luxembourg|Montenegro|Slovenia|Cyprus|Lebanon|Palestine|Israel|Bahrain|Qatar|Kuwait|Singapore|Brunei|Timor-Leste|Djibouti|Gambia|Equatorial Guinea|Rwanda|Burundi|Lesotho|Eswatini'.split('|'));
 const countries=parseCountries();
 const states=parsePoints(STATES,'NA','state');
-const cities=Object.entries(CITIES).flatMap(([r,rows])=>parsePoints(rows,r,'city'));
+const cities=Object.entries(CITIES).flatMap(([r,rows])=>parsePoints(rows,r,'city')).filter(c=>!countries.some(p=>p.name===c.name));
 const regions=REGIONS.map(([name,region,x0,y0,x1,y1])=>({name,region,box:[x0,y0,x1,y1],kind:'region',label:labelFor(name)}));
 const continents=Object.entries(CONTINENTS).map(([region,name])=>({name,region,kind:'continent',label:labelFor(name)}));
 const d2=(x,y,p)=>(x-p[0])**2+(y-p[1])**2;
@@ -236,7 +236,7 @@ function mappedPixels(map){
  let minX=Infinity,minY=Infinity,maxX=-1,maxY=-1;
  for(let i=0;i<map.cells.length;i++)if(map.cells[i]){const x=i%map.w,y=i/map.w|0;minX=Math.min(x,minX);maxX=Math.max(x,maxX);minY=Math.min(y,minY);maxY=Math.max(y,maxY);}
  const out=[];for(let i=0;i<map.cells.length;i++)if(map.cells[i]){
-  const x=17+(i%map.w-minX)*184/Math.max(1,maxX-minX),y=64+((i/map.w|0)-minY)*137/Math.max(1,maxY-minY);
+  const x=17+(i%map.w-minX)*183/Math.max(1,maxX-minX),y=64+((i/map.w|0)-minY)*137/Math.max(1,maxY-minY);
   out.push({id:map.cells[i],x,y,region:continent(x,y)});
  }return out;
 }
