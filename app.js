@@ -25,7 +25,7 @@ let uploadMapId='random',activeIdentity=campaignConfig('england'),worldSetupChoi
 const isWorldSetup=()=>options.map==='upload'&&acceptedUpload?.identityId==='known-world';
 const resetWorldChoices=()=>{worldSetupChoices=worldChoices(new Rng((Math.random()*4294967296)>>>0));options.character=null;};
 function freshSetup(){if(isWorldSetup())resetWorldChoices();mode='setup';}
-function yearLabel(year,game=state){return game?.world?'Year '+year:year;}
+function yearLabel(year,game=state){if(!game?.world)return year;let n=year,roman='';for(const [v,s] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']])while(n>=v){roman+=s;n-=v;}return 'Year '+roman;}
 function rescueDetails(l){return state?.world&&l===state.lady?HISTORICAL_ROSTER[l]:LADIES[l];}
 function benefactor(){return state?.world?.benefactor||'Robin Hood';}
 function rescueArt(l){return state?.world?HISTORICAL_ROSTER[l]?.asset:LADIES[l]?.asset;}
