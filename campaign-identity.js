@@ -1,4 +1,4 @@
-import {worldTerritoryNames} from './world-geography.js?v=footprint-v1';
+import {worldTerritoryNames} from './world-geography.js?v=capital-v1';
 // Map identity is presentation-only. Coordinates are approximate anchors in the original supplied coastline, normalized after generation.
 function config(name,land,friend,foe,forest,pool=null,bounds=null){return {name,land,friend,foe,forest,pool,bounds};}
 function normalizePool(pool,bounds){const [x0,y0,x1,y1]=bounds;return pool.map(([name,x,y,label,region])=>({name,x:(x-x0)/(x1-x0),y:(y-y0)/(y1-y0),label:label||name,region}));}
