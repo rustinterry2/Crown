@@ -1,7 +1,8 @@
-import {campaignConfig,campaignText,territoryNames} from './campaign-identity.js?v=capital-v1';
+import {HISTORICAL_ROSTER,WORLD_RANKS,WORLD_ASSETS,worldChoices,prepareWorld,royalRescue} from './world-roster.js?v=historical-v1';
+import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=capital-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-v5';
-import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=rank-leadership-v1';
+import {CrownState,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=historical-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -20,10 +21,22 @@ let visualCastles=null,pressedKey=null,pressedPointer=null,pressedAt=0,reportTur
 const homeCastleSprites={};
 let uploadLand=null,uploadPreview=null,acceptedUpload=null,uploadError='',uploadBusy=false,uploadTicket=0,uploadSize=1;
 let galleryScroll=0,galleryDrag=null;
-let uploadMapId='random',activeIdentity=campaignConfig('england');
+let uploadMapId='random',activeIdentity=campaignConfig('england'),worldSetupChoices=[];
+const isWorldSetup=()=>options.map==='upload'&&acceptedUpload?.identityId==='known-world';
+const resetWorldChoices=()=>{worldSetupChoices=worldChoices(new Rng((Math.random()*4294967296)>>>0));options.character=null;};
+function freshSetup(){if(isWorldSetup())resetWorldChoices();mode='setup';}
+function yearLabel(year,game=state){return game?.world?'Year '+year:year;}
+function rescueDetails(l){return state?.world&&l===state.lady?HISTORICAL_ROSTER[l]:LADIES[l];}
+function benefactor(){return state?.world?.benefactor||'Robin Hood';}
+function rescueArt(l){return state?.world?HISTORICAL_ROSTER[l]?.asset:LADIES[l]?.asset;}
+function rescueScene(l){const asset=rescueArt(l);if(!img[asset])img[asset]=portraitPath(l);return asset;}
 const originalTerritoryNames=Object.fromEntries(Object.entries(T).map(([id,row])=>[id,row[0]]));
 function setupIdentity(){return campaignConfig(options.map==='upload'?(acceptedUpload?.identityId||'random'):options.map);}
-function displayCopy(value){return ['setup','splash','map_gallery','upload_preview'].includes(mode)?String(value):campaignText(value,activeIdentity);}
+function displayCopy(value){if(['setup','splash','map_gallery','upload_preview'].includes(mode))return String(value);
+ let s=campaignText(value,activeIdentity);if(!state?.world)return s;
+ const name=state.world.benefactor,short=HISTORICAL_ROSTER[name].short;
+ return s.replace(/\bRobin Hood\b/g,name).replace(/\bRobin\b/g,short).replace(/\bSovereign lords\b/gi,'Sovereigns').replace(/\bImperialist lords\b/gi,'Imperialists').replace(/\bSovereign lord\b/gi,'Sovereign').replace(/\bImperialist lord\b/gi,'Imperialist').replace(/\bMy lord\b/gi,'My sovereign').replace(/\bThy lord\b/gi,'Thy sovereign').replace(/\bLords\b/g,'Rulers').replace(/\blords\b/g,'rulers').replace(/\bLord\b/g,'Ruler').replace(/\blord\b/g,'ruler').replace(/\bSeek his help\b/g,'Seek aid').replace(/\bMy men\b/g,'My forces');
+}
 function assignCampaignNames(){
   activeIdentity=setupIdentity();
   for(const [id,name] of Object.entries(originalTerritoryNames))T[id][0]=name;
@@ -39,6 +52,8 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
   await Promise.all(all.map(async f=>{img[f]=await loadImage(f);}));
+  // Missing historical portrait assets must never prevent other campaigns from opening.
+  await Promise.all(WORLD_ASSETS.map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
   fontMetrics=await (await fetch(A+'font_metrics.json')).json();atlas=img['font_atlas.png'];hit=img['hitmask.png'];paint=img['paint_alpha.png'];
   const temp=document.createElement('canvas');temp.width=W;temp.height=H;let ctx=temp.getContext('2d',{willReadFrequently:true});ctx.drawImage(img['board.png'],0,0);baseData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(hit,0,0);hitData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(paint,0,0);paintData=ctx.getImageData(0,0,W,H);englandSelectionMask=buildEnglandSelectionMask(hitData.data);buildHomeCastleSprites();}
 const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='report'?'small':style,metric=fontMetrics[source],g=metric.glyphs[ch]||metric.glyphs[' '];let [sx,sy,adv]=g,[tw,th]=metric.tile,key=`${source}/${ch}/${ink}`;if(!glyphCache.has(key)){
@@ -71,8 +86,13 @@ function button(key,label,rect,style='body',active=false,monochrome=false,enable
   c.restore();
 }
 function header(title,sub=null){if(mapInfo){profileFit(title,426,1013,'title',710);if(sub)profileFit(sub,426,1091,'small',710,LIGHT);}else{text(title,426,1013,'title',INK,'center');if(sub)text(sub,426,1091,'small',LIGHT,'center');}rule(1154);}
-function status(){if(visualStatus!==null)return visualStatus;let p=state.lords[state.human];return `${MONTH[state.month-1]} ${state.year}     Gold ${p.treasury}     Income ${state.income(state.human)}`;}
+function status(){if(visualStatus!==null)return visualStatus;let p=state.lords[state.human];return `${MONTH[state.month-1]} ${yearLabel(state.year)}     Gold ${p.treasury}     Income ${state.income(state.human)}`;}
 function portraitPath(l){
+  if(l==='Robin Hood'&&state?.world)l=state.world.benefactor;
+  if(HISTORICAL_ROSTER[l]){
+    const asset=HISTORICAL_ROSTER[l].asset;if(img[asset])return img[asset];
+    const key='fallback:'+l;if(!img[key]){const p=document.createElement('canvas');p.width=300;p.height=400;const ctx=p.getContext('2d');ctx.fillStyle='#302722';ctx.fillRect(0,0,300,400);ctx.fillStyle='#947349';ctx.beginPath();ctx.arc(150,105,57,0,2*Math.PI);ctx.fill();ctx.beginPath();ctx.ellipse(150,275,115,112,0,2*Math.PI);ctx.fill();ctx.fillStyle='#e4bb81';ctx.font='bold 22px Georgia';ctx.textAlign='center';ctx.fillText(HISTORICAL_ROSTER[l].short,150,370,280);img[key]=p;}return img[key];
+  }
   // Story characters have dedicated artwork; never silently substitute Robin.
   if(Object.hasOwn(LADIES,l))return img[LADIES[l].asset];
   if(l==='Robin Hood')return img['portrait_robin.png'];
@@ -82,8 +102,8 @@ function portraitPath(l){
 }
 function drawPortrait(l,[x,y,x2,y2],caption=true){let im=portraitPath(l);c.fillStyle='#754928';c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle='#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
   // Fit and crop like the Pyto portrait renderer.
-  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption){if(Object.hasOwn(LADIES,l))profileFit(l,(x+x2)/2,y2+7,'small',Math.min(255,x2-x+54));else text(SHORT[l]||l,(x+x2)/2,y2+7,'small',INK,'center');}
-  if(mode!=='profile'&&state&&(state.lords[l]||l==='Robin Hood'||Object.hasOwn(LADIES,l)))buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});
+  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption){if(HISTORICAL_ROSTER[l]||state?.world&&l==='Robin Hood'||Object.hasOwn(LADIES,l))profileFit(l==='Robin Hood'?benefactor():(SHORT[l]||HISTORICAL_ROSTER[l]?.short||l),(x+x2)/2,y2+7,'small',Math.min(255,x2-x+54));else text(SHORT[l]||l,(x+x2)/2,y2+7,'small',INK,'center');}
+  if(mode!=='profile'&&state&&(state.lords[l]||l==='Robin Hood'||l===state.world?.benefactor||l===state.lady||Object.hasOwn(LADIES,l)))buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});
 }
 // The original parchment contains two different home-castle designs.
 // Use the artwork-aware paint mask to lift each silhouette from the board,
@@ -680,18 +700,19 @@ function renderSetup(){
   c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);
   c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
 
-  profileFit('Choose Thy '+setupIdentity().friend+' Lord',426,98,'name',720);
-  const lords=['Wolfric the Wild','Geoffrey Longsword','Cedric of Rotherwood','Wilfred of Ivanhoe'];
+  const world=isWorldSetup();if(world&&!worldSetupChoices.length)resetWorldChoices();
+  profileFit(world?'Choose Thy Sovereign':'Choose Thy '+setupIdentity().friend+' Lord',426,98,'name',720);
+  const lords=world?worldSetupChoices:['Wolfric the Wild','Geoffrey Longsword','Cedric of Rotherwood','Wilfred of Ivanhoe'];
   lords.forEach((l,i)=>{
     const x=65+188*i,y=183,im=portraitPath(l),w=161,h=199,active=options.character===l;
     c.fillStyle=active?'#e0aa55':'#855632';c.fillRect(x-8,y-8,w+16,h+16);
     c.drawImage(im,x,y,w,h);c.lineWidth=active?6:4;
     c.strokeStyle=active?'#ffe088':'#4d2714';c.strokeRect(x,y,w,h);
     buttons.push({key:'setup_lord:'+l,rect:[x-8,y-8,x+w+8,489]});
-    text(SHORT[l],x+w/2,389,'small',INK,'center');
-    text(START_RANK[l],x+w/2,438,'small',LIGHT,'center');
+    if(world)profileFit(HISTORICAL_ROSTER[l].short,x+w/2,389,'small',w+8);else text(SHORT[l],x+w/2,389,'small',INK,'center');
+    text(world?WORLD_RANKS[i]:START_RANK[l],x+w/2,438,'small',LIGHT,'center');
   });
-  button('setup_lord:random','Random Lord',[122,499,730,571],'body',options.character===null);
+  button('setup_lord:random',world?'Random Sovereign':'Random Lord',[122,499,730,571],'body',options.character===null);
   rule(590);
 
   text('Choose Thy Challenge',426,607,'name',INK,'center');
@@ -747,13 +768,17 @@ function characterRecord(game,lord){
 function characterDetails(game,lord){
  const p=game.lords[lord];
  if(!p){
+   if(game.world&&(lord==='Robin Hood'||lord===game.world.benefactor)){
+     const hero=game.lords[game.human],h=HISTORICAL_ROSTER[game.world.benefactor];
+     return {subtitle:'Benefactor of the Sovereigns',flavor:h.flavor,rows:[['Dwelling',game.world.forest],['Allegiance','Sovereigns'],['Aid remaining',hero.robin_uses_remaining],['Aid given',game.ledger.filter(e=>e.action==='robin_aid').length],['Aid pledged',game.robin_pending?'Yes':'No']]};
+   }
    if(lord==='Robin Hood'){
      const hero=game.lords[game.human];
      return {subtitle:'Outlaw of Sherwood Forest',flavor:'A champion of the Saxon cause, whose archers aid thee in battle.',rows:[
       ['Dwelling','Sherwood Forest'],['Allegiance','Saxon cause'],['Aid remaining',hero.robin_uses_remaining],['Aid given',game.ledger.filter(e=>e.action==='robin_aid'&&e.lord===game.human).length],['Aid pledged',game.robin_pending?'Yes':'No']]};
    }
-   if(Object.hasOwn(LADIES,lord)){
-     const lady=LADIES[lord];
+   if(Object.hasOwn(LADIES,lord)||(game.world&&lord&&lord===game.lady)){
+     const lady=game.world?HISTORICAL_ROSTER[lord]:LADIES[lord];
      const husband=Object.keys(game.lords).find(l=>game.lords[l].spouse===lord);
      const spouse=game.lords[husband];
      // The union ledger preserves the lady's original house, castle and marriage date.
@@ -765,19 +790,19 @@ function characterDetails(game,lord){
      const home=game.provinces[origin];
      const held=Boolean(husband&&home?.owner===husband&&home.home_castle&&spouse.alive);
      const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
-     return {subtitle:'Lady of the Saxon realm',flavor:lady.flavor,rows:[
+     return {subtitle:game.world?'Royal consort of the Sovereigns':'Lady of the Saxon realm',flavor:lady.flavor,rows:[
        ['Allegiance','Saxon'],
-       ['Leadership',lady.leadership],
-       ['Reputation',lady.reputation],
+       ['Leadership',lady.leadership||'Not rated'],
+       ['Reputation',lady.reputation||'Renowned'],
        ['Stronghold',T[spouse?.home_province]?.[0]||'Unknown'],
        ['Home Stronghold',T[origin]?.[0]||'Unknown'],
        ['Status',husband?(held?'Reigning':'Dispossessed'):'Not yet wed'],
-       ['Relationship',husband?'Wife':'Unwed'],
+       ['Relationship',husband?(game.world?'Spouse':'Wife'):'Unwed'],
        ['Vassals',held?home.castle_garrison:0],
        ['Spouse',husband||'None'],
        ['House',house?'House of '+(SHORT[house]||house):'Unknown'],
        ['Territories united',union?.territories??0],
-       ['Married since',union?months[union.month-1]+' '+union.year:'Not yet wed']
+       ['Married since',union?months[union.month-1]+' '+yearLabel(union.year,game):'Not yet wed']
      ]};
    }
    return null;
@@ -796,7 +821,7 @@ function characterDetails(game,lord){
  if(p.spouse)rows.push(['Spouse',p.spouse]);
  if(own)rows.push(['Treasury',p.treasury+' gold'],['Monthly income',game.income(lord)+' gold'],
    ['Field army',SUMMARY(p.campaign_army)],['Stronghold garrison',SUMMARY(p.home_army)]);
- return {subtitle:p.faction+' Lord of '+T[p.home_province][0],flavor:CHARACTER_FLAVOR[lord],rows};
+ return {subtitle:p.faction+' Lord of '+T[p.home_province][0],flavor:game.world?HISTORICAL_ROSTER[lord].flavor:CHARACTER_FLAVOR[lord],rows};
 }
 function profileFit(value,x,y,style,max,ink=INK,align='center'){
  const s=String(value),scale=Math.min(1,max/Math.max(1,width(s,style)));
@@ -992,7 +1017,7 @@ function ledgerEntry(r,chronicle=false){
     case 'campaign_note':text=r.text;break;
     default:return null;
   }
-  return {lord:r.lord,text:n+': '+text,date:MONTH[r.month-1]+' '+r.year};
+  return {lord:r.lord,text:n+': '+text,date:MONTH[r.month-1]+' '+yearLabel(r.year)};
 }
 function ledgerEntries(records,chronicle=false){
   // A claim accompanying an actual battle or unopposed capture is described
@@ -1159,26 +1184,26 @@ function drawNotice(){
     c.save();c.imageSmoothingEnabled=false;
     c.drawImage(im,r.x,r.y,r.w,r.h);c.restore();
     drawNoticeText(message,426,r.textTop,r.textBottom,650);
-  }else if(noticePortrait&&Object.hasOwn(LADIES,noticePortrait)){
+  }else if(noticePortrait&&rescueDetails(noticePortrait)){
     // The lady's portrait and text use disjoint columns. The portrait is
     // centered vertically in the available area and remains tappable.
     drawPortrait(noticePortrait,[546,1233,755,1546],false);
     drawNoticeText(message,306,1180,1600,440);
   }else{
-    const hasPortrait=Boolean(noticePortrait&&(noticePortrait==='Robin Hood'||state.lords[noticePortrait]));
+    const hasPortrait=Boolean(noticePortrait&&(noticePortrait==='Robin Hood'||noticePortrait===state.world?.benefactor||state.lords[noticePortrait]));
     if(hasPortrait)drawPortrait(noticePortrait,[540,1177,753,1440]);
     drawNoticeText(message,hasPortrait?298:426,1180,1600,hasPortrait?390:650);
   }
   button('notice_ok','Continue',[165,1626,687,1708]);
 }
 function drawInvitation(maiden){
-  header(maiden?'A Saxon Lady in Peril':'A Tournament',status());
+  header(maiden?(state.world?'A Royal Rescue':'A Saxon Lady in Peril'):'A Tournament',status());
   if(maiden){
     drawPortrait(pendingMaiden,[540,1207,740,1436]);
     const paragraphs=[
       'Word comes from the house of '+SHORT[pendingMaiden]+'.',
-      state.lady+' is held by the Normans.',
-      'Wilt thou ride to her aid?'
+      state.world?state.lady+' is held at '+T[state.world.rescue.captiveHome][0]+' Stronghold.':state.lady+' is held by the Normans.',
+      state.world?'Wilt thou ride to the rescue?':'Wilt thou ride to her aid?'
     ];
     let y=1194;
     for(const phrase of paragraphs){
@@ -1191,7 +1216,7 @@ function drawInvitation(maiden){
   }else{
     lines(['A tournament has been called.','All the lords gather to joust.','Fame awaits the bold of heart.','Wilt thou ride in the lists?'],1220,70);
   }
-  button(maiden?'maiden_yes':'tournament_yes',maiden?'Ride to her aid':'Enter Tournament',[112,1538,740,1626]);
+  button(maiden?'maiden_yes':'tournament_yes',maiden?(state.world?'Ride to the rescue':'Ride to her aid'):'Enter Tournament',[112,1538,740,1626]);
   button(maiden?'maiden_no':'tournament_no',maiden?'Refuse the plea':'Decline Invitation',[112,1634,740,1722]);
 }
 function drawAi(){header('The Lords\' Turns',status());lines([aiMessage||'The other lords prepare their orders.'],1260,70,'small');}
@@ -1282,8 +1307,8 @@ function showEnding(){
   }
 }
 function storyBegin(steps,ending='orders'){story=steps;storyEnd=ending;storyNext();}
-function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}mode=storyEnd;render();return;}let [kind,payload,art]=story.shift();if(kind==='text')alertText(payload,'__story__');else if(kind==='text_top')alertText(payload,'__story__',null,art);else if(kind==='text_portrait')alertText(payload,'__story__',art);else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}storyNext();}}
-function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(begin){const ally=state.maidenCandidate();if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
+function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}if(storyEnd==='setup')freshSetup();else mode=storyEnd;render();return;}let [kind,payload,art]=story.shift();if(kind==='text')alertText(payload,'__story__');else if(kind==='text_top')alertText(payload,'__story__',null,art);else if(kind==='text_portrait')alertText(payload,'__story__',art);else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}storyNext();}}
+function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(begin){let ally=state.maidenCandidate();if(ally&&state.world){const rescue=royalRescue(state,state.maidenCandidates(),new Rng((state.seed^0x8ad35cb1^state.turn)>>>0));if(rescue){state.world.rescue=rescue;state.lady=rescue.name;ally=rescue.ally;}else ally=null;}if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
 // Randomly shuffle all four ladies once per block of four new campaigns.
 // Keep unused selections across browser reloads, and avoid a repeat at the
 // boundary between blocks. In private browsing, retain the bag in memory.
@@ -1319,14 +1344,15 @@ function chooseCampaignLady(){
   try{localStorage.setItem(LADY_BAG_KEY,JSON.stringify(ladyBag));}catch(_){}
   return lady;
 }
-function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();assignCampaignNames();state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:chooseCampaignLady()});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
+function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const prepared=prepareWorld(mapInfo,worldSetupChoices,options.character,new Rng((seed^0x49a6c21b)>>>0),minimumAssignment,SAXON,NORMAN,NORMANS.map(n=>START_RANK[n]));mapInfo=prepared.map;world=prepared.world;}
+  assignCampaignNames();if(world)activeIdentity={...activeIdentity,forest:world.forest};state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:world?null:chooseCampaignLady(),world});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}
 function finishTurn(msg,defer=false){
   if(Object.hasOwn(SECOND_GUIDE_TARGETS,guide))guide='off';
   state.checkEnd();
   summary=[SHORT[state.human]+': '+msg];
-  reportTurn=state.turn;reportMonth=MONTH[state.month-1]+' '+state.year;
+  reportTurn=state.turn;reportMonth=MONTH[state.month-1]+' '+yearLabel(state.year);
   queue=Object.keys(state.lords).filter(l=>l!==state.human&&state.lords[l].alive);
   state.rng.shuffle(queue);queueIndex=0;
   aiMessage='The other lords prepare their orders.';mode='ai_phase';render();
@@ -1480,7 +1506,7 @@ const CONTINUE_MODES={notice:'notice_ok',report:'report_ok',random_event:'random
 function lowerContinueKey(x,y){
   return x>=0&&x<=W&&y>=H/2&&y<=H?CONTINUE_MODES[mode]||null:null;
 }
-function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){mode='setup';render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
+function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=lowerContinueKey(x,y)||buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
   if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile')return;
@@ -1554,7 +1580,7 @@ function action(k){
   secondGuideTap(k);
   if(mode==='profile'){if(k==='profile_back'){mode=profileReturnMode;profileLord=null;profileReturnMode=null;}return;}
   if(k.startsWith('profile:')&&state&&mode!=='setup'&&mode!=='ai_phase'){const lord=k.slice(8);if(characterDetails(state,lord)){profileLord=lord;profileReturnMode=mode;mode='profile';}return;}
-  if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;galleryScroll=0;mode='map_gallery';}else if(k==='setup_map:random'){options.randomSize=options.map==='random'?(options.randomSize+1)%MAP_SIZES.length:0;options.map='random';}else if(k.startsWith('setup_map:'))options.map=k.split(':')[1];else if(k==='setup_begin')startCampaign();return;}
+  if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;galleryScroll=0;mode='map_gallery';}else if(k==='setup_map:random'){options.randomSize=options.map==='random'?(options.randomSize+1)%MAP_SIZES.length:0;options.map='random';if(HISTORICAL_ROSTER[options.character])options.character=null;}else if(k.startsWith('setup_map:')){options.map=k.split(':')[1];if(HISTORICAL_ROSTER[options.character])options.character=null;}else if(k==='setup_begin')startCampaign();return;}
   if(mode==='map_gallery'){
     if(k==='gallery_back'){mode='setup';}
     else if(k==='gallery_upload')openMapPicker();
@@ -1564,7 +1590,7 @@ function action(k){
     }
     return;
   }
-  if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='map_gallery';}else if(k==='upload_another')openMapPicker();else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';mode='setup';}return;}
+  if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='map_gallery';}else if(k==='upload_another')openMapPicker();else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';if(isWorldSetup())resetWorldChoices();else{worldSetupChoices=[];if(HISTORICAL_ROSTER[options.character])options.character=null;}mode='setup';}return;}
   if(k==='notice_ok'){let back=backMode;if(back==='__story__')storyNext();else if(back==='__home_flash__')afterHomeFlash();else if(back==='__home_resume__'){pendingHomeAttack=null;resumeAi();}else if(back==='__home_defeat__'){pendingHomeAttack=null;finishReport();}else{mode=back;if(back==='move'){if(message==='Move into a bordering province')showBorderHint();else if(message.startsWith('Transfer soldiers or knights before marching'))showCorrectiveGuide('help_troops');else if(message.startsWith('You need a catapult to siege this '))showCorrectiveGuide('help_catapult');}}return;}
   if(k==='history_newer'){historyScroll=Math.max(0,historyScroll-1);return;}if(k==='history_older'){historyScroll++;return;}
   if(k==='betrayal_ok'&&mode==='betrayal'){const art=pendingBetrayalSiege;pendingBetrayalSiege=null;if(art)sceneShow(art,'__resume_ai__');else resumeAi();return;}
@@ -1572,7 +1598,7 @@ function action(k){
   if(k==='report_ok'){if(state.outcome)showEnding();else enterOrders(true);return;}
   if(k==='tournament_yes'){state.tournament_pending=false;state.tournament_held=true;let r=state.changeRank(state.human,1);storyBegin([['scene','tournament_trumpets.png'],['text_top','Heralds sound their trumpets, and the lords gather before the lists.','tournament_field.png'],['scene','tournament_joust.png'],['text_top',`Before the assembled court, thou hast ridden with courage and won new renown. Thy leadership is now ${r}.`,'tournament_knight.png']]);return;}
   if(k==='tournament_no'){state.tournament_pending=false;state.tournament_held=true;let r=state.changeRank(state.human,-1);alertText(`Thou hast declined the tournament. Thy leadership is now ${r}.`,'orders');return;}
-  if(k==='maiden_yes'){let r=state.changeRank(state.human,1),ally=pendingMaiden,lady=state.lady;storyBegin([['text_top',`By night thou dost approach the Norman stronghold. Steel must decide whether ${lady} shall be freed.`,'rescue_castle_night.png'],['scene','maiden_swordfight.png'],['text_top',`The Norman guards are overcome, and ${lady} is safely freed from the keep.`,'rescue_fireplace.png'],['scene',LADIES[lady].asset],['action','union'],['text_portrait',`${lady} thanks thee for her rescue. The lands of ${SHORT[ally]} now stand with thine. Thirty soldiers await thee at ${T[state.lords[ally].home_province][0]} Stronghold. Thy leadership is now ${r}.`,lady]]);return;}
+  if(k==='maiden_yes'){let r=state.changeRank(state.human,1),ally=pendingMaiden,lady=state.lady;storyBegin([['text_top',state.world?`By night thou dost approach ${T[state.world.rescue.captiveHome][0]} Stronghold. Steel must decide whether ${lady} shall be freed.`:`By night thou dost approach the Norman stronghold. Steel must decide whether ${lady} shall be freed.`,'rescue_castle_night.png'],['scene','maiden_swordfight.png'],['text_top',`The Norman guards are overcome, and ${lady} is safely freed from the keep.`,'rescue_fireplace.png'],['scene',rescueScene(lady)],['action','union'],['text_portrait',`${lady} thanks thee for ${state.world?'the rescue':'her rescue'}. The lands of ${SHORT[ally]} now stand with thine. Thirty soldiers await thee at ${T[state.lords[ally].home_province][0]} Stronghold. Thy leadership is now ${r}.`,lady]]);return;}
   if(k==='maiden_no'){state.maiden_rescue_done=true;let r=state.changeRank(state.human,-1);pendingMaiden=null;alertText(`Thou hast refused the plea. Thy leadership is now ${r}.`,'orders');return;}
   if(k==='back'||k==='back_history'){if(k==='back_history')mode='history';else if(mode==='transfer'){resetTransferDraft();guideTap(k);mode=transferReturnMode;transferReturnMode='conquest';}else if(mode==='move'){mode='conquest';selected=0;pendingTarget=null;attackingAlly=false;if(guide==='border_hint'){guide='off';guideTarget=0;}}else if(['battle','passage'].includes(mode)){mode='move';selected=0;pendingTarget=null;attackingAlly=false;}else if(mode==='castle_pick'){mode='army';selected=0;selectedCastle=null;}else{if(mode==='read')selected=0;mode='orders';}return;}
   if(k==='read'){mode='read';selected=0;return;}if(k==='conquest'){guideTap(k);mode='conquest';return;}if(k==='army'){clearQty();mode='army';return;}if(k==='end'){state.event('turn_passed',state.human,state.lords[state.human].campaign_province);finishTurn('Thy lord passed this month.');return;}if(k==='history'){historyScroll=0;mode='history';return;}if(k==='accounts'){mode='accounts';return;}
