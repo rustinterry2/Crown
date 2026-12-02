@@ -1,6 +1,6 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v14-historical-roster';
+const CACHE=PREFIX+'v15-historical-world';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
@@ -58,18 +58,14 @@ const PATHS=[
   "assets/castle_under_construction.webp",
   "assets/revolt_council.webp"
 ];
-const URLS=PATHS.map(path=>new URL(path,ROOT).href);
+const PORTRAITS=['charlemagne','joan','genghis','saladin','pachacuti','shaka','kamehameha','wu','hatshepsut','nzinga','lakshmibai','liliuokalani'].map(n=>'assets/world_'+n+'.webp');
+const URLS=[...PATHS,...PORTRAITS].map(path=>new URL(path,ROOT).href);
 const REQUIRED=new Set(URLS);
-const PORTRAITS=['charlemagne','joan','genghis','saladin','pachacuti','shaka','kamehameha','wu','hatshepsut','nzinga','lakshmibai','liliuokalani'].map(n=>new URL('assets/world_'+n+'.webp',ROOT).href);
-const OPTIONAL=new Set(PORTRAITS);
 const HOME=new URL('index.html',ROOT).href;
 async function fillCache(){
   const cache=await caches.open(CACHE);
   const missing=(await Promise.all(URLS.map(async url=>(await cache.match(url))?null:url))).filter(Boolean);
   if(missing.length)await cache.addAll(missing.map(url=>new Request(url,{cache:'reload'})));
-  // Portrait uploads can be completed independently. Cache available files,
-  // but never block the existing offline game on missing optional artwork.
-  await Promise.allSettled(PORTRAITS.map(async url=>{if(!(await cache.match(url))){const response=await fetch(new Request(url,{cache:'reload'}));if(response.ok&&response.headers.get('content-type')?.startsWith('image/'))await cache.put(url,response);}}));
   return cache;
 }
 self.addEventListener('install',event=>{
@@ -90,13 +86,13 @@ self.addEventListener('fetch',event=>{
   if(url.origin!==new URL(ROOT).origin||!url.href.startsWith(ROOT))return;
   const isHome=request.mode==='navigate'&&(url.pathname===new URL(ROOT).pathname||url.pathname===new URL(HOME).pathname);
   const key=isHome?HOME:url.href;
-  if(!REQUIRED.has(key)&&!OPTIONAL.has(key))return;
+  if(!REQUIRED.has(key))return;
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE);
     const saved=await cache.match(key);
     if(saved)return saved;
     const response=await fetch(new Request(key,{cache:'reload'}));
-    if(response.ok&&(!OPTIONAL.has(key)||response.headers.get('content-type')?.startsWith('image/')))await cache.put(key,response.clone());
+    if(response.ok)await cache.put(key,response.clone());
     return response;
   })());
 });
