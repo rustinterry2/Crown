@@ -1292,7 +1292,7 @@ function secondGuideTap(key){
  guide='off';
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
-function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
+function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null){message=s;backMode=back;noticePortrait=face;noticeIllustration=illustration;mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=file;sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
@@ -1467,7 +1467,50 @@ function guideTap(key){
       .sort((a,b)=>T[b][2]-T[a][2])[0]||0;
   }
 }
+// Known World forest audience: use the approved benefactor portrait, not
+// the original Sherwood illustration. Keep the existing full-scene tap flow.
+function showWorldForest(returnTo,aidMessage=''){
+  sceneShow('world_forest_audience',returnTo,'',returnTo,aidMessage);
+}
+function drawWorldForestAudience(){
+  const name=benefactor(),im=portraitPath(name);
+  c.fillStyle='#2f211a';c.fillRect(0,0,W,H);
+  // Large, uncropped 3:4 artwork centered in the upper portion of the screen.
+  const pw=738,ph=984,px=(W-pw)/2,py=92;
+  c.fillStyle='#754928';c.fillRect(px-12,py-12,pw+24,ph+24);
+  c.strokeStyle='#b2844f';c.lineWidth=4;c.strokeRect(px-8,py-8,pw+16,ph+16);
+  const scale=Math.min(pw/im.width,ph/im.height),dw=im.width*scale,dh=im.height*scale;
+  c.save();c.imageSmoothingEnabled=true;
+  c.drawImage(im,px+(pw-dw)/2,py+(ph-dh)/2,dw,dh);c.restore();
+  // Reuse the game's parchment colors, double border, rule and bitmap type.
+  const x=57,y=1130,x2=795,y2=1626;
+  const g=c.createLinearGradient(x,y,x,y2);
+  g.addColorStop(0,'#eac788');g.addColorStop(.5,'#dfb880');g.addColorStop(1,'#d3ab73');
+  c.fillStyle=g;c.fillRect(x,y,x2-x,y2-y);
+  c.strokeStyle='#61391f';c.lineWidth=8;c.strokeRect(x,y,x2-x,y2-y);
+  c.strokeStyle='#a46a38';c.lineWidth=2;c.strokeRect(x+12,y+12,x2-x-24,y2-y-24);
+  profileFit(name+' says:',426,1190,'name',650);
+  drawNoticeText('"I was expecting you."',426,1280,1405,650);
+  if(sceneOverlay){
+    rule(1420);
+    drawNoticeText(sceneOverlay,426,1440,1595,650);
+  }
+  button('forest_audience_continue','Continue',[165,1660,687,1750]);
+}
 function visitRobin(returnTo){
+  if(state.world){
+    if(state.robin_pending){
+      showWorldForest(returnTo,'My forces already stand ready for thy next battle.');
+      return;
+    }
+    try{
+      state.useRobin();
+      showWorldForest(returnTo,'My forces shall join thee in thy next battle.');
+    }catch(e){
+      showWorldForest(returnTo,e.message==='Robin cannot help again'?'I can aid thee no more.':e.message);
+    }
+    return;
+  }
   if(state.robin_pending){
     sceneShow('robin_sherwood.png',returnTo,'Robin pledges aid already: My men stand ready, my lord. We shall aid thee in thy next battle.',returnTo);
     return;
@@ -1535,6 +1578,7 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
     const returnTo=mode;
     if(mode==='read')selected=-1;
     if(['move','battle','conquest'].includes(mode))visitRobin(returnTo);
+    else if(state.world)showWorldForest(returnTo);
     else sceneShow('robin_sherwood.png',returnTo);
     return;
   }
