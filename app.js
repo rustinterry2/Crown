@@ -1,4 +1,4 @@
-import {campaignConfig,campaignText,territoryNames} from './campaign-identity.js?v=footprint-v1';
+import {campaignConfig,campaignText,territoryNames} from './campaign-identity.js?v=capital-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-v5';
 import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=rank-leadership-v1';
