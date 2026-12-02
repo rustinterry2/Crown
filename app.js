@@ -1481,7 +1481,7 @@ function guideTap(key){
 // Known World forest audience: use the approved benefactor portrait, not
 // the original Sherwood illustration. Keep the existing full-scene tap flow.
 function showWorldForest(returnTo,aidMessage=''){
-  sceneShow('world_forest_audience',returnTo,'',returnTo,aidMessage);
+  sceneShow('world_forest_audience',returnTo,aidMessage,returnTo);
 }
 function drawWorldForestAudience(){
   const name=benefactor(),im=portraitPath(name);
@@ -1502,23 +1502,19 @@ function drawWorldForestAudience(){
   c.strokeStyle='#a46a38';c.lineWidth=2;c.strokeRect(x+12,y+12,x2-x-24,y2-y-24);
   profileFit(name+' says:',426,1190,'name',650);
   drawNoticeText('"I was expecting you."',426,1280,1405,650);
-  if(sceneOverlay){
-    rule(1420);
-    drawNoticeText(sceneOverlay,426,1440,1595,650);
-  }
   button('forest_audience_continue','Continue',[165,1660,687,1750]);
 }
 function visitRobin(returnTo){
   if(state.world){
     if(state.robin_pending){
-      showWorldForest(returnTo,'My forces already stand ready for thy next battle.');
+      showWorldForest(returnTo,`${benefactor()} pledges aid already: My men stand ready, my sovereign. We shall aid thee in thy next battle.`);
       return;
     }
     try{
       state.useRobin();
-      showWorldForest(returnTo,'My forces shall join thee in thy next battle.');
+      showWorldForest(returnTo,`${benefactor()} pledges aid: My archers shall join thee, my sovereign, and weaken thy foes in thy next battle.`);
     }catch(e){
-      showWorldForest(returnTo,e.message==='Robin cannot help again'?'I can aid thee no more.':e.message);
+      showWorldForest(returnTo,e.message==='Robin cannot help again'?`${benefactor()} says: My sovereign, I have given thee all the aid I can. My forces can help thee no more.`:e.message);
     }
     return;
   }
@@ -1560,7 +1556,7 @@ const CONTINUE_MODES={notice:'notice_ok',report:'report_ok',random_event:'random
 function lowerContinueKey(x,y){
   return x>=0&&x<=W&&y>=H/2&&y<=H?CONTINUE_MODES[mode]||null:null;
 }
-function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
+function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,scene==='world_forest_audience'&&state?.world?benefactor():/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=lowerContinueKey(x,y)||buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
   if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile')return;
