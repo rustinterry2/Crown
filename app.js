@@ -1,3 +1,4 @@
+import {campaignConfig,campaignText,territoryNames} from './campaign-identity.js?v=campaign-identities-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-v5';
 import {CrownState,Rng,T,SAXON,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=rank-leadership-v1';
@@ -19,6 +20,20 @@ let visualCastles=null,pressedKey=null,pressedPointer=null,pressedAt=0,reportTur
 const homeCastleSprites={};
 let uploadLand=null,uploadPreview=null,acceptedUpload=null,uploadError='',uploadBusy=false,uploadTicket=0,uploadSize=1;
 let galleryScroll=0,galleryDrag=null;
+let uploadMapId='random',activeIdentity=campaignConfig('england');
+const originalTerritoryNames=Object.fromEntries(Object.entries(T).map(([id,row])=>[id,row[0]]));
+function setupIdentity(){return campaignConfig(options.map==='upload'?(acceptedUpload?.identityId||'random'):options.map);}
+function displayCopy(value){return ['setup','splash','map_gallery','upload_preview'].includes(mode)?String(value):campaignText(value,activeIdentity);}
+function assignCampaignNames(){
+  activeIdentity=setupIdentity();
+  for(const [id,name] of Object.entries(originalTerritoryNames))T[id][0]=name;
+  if(mapInfo){
+    const assigned=territoryNames(mapInfo,activeIdentity);
+    mapInfo.territoryNames=assigned;
+    for(const [id,place] of Object.entries(assigned))T[id][0]=place.name;
+  }
+  document.title=options.map==='england'?'Crown — Conquer England':'Crown — '+activeIdentity.name;
+}
 function loadImage(file){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Failed loading '+file));im.src=A+(assetMap[file]||file);});}
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
@@ -29,10 +44,10 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
 const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='report'?'small':style,metric=fontMetrics[source],g=metric.glyphs[ch]||metric.glyphs[' '];let [sx,sy,adv]=g,[tw,th]=metric.tile,key=`${source}/${ch}/${ink}`;if(!glyphCache.has(key)){
   let canvas=document.createElement('canvas');canvas.width=tw;canvas.height=th;let x=canvas.getContext('2d',{willReadFrequently:true});x.drawImage(atlas,sx,sy,tw,th,0,0,tw,th);let data=x.getImageData(0,0,tw,th);let rgb=(ink.match(/[a-f\d]{2}/gi)||[]).map(v=>parseInt(v,16));if(rgb.length!==3)rgb=[67,32,24];for(let i=0;i<data.data.length;i+=4){let alpha=data.data[i];data.data[i]=rgb[0];data.data[i+1]=rgb[1];data.data[i+2]=rgb[2];data.data[i+3]=alpha;}x.putImageData(data,0,0);glyphCache.set(key,canvas);
 }return {canvas:glyphCache.get(key),adv:style==='report'?Math.round(adv*.93):adv};}
-function width(text,style='body'){return [...String(text)].reduce((n,ch)=>n+glyph(style,ch,INK).adv,0);}
-function text(str,x,y,style='body',ink=INK,align='left'){str=String(str);let off=align==='center'?width(str,style)/2:align==='right'?width(str,style):0;for(let ch of str){let g=glyph(style,ch,ink);if(ch!==' ')c.drawImage(g.canvas,Math.round(x-off),Math.round(y));off-=g.adv;}}
-function fit(str,x,y,style='small',max=660){let s=String(str);while(width(s,style)>max&&s.length>8)s=s.slice(0,-5)+'...';text(s,x,y,style,INK,'center');}
-function wrap(str,style='body',max=610){let lines=[],current='';for(let word of String(str).split(' ')){let candidate=(current+' '+word).trim();if(width(candidate,style)>max&&current){lines.push(current);current=word;}else current=candidate;}if(current)lines.push(current);return lines;}
+function width(text,style='body'){return [...displayCopy(text)].reduce((n,ch)=>n+glyph(style,ch,INK).adv,0);}
+function text(str,x,y,style='body',ink=INK,align='left'){str=displayCopy(str);let off=align==='center'?width(str,style)/2:align==='right'?width(str,style):0;for(let ch of str){let g=glyph(style,ch,ink);if(ch!==' ')c.drawImage(g.canvas,Math.round(x-off),Math.round(y));off-=g.adv;}}
+function fit(str,x,y,style='small',max=660){let s=displayCopy(str);while(width(s,style)>max&&s.length>8)s=s.slice(0,-5)+'...';text(s,x,y,style,INK,'center');}
+function wrap(str,style='body',max=610){let lines=[],current='';for(let word of displayCopy(str).split(' ')){let candidate=(current+' '+word).trim();if(width(candidate,style)>max&&current){lines.push(current);current=word;}else current=candidate;}if(current)lines.push(current);return lines;}
 function lines(items,start=1250,step=72,style='body'){let y=start;for(let line of items){let fragments=wrap(line,style,615);for(let frag of fragments){text(frag,W/2,y,style,LIGHT,'center');y+=step;} } }
 function rule(y){c.strokeStyle='#a46a38';c.lineWidth=2;c.beginPath();c.moveTo(117,y);c.lineTo(735,y);c.stroke();c.fillStyle='#8b4f26';c.beginPath();c.moveTo(426,y-8);c.lineTo(435,y);c.lineTo(426,y+8);c.lineTo(418,y);c.fill();}
 function buttonFrame(rect,active=false,enabled=true,pressed=false,monochrome=false){
@@ -55,7 +70,7 @@ function button(key,label,rect,style='body',active=false,monochrome=false,enable
   text(label,(x+x2)/2+(pressed?2:0),y+Math.max(1,(y2-y-fontMetrics[style].tile[1])/2)+(pressed?4:0),style,monochrome?'#858585':INK,'center');
   c.restore();
 }
-function header(title,sub=null){text(title,426,1013,'title',INK,'center');if(sub)text(sub,426,1091,'small',LIGHT,'center');rule(1154);}
+function header(title,sub=null){if(mapInfo){profileFit(title,426,1013,'title',710);if(sub)profileFit(sub,426,1091,'small',710,LIGHT);}else{text(title,426,1013,'title',INK,'center');if(sub)text(sub,426,1091,'small',LIGHT,'center');}rule(1154);}
 function status(){if(visualStatus!==null)return visualStatus;let p=state.lords[state.human];return `${MONTH[state.month-1]} ${state.year}     Gold ${p.treasury}     Income ${state.income(state.human)}`;}
 function portraitPath(l){
   // Story characters have dedicated artwork; never silently substitute Robin.
@@ -326,6 +341,33 @@ function clearVisualState(){
   visualDossiers=null;visualStatus=null;
   visualOwners=null;visualCastles=null;visualHorsePos=null;visualAlive=null;coloredMapKey='';
 }
+function drawTerritoryLabels(blocked){
+  if(mode!=='read'||!mapInfo?.territoryNames)return;
+  const m=mapInfo,scale=artScale(),[fx,fy]=sherwoodCenter();
+  const avoid=[...blocked,[fx-48*scale,fy-32*scale,fx+48*scale,fy+26*scale]];
+  // Each row's candidate must fit inside the province, with room above and below.
+  c.save();c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+  for(const id of state.ids){
+    const place=m.territoryNames[id];if(!place)continue;
+    const label=place.label,px=m.territoryCount===40?20:25;
+    c.font='bold '+px+'px Georgia, serif';const tw=c.measureText(label).width+8,th=px+4;
+    const anchor=m.horses[id]||m.castles[id];let best=null;
+    for(let y=36;y<m.h-4;y+=2)for(let x=4;x<m.w-4;x+=2){
+      if(m.cells[y*m.w+x]!==id)continue;
+      const cx=x*4+2,cy=y*4+2,box=[cx-tw/2,cy-th/2,cx+tw/2,cy+th/2];
+      if(avoid.some(b=>overlap(box,b)))continue;
+      let fits=true;
+      for(let yy=Math.floor(box[1]/4);yy<=Math.floor(box[3]/4)&&fits;yy++)
+        for(let xx=Math.floor(box[0]/4);xx<=Math.floor(box[2]/4);xx++)
+          if(xx<0||xx>=m.w||yy<0||yy>=m.h||m.cells[yy*m.w+xx]!==id){fits=false;break;}
+      if(!fits)continue;
+      const score=Math.hypot(cx-anchor[0],cy-anchor[1]);
+      if(!best||score<best.score)best={cx,cy,box,score};
+    }
+    if(best){avoid.push(best.box);c.strokeStyle='#302017';c.lineWidth=4;c.strokeText(label,best.cx,best.cy);c.fillStyle='#fff1c9';c.fillText(label,best.cx,best.cy);}
+  }
+  c.restore();
+}
 function renderMap(){
   horseHitTargets=[];if(!state){c.drawImage(img['board.png'],0,0);return;}
   const hold=visualOwners?captureVisualState():null;
@@ -350,6 +392,7 @@ function renderMap(){
       if(p){placed.push(p.box);horseHitTargets.push({id,x:p.x,y:p.y});horse(p.x,p.y,l===state.human);}
     });
   }
+  drawTerritoryLabels([...castleRects,...placed]);
   if(selected>0&&['read','move','castle_pick','battle','passage','random_event'].includes(mode))c.drawImage(territoryOutline(selected),0,0);
   if(flashVisible&&flashId)c.drawImage(territoryOutline(flashId),0,0);
   }finally{
@@ -429,10 +472,10 @@ function extractLand(im){
 function generateUpload(){
  const ticket=++uploadTicket;uploadBusy=true;uploadError='';uploadPreview=null;mode='upload_preview';render();
  // Yield once so the preview can display the generation message.
- setTimeout(()=>{if(ticket!==uploadTicket)return;try{uploadPreview=uploadedMap(newMapSeed(),uploadLand,MAP_SIZES[uploadSize].count);}catch(e){uploadError=e.message;}finally{uploadBusy=false;render();}},40);
+ setTimeout(()=>{if(ticket!==uploadTicket)return;try{uploadPreview=uploadedMap(newMapSeed(),uploadLand,MAP_SIZES[uploadSize].count);uploadPreview.identityId=uploadMapId;}catch(e){uploadError=e.message;}finally{uploadBusy=false;render();}},40);
 }
 mapPicker.addEventListener('change',async()=>{
- const file=mapPicker.files?.[0];if(!file)return;
+ const file=mapPicker.files?.[0];if(!file)return;uploadMapId='random';
  const ticket=++uploadTicket;uploadBusy=true;uploadError='';uploadLand=null;uploadPreview=null;mode='upload_preview';render();
  try{const land=await readMapImage(file);if(ticket!==uploadTicket)return;uploadLand=land;generateUpload();}
  catch(e){if(ticket!==uploadTicket)return;uploadError=e.message;uploadBusy=false;render();}
@@ -637,7 +680,7 @@ function renderSetup(){
   c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);
   c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
 
-  text('Choose Thy Saxon Lord',426,98,'name',INK,'center');
+  profileFit('Choose Thy '+setupIdentity().friend+' Lord',426,98,'name',720);
   const lords=['Wolfric the Wild','Geoffrey Longsword','Cedric of Rotherwood','Wilfred of Ivanhoe'];
   lords.forEach((l,i)=>{
     const x=65+188*i,y=183,im=portraitPath(l),w=161,h=199,active=options.character===l;
@@ -793,7 +836,7 @@ function drawRead(){
     lines(['Robin Hood dwells beneath the trees.','Seek his help in thy next enemy battle.'],1320,70,'small');
   }else if(selected&&T[selected]){
     const id=selected,pr=state.provinces[id],owner=pr.owner,portrait=owner&&state.lords[owner].home_province===id;
-    text(T[id][0],426,1194,'name',INK,'center');rule(1280);
+    profileFit(T[id][0],426,1194,'name',710);rule(1280);
     [['Owner',owner?SHORT[owner]:'Unclaimed'],['Gold / month',T[id][1]],['Vassals left',state.remainingVassals(id)],['Fortification',pr.home_castle?'Stronghold':pr.secondary_castle?'Castle':'None']].forEach(([k,v],i)=>{
       text(k,115,1310+i*61,'small',LIGHT);text(v,portrait?515:705,1310+i*61,'small',INK,'right');
     });
@@ -815,7 +858,7 @@ function drawCastlePick(){
   c.save();c.imageSmoothingEnabled=false;c.drawImage(im,(W-w)/2,995,w,h);c.restore();
   text('Place Thy Castle',426,1210,'title',INK,'center');
   text('Tap owned land without fortifications',426,1284,'small',LIGHT,'center');rule(1337);
-  text(selectedCastle?T[selectedCastle][0]:'None selected',426,1344,'name',INK,'center');
+  profileFit(selectedCastle?T[selectedCastle][0]:'None selected',426,1344,'name',710);
   lines(['Castle cost: 20 gold','Includes a 10 soldier garrison','This purchase ends your turn'],1416,56,'small');
   button('build_confirm','Confirm Purchase',[165,1598,687,1680],'body',false,false,canConfirmPurchase()&&validCastleSite(state,selectedCastle));
   button('back','Cancel',[165,1688,687,1770]);
@@ -875,7 +918,7 @@ function drawTransfer(){
 function drawMove(){
   const p=state.lords[state.human];
   header('Move Army','Tap a bordering province above');
-  text('From: '+T[p.campaign_province][0],426,1184,'name',INK,'center');
+  profileFit('From: '+T[p.campaign_province][0],426,1184,'name',710);
   // Reserve a line for the local garrison; keep the instructions and
   // controls stationary when the army marches on or off a fortification.
   const reserve=state.castleReserve(state.human);
@@ -908,7 +951,7 @@ function drawPassage(){
   header('An Allied Province',T[id][0]);
   if(owner)drawPortrait(owner,[545,1180,745,1407]);
   const copy=['A fellow Saxon lord','holds this land.','Wilt thou seek passage','or attack thine ally?'];
-  copy.forEach((line,i)=>text(line,305,1208+i*65,'small',LIGHT,'center'));
+  copy.forEach((line,i)=>profileFit(line,305,1208+i*65,'small',420,LIGHT));
   button('pass_safe','Request Passage',[165,1500,687,1582]);
   button('pass_attack','Attack Ally',[165,1590,687,1672]);
   button('back','Cancel',[165,1680,687,1762]);
@@ -1276,7 +1319,7 @@ function chooseCampaignLady(){
   try{localStorage.setItem(LADY_BAG_KEY,JSON.stringify(ladyBag));}catch(_){}
   return lady;
 }
-function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:chooseCampaignLady()});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
+function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();assignCampaignNames();state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:chooseCampaignLady()});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}
 function finishTurn(msg,defer=false){
@@ -1517,7 +1560,7 @@ function action(k){
     else if(k==='gallery_upload')openMapPicker();
     else if(k.startsWith('gallery_map:')){
       const map=BUILTIN_MAPS.find(m=>m.id===k.slice('gallery_map:'.length));
-      if(map){uploadLand=null;uploadPreview=null;uploadLand=builtinLand(map);generateUpload();}
+      if(map){uploadMapId=map.id;uploadLand=null;uploadPreview=null;uploadLand=builtinLand(map);generateUpload();}
     }
     return;
   }
