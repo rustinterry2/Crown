@@ -56,7 +56,18 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   await Promise.all(WORLD_ASSETS.map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
   fontMetrics=await (await fetch(A+'font_metrics.json')).json();atlas=img['font_atlas.png'];hit=img['hitmask.png'];paint=img['paint_alpha.png'];
   const temp=document.createElement('canvas');temp.width=W;temp.height=H;let ctx=temp.getContext('2d',{willReadFrequently:true});ctx.drawImage(img['board.png'],0,0);baseData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(hit,0,0);hitData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(paint,0,0);paintData=ctx.getImageData(0,0,W,H);englandSelectionMask=buildEnglandSelectionMask(hitData.data);buildHomeCastleSprites();}
-const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='report'?'small':style,metric=fontMetrics[source],g=metric.glyphs[ch]||metric.glyphs[' '];let [sx,sy,adv]=g,[tw,th]=metric.tile,key=`${source}/${ch}/${ink}`;if(!glyphCache.has(key)){
+const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='report'?'small':style,metric=fontMetrics[source];
+ // The original atlas lacks a double quote. Combine two matching apostrophes
+ // for the new audience screen, leaving every other campaign untouched.
+ if(ch==='"'&&mode==='scene'&&scene==='world_forest_audience'&&!metric.glyphs[ch]){
+   const a=glyph(style,"'",ink),key=source+'/forest-quote/'+ink;
+   if(!glyphCache.has(key)){
+     const cv=document.createElement('canvas');cv.width=a.canvas.width+a.adv;cv.height=a.canvas.height;
+     const ctx=cv.getContext('2d');ctx.drawImage(a.canvas,0,0);ctx.drawImage(a.canvas,a.adv,0);glyphCache.set(key,cv);
+   }
+   return {canvas:glyphCache.get(key),adv:a.adv*2};
+ }
+ let g=metric.glyphs[ch]||metric.glyphs[' '];let [sx,sy,adv]=g,[tw,th]=metric.tile,key=`${source}/${ch}/${ink}`;if(!glyphCache.has(key)){
   let canvas=document.createElement('canvas');canvas.width=tw;canvas.height=th;let x=canvas.getContext('2d',{willReadFrequently:true});x.drawImage(atlas,sx,sy,tw,th,0,0,tw,th);let data=x.getImageData(0,0,tw,th);let rgb=(ink.match(/[a-f\d]{2}/gi)||[]).map(v=>parseInt(v,16));if(rgb.length!==3)rgb=[67,32,24];for(let i=0;i<data.data.length;i+=4){let alpha=data.data[i];data.data[i]=rgb[0];data.data[i+1]=rgb[1];data.data[i+2]=rgb[2];data.data[i+3]=alpha;}x.putImageData(data,0,0);glyphCache.set(key,canvas);
 }return {canvas:glyphCache.get(key),adv:style==='report'?Math.round(adv*.93):adv};}
 function width(text,style='body'){return [...displayCopy(text)].reduce((n,ch)=>n+glyph(style,ch,INK).adv,0);}
