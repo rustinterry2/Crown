@@ -321,7 +321,15 @@ function capitalStyleNames(map,territories,assigned,minimumAssignment){
   if(city.owner!==t.id)return 10000;
   if(city.fallback)return 1000;
   const d=Math.hypot(city.px-t.x/t.n,city.py-t.y/t.n);
-  return d-(CAPITAL_CITIES.has(city.name)?20:MAJOR_CITIES.has(city.name)?16:0);
+  const original=assigned[t.id];
+  const reference=regions.find(a=>a.name===original.name);
+  // Prefer cities belonging to the underlying named area, even when a
+  // generated territory crosses into a neighbouring continent or region.
+  const regionPenalty=city.region===original.region?0:28;
+  const footprintPenalty=reference&&!inside(city.px,city.py,reference.box)?12:0;
+  const europeanRussia=['Moscow','Saint Petersburg','Kazan','Samara','Nizhny Novgorod','Murmansk','Arkhangelsk','Kirov','Syktyvkar','Naryan-Mar','Vorkuta','Perm','Ufa'];
+  const siberiaPenalty=original.name.includes('Siberia')&&europeanRussia.includes(city.name)?24:0;
+  return d+regionPenalty+footprintPenalty+siberiaPenalty-(CAPITAL_CITIES.has(city.name)?20:MAJOR_CITIES.has(city.name)?16:0);
  }));
  const match=minimumAssignment(cost);
  for(let i=0;i<targets.length;i++){
