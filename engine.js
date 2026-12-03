@@ -146,6 +146,9 @@ export class CrownState{
     let sax=world?[...SAXON]:this.rng.shuffle([...SAXON]);const others=world?[...world.allies]:this.rng.sample(SAXONS.filter(x=>x!==this.human),2);
     let normans=world?[...world.enemies]:this.rng.sample(NORMANS,3);
     const revolution=world?.kind==='united-states';
+    // Player turn numbering starts at one; this.turn counts completed months.
+    // A separate seeded stream leaves combat and existing events untouched.
+    if(revolution){this.arnold_betrayal_turn=6+Math.floor(new Rng((this.seed^0xb37a91d5)>>>0).random()*4);this.arnold_betrayal_done=false;}
     const assignments={};
     if(revolution){
       const homes=[...SAXON,...NORMAN],patriots=[this.human,...others];
@@ -379,6 +382,33 @@ export class CrownState{
     return '';
   }
   advanceMonth(){this.turn++;if(this.month===12){this.month=1;this.year++;}else this.month++;let receipts={};for(let [l,p] of Object.entries(this.lords)){if(!p.alive)continue;let amount=this.income(l);p.treasury+=amount;p.gold_earned_total+=amount;receipts[l]=amount;this.event('monthly_tax',l,null,{received:amount,balance:p.treasury});}this.last_taxes=receipts;return receipts;}
+  arnoldBetrayalDue(){
+    const a=this.lords['Benedict Arnold'];
+    return this.world?.kind==='united-states'&&!this.outcome&&!this.arnold_betrayal_done&&this.turn+1===this.arnold_betrayal_turn&&this.human!=='Benedict Arnold'&&a?.alive&&a.faction==='Saxon'&&this.provinces[a.home_province]?.owner==='Benedict Arnold';
+  }
+  betrayArnold(){
+    if(!this.arnoldBetrayalDue())return false;
+    const name='Benedict Arnold',a=this.lords[name],territories=this.ids.filter(id=>this.provinces[id].owner===name);
+    // Identify safe-passage armies before their diplomatic status changes.
+    const visitors=Object.keys(this.lords).filter(n=>{
+      const p=this.lords[n],owner=this.provinces[p.campaign_province]?.owner;
+      return p.alive&&COUNT(p.campaign_army)>0&&owner&&owner!==n&&(n===name||owner===name)&&this.friendly(n,owner);
+    });
+    this.arnold_betrayal_done=true;
+    a.faction='Norman';
+    // A distinct warm map color, including on Grievous with four initial foes.
+    this.colors[name]=[158,57,29];
+    if(!this.norman_home_ids.includes(a.home_province))this.norman_home_ids.push(a.home_province);
+    this.hostilities=this.hostilities.filter(pair=>!pair.split('|').includes(name));
+    // Old objectives may point toward a now-friendly realm; recompute next turn.
+    this.ai_goals={};
+    this.event('arnold_betrayal',name,a.home_province,{territories:territories.length,province_ids:territories,player_turn:this.turn+1});
+    for(const n of visitors){
+      const owner=this.provinces[this.lords[n].campaign_province]?.owner;
+      if(owner&&owner!==n&&!this.friendly(n,owner))this.retreat(n);
+    }
+    return true;
+  }
   possiblyRivalry(){if(this.norman_rivalry_emerged||this.turn<8)return '';let remain=this.ids.filter(id=>{let o=this.provinces[id].owner;return o&&this.lords[o].faction==='Saxon';}).length;if(remain>2||this.rng.random()>=.12)return '';let n=Object.keys(this.lords).filter(l=>this.lords[l].alive&&this.lords[l].faction==='Norman');if(n.length<2)return '';let [a,b]=this.rng.sample(n,2);this.norman_rivalry_emerged=true;this.declareWar(a,b);return `${SHORT[a]} and ${SHORT[b]} became bitter Norman rivals.`;}
   maidenUnion(ally){
     let l=this.human,p=this.lords[l],friend=this.lords[ally];
