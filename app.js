@@ -1,8 +1,8 @@
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=oneida-aid-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=perpetual-union-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=oneida-aid-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-v5';
-import {CrownState,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=revolution-roster-v1';
+import {CrownState,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=perpetual-union-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -15,8 +15,8 @@ let selected=0,pendingTarget=null,attackingAlly=false,tactic='Stand and Fight',q
 let transferDraft={soldiers:0,knights:0,catapults:0},transferReturnMode='conquest';
 let message='',backMode='orders',scene='',sceneReturn='orders',sceneNotice='',sceneNoticeBack='',sceneOverlay='',story=[],storyEnd='orders',pendingMaiden=null,summary=[],reportScroll=0,flashId=0,flashVisible=false,visualOwners=null,visualHorsePos=null,visualAlive=null,guide='conquest',guideTarget=0,guideTicks=0;
 let queue=[],queueIndex=0,aiMessage='',aiRunning=false,pendingHomeAttack=null,pendingHumanFlash=0,lastSceneBefore='';let coloredMap=null,coloredMapKey='',tapActive=false;
-const GOLD_RAID_TITLE='Retrieve Stolen Gold',TRIAL_TITLE='Trial by Combat';
-const isPoliticalUnion=e=>e.action==='gold_raid_union'||e.action==='trial_union';
+const GOLD_RAID_TITLE='Retrieve Stolen Gold',TRIAL_TITLE='Trial by Combat',UNION_TITLE='A Perpetual Union';
+const isPoliticalUnion=e=>e.action==='gold_raid_union'||e.action==='trial_union'||e.action==='perpetual_union';
 let noticeTitle='A Royal Message',noticePortrait=null,noticeIllustration=null,englandSelectionMask=null,horseHitTargets=[];
 const outlineCache=new Map();
 let visualCastles=null,pressedKey=null,pressedPointer=null,pressedAt=0,reportTurn=0,reportMonth='',historyScroll=0,reportEntries=[];
@@ -61,7 +61,7 @@ function assignCampaignNames(){
 }
 function loadImage(file){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Failed loading '+file));im.src=A+(assetMap[file]||file);});}
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
-  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp');
+  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp');
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
@@ -853,7 +853,7 @@ function renderSetup(){
     c.strokeStyle=active?'#ffe088':'#4d2714';c.strokeRect(x,y,w,h);
     buttons.push({key:'setup_lord:'+l,rect:[x-8,y-8,x+w+8,489]});
     if(world)profileFit(HISTORICAL_ROSTER[l].short,x+w/2,389,'small',w+8);else text(SHORT[l],x+w/2,389,'small',INK,'center');
-    text(world?WORLD_RANKS[i]:START_RANK[l],x+w/2,438,'small',LIGHT,'center');
+    text(world?choiceRanks(lords,acceptedUpload?.identityId)[l]:START_RANK[l],x+w/2,438,'small',LIGHT,'center');
   });
   button('setup_lord:random',world?'Random '+setupIdentity().friend:'Random Lord',[122,499,730,571],'body',options.character===null);
   rule(590);
@@ -1037,7 +1037,7 @@ function drawOrders(){
  header('Your orders?',status());
  [['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1480],['history','Chronicle',1578]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+90]));
  // A political union uses the existing spouse portrait slot without creating a marriage.
- const p=state.lords[state.human],joined=(isSeaPeople()||isScots())?state.ledger.find(e=>isPoliticalUnion(e)&&e.lord===state.human)?.ally:null;
+ const p=state.lords[state.human],joined=(isSeaPeople()||isScots()||isOneida())?state.ledger.find(e=>isPoliticalUnion(e)&&e.lord===state.human)?.ally:null;
  const companion=joined||p.spouse,dy=companion?0:30;
  drawPortrait(state.human,[565,1160+dy,751,1370+dy]);
  boundedLine('Leadership',658,1411+dy,'small',190,36,LIGHT);boundedLine(state.rank(state.human),658,1446+dy,'small',190,36,INK);
@@ -1201,6 +1201,7 @@ function ledgerEntry(r,chronicle=false){
     case 'build_castle':text='Built a castle at '+p+'.';break;
     case 'monthly_tax':if(r.lord!==state.human)return null;text='Received '+r.received+' gold in taxes (treasury '+r.balance+').';break;
     case 'alliance_broken':text='Broke alliance with '+SHORT[r.enemy]+'.';break;
+    case 'perpetual_union':text='Signed the Articles of Union with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' soldiers at '+p+' Headquarters.';break;
     case 'trial_union':text='Won the trial by combat. Joined forces with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' soldiers at '+p+'.';break;
     case 'gold_raid_union':text='Retrieved stolen gold and returned it to the Sovereigns. Joined forces with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' soldiers at '+p+'.';break;
     case 'maiden_union':text=(r.lady?'Married '+r.lady+' and united with ':'United with ')+SHORT[r.ally]+'; gained '+r.territories+' territories'+(r.garrison_added?' and '+r.garrison_added+' soldiers at '+p:'')+'.';break;
@@ -1386,7 +1387,7 @@ function drawNotice(){
     c.save();c.imageSmoothingEnabled=false;
     c.drawImage(im,r.x,r.y,r.w,r.h);c.restore();
     drawNoticeText(message,426,r.textTop,r.textBottom,650);
-  }else if(noticePortrait&&(rescueDetails(noticePortrait)||([GOLD_RAID_TITLE,TRIAL_TITLE].includes(noticeTitle)&&state.lords[noticePortrait]))){
+  }else if(noticePortrait&&(rescueDetails(noticePortrait)||([GOLD_RAID_TITLE,TRIAL_TITLE,UNION_TITLE].includes(noticeTitle)&&state.lords[noticePortrait]))){
     // The lady's portrait and text use disjoint columns. The portrait is
     // centered vertically in the available area and remains tappable.
     drawPortrait(noticePortrait,[546,1233,755,1546],false);
@@ -1399,6 +1400,15 @@ function drawNotice(){
   button('notice_ok','Continue',[165,1626,687,1708]);
 }
 function drawInvitation(maiden){
+  if(maiden&&isOneida()){
+    const ally=pendingMaiden;
+    header(UNION_TITLE,status());
+    drawPortrait(ally,[540,1207,740,1436]);
+    boundedLines([`Word comes from ${ally}.`,'Our separate territories cannot long withstand the forces of the Crown.','Let us convene a Congress and establish a union for our common defense.'],300,1180,1526,420,'small',6);
+    button('maiden_yes','Convene the Congress',[112,1538,740,1626]);
+    button('maiden_no','Decline the Proposal',[112,1634,740,1722]);
+    return;
+  }
   if(maiden&&isScots()){
     const ally=pendingMaiden;
     header(TRIAL_TITLE,status());
@@ -1521,7 +1531,7 @@ function showEnding(){
 }
 function storyBegin(steps,ending='orders'){story=steps;storyEnd=ending;storyNext();}
 function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}if(storyEnd==='setup')freshSetup();else mode=storyEnd;render();return;}let [kind,payload,art,title]=story.shift();if(kind==='text')alertText(payload,'__story__',null,null,title);else if(kind==='text_top')alertText(payload,'__story__',null,art,title);else if(kind==='text_portrait')alertText(payload,'__story__',art,null,title);else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}storyNext();}}
-function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(begin){let ally=state.maidenCandidate();if(ally&&isSeaPeople()){const raid=goldRaidTarget(state,ally);if(raid)state.world.goldRaid=raid;else ally=null;}else if(ally&&state.world&&!isScots()){const rescue=royalRescue(state,state.maidenCandidates(),new Rng((state.seed^0x8ad35cb1^state.turn)>>>0));if(rescue){state.world.rescue=rescue;state.lady=rescue.name;ally=rescue.ally;}else ally=null;}if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
+function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(begin){let ally=state.maidenCandidate();if(ally&&isSeaPeople()){const raid=goldRaidTarget(state,ally);if(raid)state.world.goldRaid=raid;else ally=null;}else if(ally&&state.world&&!isScots()&&!isOneida()){const rescue=royalRescue(state,state.maidenCandidates(),new Rng((state.seed^0x8ad35cb1^state.turn)>>>0));if(rescue){state.world.rescue=rescue;state.lady=rescue.name;ally=rescue.ally;}else ally=null;}if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
 // Randomly shuffle all four ladies once per block of four new campaigns.
 // Keep unused selections across browser reloads, and avoid a repeat at the
 // boundary between blocks. In private browsing, retain the bag in memory.
@@ -1933,6 +1943,20 @@ function action(k){
   if(k==='report_ok'){if(state.outcome)showEnding();else enterOrders(true);return;}
   if(k==='tournament_yes'){state.tournament_pending=false;state.tournament_held=true;let r=state.changeRank(state.human,1);storyBegin([['scene','tournament_trumpets.png'],['text_top','Heralds sound their trumpets, and the lords gather before the lists.','tournament_field.png'],['scene','tournament_joust.png'],['text_top',`Before the assembled court, thou hast ridden with courage and won new renown. Thy leadership is now ${r}.`,'tournament_knight.png']]);return;}
   if(k==='tournament_no'){state.tournament_pending=false;state.tournament_held=true;let r=state.changeRank(state.human,-1);alertText(`Thou hast declined the tournament. Thy leadership is now ${r}.`,'orders');return;}
+  if(k==='maiden_yes'&&isOneida()){
+    const ally=pendingMaiden;
+    if(!state.maidenCandidates().includes(ally))throw Error('This union is not available');
+    const rank=state.changeRank(state.human,1),home=T[state.lords[ally].home_province][0];
+    const arnold=state.lords[ARNOLD],declines=arnold?.alive&&arnold.faction==='Saxon';
+    storyBegin([
+      ['text_top','Delegates gather to deliberate upon the future of the Revolution. Shall we remain divided, or stand together as one people?','union_hall.webp',UNION_TITLE],
+      ['scene','union_congress.webp'],
+      ['text_top','The delegates have reached an accord. The Articles of Union are signed, binding our territories together in the cause of liberty!'+(declines?' Arnold declines to join the union.':''),'union_articles.webp',UNION_TITLE],
+      ['scene',HISTORICAL_ROSTER[ally].asset],
+      ['action','union'],
+      ['text_portrait',`${ally} pledges the support of their territories to our newly established union. Thirty soldiers await your command at ${home} Headquarters. Your leadership is now ${rank}.`,ally,UNION_TITLE]
+    ]);return;
+  }
   if(k==='maiden_yes'&&isScots()){
     const ally=pendingMaiden,rank=state.changeRank(state.human,1),home=T[state.lords[ally].home_province][0];
     storyBegin([
@@ -1956,6 +1980,7 @@ function action(k){
     ]);return;
   }
   if(k==='maiden_yes'){let r=state.changeRank(state.human,1),ally=pendingMaiden,lady=state.lady;storyBegin([['text_top',state.world?`By night thou dost approach ${T[state.world.rescue.captiveHome][0]} Stronghold. Steel must decide whether ${lady} shall be freed.`:`By night thou dost approach the Norman stronghold. Steel must decide whether ${lady} shall be freed.`,'rescue_castle_night.png'],['scene','maiden_swordfight.png'],['text_top',`The Norman guards are overcome, and ${lady} is safely freed from the keep.`,'rescue_fireplace.png'],['scene',rescueScene(lady)],['action','union'],['text_portrait',`${lady} thanks thee for ${state.world?'the rescue':'her rescue'}. The lands of ${SHORT[ally]} now stand with thine. Thirty soldiers await thee at ${T[state.lords[ally].home_province][0]} Stronghold. Thy leadership is now ${r}.`,lady]]);return;}
+  if(k==='maiden_no'&&isOneida()){state.maiden_rescue_done=true;const rank=state.changeRank(state.human,-1);pendingMaiden=null;alertText(`You have declined the proposal. Your leadership is now ${rank}.`,'orders',null,null,UNION_TITLE);return;}
   if(k==='maiden_no'){state.maiden_rescue_done=true;let r=state.changeRank(state.human,-1);pendingMaiden=null;alertText(`Thou hast refused the ${isScots()?'challenge':'plea'}. Thy leadership is now ${r}.`,'orders',null,null,isScots()?TRIAL_TITLE:isSeaPeople()?GOLD_RAID_TITLE:undefined);return;}
   if(k==='back'||k==='back_history'){if(k==='back_history')mode='history';else if(mode==='transfer'){resetTransferDraft();guideTap(k);mode=transferReturnMode;transferReturnMode='conquest';}else if(mode==='move'){mode='conquest';selected=0;pendingTarget=null;attackingAlly=false;if(guide==='border_hint'){guide='off';guideTarget=0;}}else if(['battle','passage'].includes(mode)){mode='move';selected=0;pendingTarget=null;attackingAlly=false;}else if(mode==='castle_pick'){mode='army';selected=0;selectedCastle=null;}else{if(mode==='read')selected=0;mode='orders';}return;}
   if(k==='read'){mode='read';selected=0;return;}if(k==='conquest'){guideTap(k);mode='conquest';return;}if(k==='army'){clearQty();mode='army';return;}if(k==='end'){state.event('turn_passed',state.human,state.lords[state.human].campaign_province);finishTurn('Thy lord passed this month.');return;}if(k==='history'){historyScroll=0;mode='history';return;}if(k==='accounts'){mode='accounts';return;}

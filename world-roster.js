@@ -260,6 +260,15 @@ export const SEA_BOAT_CENTER=Object.freeze([576,652]);
 export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[USA_HELPER]:USA_HELPER_RECORD,[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
 export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
+// Keep exactly one of each selectable leadership tier; Washington gets Excellent.
+export function choiceRanks(choices,kind){
+ const ranks=[...WORLD_RANKS];
+ if(kind==='united-states'){
+   const i=choices.indexOf('George Washington');
+   if(i>=0)[ranks[i],ranks[3]]=[ranks[3],ranks[i]];
+ }
+ return Object.fromEntries(choices.map((n,i)=>[n,ranks[i]]));
+}
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
 export function worldChoices(rng,kind='known-world'){return rng.shuffle([...(kind==='england-custom'?ENGLAND_NAMES:kind==='united-states'?USA_PATRIOTS:HISTORICAL_NAMES)]).slice(0,4);}
@@ -359,7 +368,7 @@ export function prepareUSA(map,choices,selected,rng,saxon,norman,enemyRanks,diff
  // Six starting commanders: Arnold is always an independent AI Patriot.
  const allies=[ARNOLD,...rng.shuffle(choices.filter(n=>n!==human)).slice(0,allyCount-1)];
  const enemies=rng.shuffle([...USA_LOYALISTS]).slice(0,5-allyCount);
- const ranks=Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
+ const ranks=choiceRanks(choices,'united-states');
  ranks[ARNOLD]='Strong';
  const eRanks=rng.shuffle([...enemyRanks]).slice(0,enemies.length);
  enemies.forEach((n,i)=>ranks[n]=eRanks[i]);

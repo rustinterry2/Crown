@@ -382,7 +382,9 @@ export class CrownState{
   possiblyRivalry(){if(this.norman_rivalry_emerged||this.turn<8)return '';let remain=this.ids.filter(id=>{let o=this.provinces[id].owner;return o&&this.lords[o].faction==='Saxon';}).length;if(remain>2||this.rng.random()>=.12)return '';let n=Object.keys(this.lords).filter(l=>this.lords[l].alive&&this.lords[l].faction==='Norman');if(n.length<2)return '';let [a,b]=this.rng.sample(n,2);this.norman_rivalry_emerged=true;this.declareWar(a,b);return `${SHORT[a]} and ${SHORT[b]} became bitter Norman rivals.`;}
   maidenUnion(ally){
     let l=this.human,p=this.lords[l],friend=this.lords[ally];
-    if(this.maiden_rescue_done||(this.world?.kind==='united-states'&&ally==='Benedict Arnold')||!friend?.alive||friend.faction!=='Saxon')throw Error('This rescue is not available');
+    const republic=this.world?.kind==='united-states';
+    if(republic&&!this.maidenCandidates().includes(ally))throw Error('This union is not available');
+    if(this.maiden_rescue_done||!friend?.alive||friend.faction!=='Saxon')throw Error('This rescue is not available');
     const owned=this.ids.filter(id=>this.provinces[id].owner===ally),home=friend.home_province;
     // Remove all inherited forces, including garrisons and siege equipment at
     // other castles. Existing buildings and the player's own troops stay intact.
@@ -390,10 +392,11 @@ export class CrownState{
     const fort=this.provinces[home];fort.home_castle=true;fort.secondary_castle=false;fort.castle_garrison=30;fort.castle_equipment={knights:0,catapults:0};
     const goldRaid=this.world?.kind==='known-world';
     const trial=this.world?.kind==='england-custom';
-    if(!goldRaid&&!trial){p.spouse=this.lady;p.spouse_ally=ally;}
+    if(!goldRaid&&!trial&&!republic){p.spouse=this.lady;p.spouse_ally=ally;}
     friend.alive=false;friend.home_army=EMPTY();friend.campaign_army=EMPTY();friend.campaign_province=home;this.maiden_rescue_done=true;
     if(goldRaid)this.event('gold_raid_union',l,home,{ally,enemy:this.world.goldRaid?.enemy,territories:owned.length,garrison_added:30});
     else if(trial)this.event('trial_union',l,home,{ally,territories:owned.length,garrison_added:30});
+    else if(republic)this.event('perpetual_union',l,home,{ally,territories:owned.length,garrison_added:30});
     else this.event('maiden_union',l,home,{ally,lady:p.spouse,territories:owned.length,garrison_added:30});
     this.checkEnd();return owned.length;
   }
