@@ -1,8 +1,8 @@
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=trial-by-combat-v1';
-import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=scots-fort-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,ARNOLD,ARNOLD_LOYALIST_ASSET,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=revolution-roster-v1';
+import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=revolution-roster-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-v5';
-import {CrownState,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=trial-by-combat-v1';
+import {CrownState,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=revolution-roster-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -43,7 +43,7 @@ function setupIdentity(){return campaignConfig(options.map==='upload'?(acceptedU
 function displayCopy(value){if(['setup','splash','map_gallery','upload_preview'].includes(mode))return String(value);
  let s=campaignText(value,activeIdentity);if(!state?.world)return s;
  const name=state.world.benefactor,short=HISTORICAL_ROSTER[name].short;
- if(state.world.kind==='united-states')s=s.replace(/\bPatriot lords\b/gi,'Patriots').replace(/\bRenegade lords\b/gi,'Renegades').replace(/\bPatriot lord\b/gi,'Patriot').replace(/\bRenegade lord\b/gi,'Renegade').replace(/\bSovereigns\b/g,'Patriots').replace(/\bImperialists\b/g,'Renegades').replace(/\bMy lord\b/gi,'My leader').replace(/\bThy lord\b/gi,'Thy leader');
+ if(state.world.kind==='united-states')s=s.replace(/\bPatriot lords\b/gi,'Patriots').replace(/\bLoyalist lords\b/gi,'Loyalists').replace(/\bPatriot lord\b/gi,'Patriot').replace(/\bLoyalist lord\b/gi,'Loyalist').replace(/\bSovereigns\b/g,'Patriots').replace(/\bImperialists\b/g,'Loyalists').replace(/\bMy lord\b/gi,'My leader').replace(/\bThy lord\b/gi,'Thy leader');
  if(state.world.kind==='england-custom')s=s.replace(/\bRoyalist lords\b/gi,'Royalists').replace(/\bUsurper lords\b/gi,'Usurpers').replace(/\bRoyalist lord\b/gi,'Royalist').replace(/\bUsurper lord\b/gi,'Usurper').replace(/\bSovereigns\b/g,'Royalists').replace(/\bImperialists\b/g,'Usurpers');
  return s.replace(/\bRobin Hood\b/g,name).replace(/\bRobin\b/g,short).replace(/\bSovereign lords\b/gi,'Sovereigns').replace(/\bImperialist lords\b/gi,'Imperialists').replace(/\bSovereign lord\b/gi,'Sovereign').replace(/\bImperialist lord\b/gi,'Imperialist').replace(/\bMy lord\b/gi,'My sovereign').replace(/\bThy lord\b/gi,'Thy sovereign').replace(/\bLords\b/g,'Rulers').replace(/\blords\b/g,'rulers').replace(/\bLord\b/g,'Ruler').replace(/\blord\b/g,'ruler').replace(/\bSeek his help\b/g,'Seek aid').replace(/\bMy men\b/g,'My forces');
 }
@@ -144,7 +144,7 @@ function portraitPath(l){
   if(originalSaxonPortrait(l))return img['amiga_'+SHORT[l].toLowerCase()+'.png'];
   if(l==='Robin Hood'&&state?.world)l=state.world.benefactor;
   if(HISTORICAL_ROSTER[l]){
-    const asset=HISTORICAL_ROSTER[l].asset;if(img[asset])return img[asset];
+    const asset=l===ARNOLD&&state?.world?.kind==='united-states'&&state.lords[l]?.faction==='Norman'?ARNOLD_LOYALIST_ASSET:HISTORICAL_ROSTER[l].asset;if(img[asset])return img[asset];
     const key='fallback:'+l;if(!img[key]){const p=document.createElement('canvas');p.width=300;p.height=400;const ctx=p.getContext('2d');ctx.fillStyle='#302722';ctx.fillRect(0,0,300,400);ctx.fillStyle='#947349';ctx.beginPath();ctx.arc(150,105,57,0,2*Math.PI);ctx.fill();ctx.beginPath();ctx.ellipse(150,275,115,112,0,2*Math.PI);ctx.fill();ctx.fillStyle='#e4bb81';ctx.font='bold 22px Georgia';ctx.textAlign='center';ctx.fillText(HISTORICAL_ROSTER[l].short,150,370,280);img[key]=p;}return img[key];
   }
   // Story characters have dedicated artwork; never silently substitute Robin.
@@ -969,7 +969,7 @@ function characterDetails(game,lord){
  if(union)rows.push(['Joined forces with',union.ally]);
  if(own)rows.push(['Treasury',p.treasury+' gold'],['Monthly income',game.income(lord)+' gold'],
    ['Field army',SUMMARY(p.campaign_army)],['Stronghold garrison',SUMMARY(p.home_army)]);
- return {subtitle:(game.world?.kind==='united-states'?(p.faction==='Saxon'?'Patriot':'Renegade'):game.world?.kind==='england-custom'?(p.faction==='Saxon'?'Royalist':'Usurper'):p.faction+' Lord')+' of '+T[p.home_province][0],flavor:game.world?HISTORICAL_ROSTER[lord].flavor:CHARACTER_FLAVOR[lord],rows};
+ return {subtitle:(game.world?.kind==='united-states'?(p.faction==='Saxon'?'Patriot':'Loyalist'):game.world?.kind==='england-custom'?(p.faction==='Saxon'?'Royalist':'Usurper'):p.faction+' Lord')+' of '+T[p.home_province][0],flavor:game.world?HISTORICAL_ROSTER[lord].flavor:CHARACTER_FLAVOR[lord],rows};
 }
 function profileFit(value,x,y,style,max,ink=INK,align='center'){
  const s=String(value),scale=Math.min(1,max/Math.max(1,width(s,style)));
@@ -1525,7 +1525,7 @@ function chooseCampaignLady(){
   try{localStorage.setItem(LADY_BAG_KEY,JSON.stringify(ladyBag));}catch(_){}
   return lady;
 }
-function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
+function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
   assignCampaignNames();if(world)activeIdentity={...activeIdentity,forest:world.forest};state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:world?null:chooseCampaignLady(),world});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}

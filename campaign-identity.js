@@ -767,7 +767,7 @@ const configs={
     "name": "The United States",
     "land": "the United States",
     "friend": "Patriot",
-    "foe": "Renegade",
+    "foe": "Loyalist",
     "forest": "The Wilderness",
     "pool": [
       {

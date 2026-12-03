@@ -100,94 +100,114 @@ export const ENGLAND_ROSTER=Object.freeze({
     "flavor": "A Tudor queen whose long reign became an age of exploration and achievement."
   }
 });
+// American Revolution: immutable initial allegiances; Arnold is AI-only.
+export const ARNOLD='Benedict Arnold';
+export const ARNOLD_LOYALIST_ASSET='rev_arnold_loyalist.webp';
 export const USA_ROSTER=Object.freeze({
   "George Washington": {
     "short": "Washington",
     "gender": "male",
-    "asset": "usa_washington.webp",
+    "asset": "rev_washington.webp",
     "reputation": "Steadfast",
-    "flavor": "Commander of the Continental Army and first president of the United States."
+    "flavor": "Commander of the Continental Army.",
+    "faction": "Patriot"
   },
-  "Abraham Lincoln": {
-    "short": "Lincoln",
+  "Benjamin Franklin": {
+    "short": "Franklin",
     "gender": "male",
-    "asset": "usa_lincoln.webp",
-    "reputation": "Resolute",
-    "flavor": "President who led the Union through the Civil War."
+    "asset": "rev_franklin.webp",
+    "reputation": "Diplomatic",
+    "flavor": "Statesman, inventor and diplomat who helped secure French support.",
+    "faction": "Patriot"
   },
-  "Davy Crockett": {
-    "short": "Crockett",
+  "Alexander Hamilton": {
+    "short": "Hamilton",
     "gender": "male",
-    "asset": "usa_crockett.webp",
-    "reputation": "Adventurous",
-    "flavor": "Frontiersman, soldier and Tennessee congressman."
+    "asset": "rev_hamilton.webp",
+    "reputation": "Resourceful",
+    "flavor": "Continental officer and advocate for a stronger union.",
+    "faction": "Patriot"
   },
   "James Armistead Lafayette": {
     "short": "Lafayette",
     "gender": "male",
-    "asset": "usa_lafayette.webp",
+    "asset": "rev_lafayette.webp",
     "reputation": "Resourceful",
-    "flavor": "Intelligence agent whose work helped the American Revolution."
+    "flavor": "Intelligence agent whose work aided the American Revolution.",
+    "faction": "Patriot"
   },
-  "Sitting Bull": {
-    "short": "Sitting Bull",
-    "gender": "male",
-    "asset": "usa_sitting_bull.webp",
-    "reputation": "Indomitable",
-    "flavor": "Hunkpapa Lakota leader who resisted the dispossession of his people."
-  },
-  "Geronimo": {
-    "short": "Geronimo",
-    "gender": "male",
-    "asset": "usa_geronimo.webp",
-    "reputation": "Defiant",
-    "flavor": "Chiricahua Apache leader renowned for his resistance."
-  },
-  "Penelope Stout": {
-    "short": "Penelope Stout",
+  "Abigail Adams": {
+    "short": "Abigail Adams",
     "gender": "female",
-    "asset": "usa_penelope_stout.webp",
-    "reputation": "Resilient",
-    "flavor": "Early New Jersey settler remembered for her extraordinary survival."
+    "asset": "rev_adams.webp",
+    "reputation": "Resolute",
+    "flavor": "Advocate for independence and an influential political correspondent.",
+    "faction": "Patriot"
   },
-  "Harriet Tubman": {
-    "short": "Tubman",
+  "Deborah Sampson": {
+    "short": "Sampson",
     "gender": "female",
-    "asset": "usa_tubman.webp",
+    "asset": "rev_sampson.webp",
     "reputation": "Fearless",
-    "flavor": "Abolitionist, Underground Railroad conductor and Union scout."
+    "flavor": "Soldier who served in the Continental Army disguised as a man.",
+    "faction": "Patriot"
   },
-  "Annie Oakley": {
-    "short": "Annie Oakley",
-    "gender": "female",
-    "asset": "usa_oakley.webp",
-    "reputation": "Unerring",
-    "flavor": "Celebrated sharpshooter and performer of the American frontier."
+  "Benedict Arnold": {
+    "short": "Arnold",
+    "gender": "male",
+    "asset": "rev_arnold_patriot.webp",
+    "reputation": "Bold",
+    "flavor": "A talented Continental commander whose allegiance will be tested.",
+    "faction": "Patriot"
   },
-  "Sacagawea": {
-    "short": "Sacagawea",
-    "gender": "female",
-    "asset": "usa_sacagawea.webp",
-    "reputation": "Intrepid",
-    "flavor": "Shoshone interpreter who assisted the Lewis and Clark expedition."
+  "Thomas Hutchinson": {
+    "short": "Hutchinson",
+    "gender": "male",
+    "asset": "rev_hutchinson.webp",
+    "reputation": "Resolute",
+    "flavor": "Royal governor of Massachusetts and defender of British authority.",
+    "faction": "Loyalist"
   },
-  "Lozen": {
-    "short": "Lozen",
-    "gender": "female",
-    "asset": "usa_lozen.webp",
-    "reputation": "Elusive",
-    "flavor": "Chihenne Apache warrior and military strategist."
-  },
-  "Nancy Ward (Nanyehi)": {
-    "short": "Nancy Ward",
-    "gender": "female",
-    "asset": "usa_nancy_ward.webp",
+  "Joseph Galloway": {
+    "short": "Galloway",
+    "gender": "male",
+    "asset": "rev_galloway.webp",
     "reputation": "Diplomatic",
-    "flavor": "Cherokee Beloved Woman and influential advocate for peace."
+    "flavor": "Colonial politician who supported reconciliation with Britain and later the Crown.",
+    "faction": "Loyalist"
+  },
+  "John Butler": {
+    "short": "Butler",
+    "gender": "male",
+    "asset": "rev_butler.webp",
+    "reputation": "Formidable",
+    "flavor": "Commander of a Loyalist ranger regiment.",
+    "faction": "Loyalist"
+  },
+  "Peggy Shippen": {
+    "short": "Peggy Shippen",
+    "gender": "female",
+    "asset": "rev_shippen.webp",
+    "reputation": "Resourceful",
+    "flavor": "Philadelphia Loyalist who helped facilitate Arnold's secret dealings.",
+    "faction": "Loyalist"
+  },
+  "Molly Brant": {
+    "short": "Molly Brant",
+    "gender": "female",
+    "asset": "rev_brant.webp",
+    "reputation": "Diplomatic",
+    "flavor": "Mohawk leader and diplomat who supported the British alliance.",
+    "faction": "Loyalist"
   }
 });
 export const USA_NAMES=Object.keys(USA_ROSTER);
-export const USA_ASSETS=Object.values(USA_ROSTER).map(p=>p.asset);
+export const USA_PATRIOTS=Object.freeze(USA_NAMES.filter(n=>USA_ROSTER[n].faction==='Patriot'&&n!==ARNOLD));
+export const USA_LOYALISTS=Object.freeze(USA_NAMES.filter(n=>USA_ROSTER[n].faction==='Loyalist'));
+// Temporary wilderness helper until the Oneida encounter replaces it.
+const USA_HELPER='Sacagawea';
+const USA_HELPER_RECORD=Object.freeze({short:'Sacagawea',gender:'female',asset:'usa_sacagawea.webp',reputation:'Intrepid',flavor:'Wilderness ally in this fictional campaign.'});
+export const USA_ASSETS=[...Object.values(USA_ROSTER).map(p=>p.asset),ARNOLD_LOYALIST_ASSET,USA_HELPER_RECORD.asset];
 export const ENGLAND_NAMES=Object.keys(ENGLAND_ROSTER);
 // Non-playable collective, excluded from every character draw.
 export const SEA_PEOPLE='The Sea People';
@@ -217,12 +237,12 @@ export function scotsFortCenter(map){
  return best?.point||[608,196];
 }
 export const SEA_BOAT_CENTER=Object.freeze([576,652]);
-export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
+export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[USA_HELPER]:USA_HELPER_RECORD,[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
 export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
-export function worldChoices(rng,kind='known-world'){return rng.shuffle([...(kind==='england-custom'?ENGLAND_NAMES:kind==='united-states'?USA_NAMES:HISTORICAL_NAMES)]).slice(0,4);}
+export function worldChoices(rng,kind='known-world'){return rng.shuffle([...(kind==='england-custom'?ENGLAND_NAMES:kind==='united-states'?USA_PATRIOTS:HISTORICAL_NAMES)]).slice(0,4);}
 function cloneMap(map){return {...map,cells:[...map.cells],neighbors:Object.fromEntries(Object.entries(map.neighbors).map(([k,v])=>[k,[...v]])),castles:Object.fromEntries(Object.entries(map.castles).map(([k,v])=>[k,[...v]])),horses:Object.fromEntries(Object.entries(map.horses).map(([k,v])=>[k,[...v]])),forest:[...map.forest]};}
 // Reverse the same normalized land bounds used by the Known World atlas.
 function projection(map){
@@ -293,7 +313,7 @@ export function goldRaidTarget(game,ally){
  return foes.length?{ally,enemy:foes[0],targetHome:game.lords[foes[0]].home_province}:null;
 }
 export function royalRescue(game,allies,rng){
- if(!game.world||game.world.kind!=='united-states'||!allies.length)return null;
+ if(!game.world||game.world.kind!=='united-states'||!game.world.rescuePool?.length||!allies.length)return null;
  const foes=Object.keys(game.lords).filter(n=>game.lords[n].alive&&game.lords[n].faction==='Norman');
  if(!foes.length)return null;
  if(['england-custom','united-states'].includes(game.world.kind)){
@@ -311,7 +331,23 @@ export function englandRescueCompatible(human,name){
  return ENGLAND_ROSTER[human]?.gender!==ENGLAND_ROSTER[name]?.gender&&!ENGLAND_KIN.some(pair=>pair.includes(human)&&pair.includes(name));
 }
 export function prepareEngland(map,choices,selected,rng,saxon,norman,enemyRanks){return prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,'england-custom');}
-export function prepareUSA(map,choices,selected,rng,saxon,norman,enemyRanks){return prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,'united-states');}
+export function prepareUSA(map,choices,selected,rng,saxon,norman,enemyRanks,difficulty='easy'){
+ if(choices.length!==4||new Set(choices).size!==4||choices.some(n=>!USA_PATRIOTS.includes(n)))throw Error('Invalid Patriot choices');
+ const human=choices.includes(selected)?selected:rng.choice(choices);
+ const allyCount={easy:3,medium:2,hard:1}[difficulty];
+ if(!allyCount)throw Error('Invalid difficulty');
+ // Six starting commanders: Arnold is always an independent AI Patriot.
+ const allies=[ARNOLD,...rng.shuffle(choices.filter(n=>n!==human)).slice(0,allyCount-1)];
+ const enemies=rng.shuffle([...USA_LOYALISTS]).slice(0,5-allyCount);
+ const ranks=Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
+ ranks[ARNOLD]='Strong';
+ const eRanks=rng.shuffle([...enemyRanks]).slice(0,enemies.length);
+ enemies.forEach((n,i)=>ranks[n]=eRanks[i]);
+ const homes=[...saxon,...norman],shuffled=rng.shuffle([...homes]);
+ const permutation=Object.fromEntries(shuffled.map((id,i)=>[id,homes[i]]));
+ const mapped=relabelHomes(map,permutation);
+ return {map:mapped,world:{kind:'united-states',human,allies,enemies,ranks,benefactor:USA_HELPER,forest:'The Wilderness',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,USA_ROSTER[n].short]))}};
+}
 function prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,kind){
  const american=kind==='united-states',roster=american?USA_ROSTER:ENGLAND_ROSTER,names=Object.keys(roster);
  const compatible=(a,b)=>american?roster[a].gender!==roster[b].gender:englandRescueCompatible(a,b);

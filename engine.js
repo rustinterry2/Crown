@@ -145,21 +145,32 @@ export class CrownState{
     if(world)Object.assign(SHORT,world.shorts);
     let sax=world?[...SAXON]:this.rng.shuffle([...SAXON]);const others=world?[...world.allies]:this.rng.sample(SAXONS.filter(x=>x!==this.human),2);
     let normans=world?[...world.enemies]:this.rng.sample(NORMANS,3);
-    const assignments={};[this.human,...others].forEach((x,i)=>assignments[sax[i]]=x);normans.forEach((x,i)=>assignments[NORMAN[i]]=x);
+    const revolution=world?.kind==='united-states';
+    const assignments={};
+    if(revolution){
+      const homes=[...SAXON,...NORMAN],patriots=[this.human,...others];
+      if(patriots.length+normans.length!==homes.length||new Set([...patriots,...normans]).size!==homes.length)throw Error('Invalid American Revolution roster');
+      [...patriots,...normans].forEach((n,i)=>assignments[homes[i]]=n);
+    }else{[this.human,...others].forEach((x,i)=>assignments[sax[i]]=x);normans.forEach((x,i)=>assignments[NORMAN[i]]=x);}
     this.provinces={};this.lords={};this.ledger=[];this.turn=0;this.month=10;this.year=world?1:1199;
     for(let pid of this.ids){let lord=assignments[pid]||null,home=Boolean(lord);
       this.provinces[pid]={owner:lord,initial_vassals:T[pid][2],vassals_claimed:home||T[pid][2]===0,home_castle:home,secondary_castle:false,castle_garrison:0,castle_equipment:{knights:0,catapults:0}};
-      if(lord) this.lords[lord]={faction:SAXON.includes(pid)?'Saxon':'Norman',home_province:pid,treasury:11,home_army:{soldiers:20,knights:0,catapults:0},campaign_army:EMPTY(),campaign_province:pid,alive:true,robin_uses_remaining:3,leadership_tier:world?world.ranks[lord]:START_RANK[lord],spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};
+      if(lord) this.lords[lord]={faction:(revolution?!normans.includes(lord):SAXON.includes(pid))?'Saxon':'Norman',home_province:pid,treasury:11,home_army:{soldiers:20,knights:0,catapults:0},campaign_army:EMPTY(),campaign_province:pid,alive:true,robin_uses_remaining:3,leadership_tier:world?world.ranks[lord]:START_RANK[lord],spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};
     }
-    this.convertedLords=this.rng.sample(others,{easy:0,medium:1,hard:2}[difficulty]);
+    this.convertedLords=revolution?[]:this.rng.sample(others,{easy:0,medium:1,hard:2}[difficulty]);
     this.convertedLords.forEach(n=>this.lords[n].faction='Norman');
     // Reserve policy follows current faction, including converted Saxons.
     for(const p of Object.values(this.lords))if(p.faction==='Norman')p.home_army.soldiers+=20;
     this.norman_home_ids=CASTLES.filter(p=>this.lords[assignments[p]].faction==='Norman');
     this.maiden_rescue_done=difficulty==='hard';this.robin_pending=false;this.tournament_pending=false;this.tournament_held=false;this.outcome=null;this.last_result='';this.last_taxes={};this.last_battle_target=0;this.hostilities=[];this.ai_goals={};this.norman_rivalry_emerged=false;
     this.colors={[this.human]:[132,172,255]};
-    sax.slice(1).forEach((pid,i)=>this.colors[assignments[pid]]=[[84,91,191],[33,39,140]][i]);NORMAN.forEach(pid=>this.colors[assignments[pid]]=COLORS[pid]);
-    this.convertedLords.forEach((l,i)=>this.colors[l]=[[190,80,83],[179,67,111]][i]);
+    if(revolution){
+      const blue=[[84,91,191],[33,39,140],[61,127,162]],red=[[227,157,100],[216,67,83],[126,43,51],[179,67,111]];
+      others.forEach((n,i)=>this.colors[n]=blue[i]);normans.forEach((n,i)=>this.colors[n]=red[i]);
+    }else{
+      sax.slice(1).forEach((pid,i)=>this.colors[assignments[pid]]=[[84,91,191],[33,39,140]][i]);NORMAN.forEach(pid=>this.colors[assignments[pid]]=COLORS[pid]);
+      this.convertedLords.forEach((l,i)=>this.colors[l]=[[190,80,83],[179,67,111]][i]);
+    }
     // Independent seeded stream: assignments do not change map, combat or event RNG.
     const profileRng=new Rng((this.seed^0xa19f43d7)>>>0);
     this.ai_profiles={};
@@ -174,7 +185,7 @@ export class CrownState{
   territoryCount(l){return this.ids.filter(id=>this.provinces[id].owner===l).length;}
   maidenCandidates(){
     if(this.turn<MAIDEN_MIN_TURN||this.maiden_rescue_done||this.lords[this.human].spouse)return [];
-    const candidates=Object.keys(this.lords).filter(l=>l!==this.human&&this.lords[l].alive&&this.lords[l].faction==='Saxon'&&this.friendly(this.human,l)&&this.territoryCount(l)===2);
+    const candidates=Object.keys(this.lords).filter(l=>l!==this.human&&!(this.world?.kind==='united-states'&&l==='Benedict Arnold')&&this.lords[l].alive&&this.lords[l].faction==='Saxon'&&this.friendly(this.human,l)&&this.territoryCount(l)===2);
     candidates.sort((a,b)=>this.lords[a].treasury-this.lords[b].treasury||a.localeCompare(b));
     return candidates;
   }
@@ -371,7 +382,7 @@ export class CrownState{
   possiblyRivalry(){if(this.norman_rivalry_emerged||this.turn<8)return '';let remain=this.ids.filter(id=>{let o=this.provinces[id].owner;return o&&this.lords[o].faction==='Saxon';}).length;if(remain>2||this.rng.random()>=.12)return '';let n=Object.keys(this.lords).filter(l=>this.lords[l].alive&&this.lords[l].faction==='Norman');if(n.length<2)return '';let [a,b]=this.rng.sample(n,2);this.norman_rivalry_emerged=true;this.declareWar(a,b);return `${SHORT[a]} and ${SHORT[b]} became bitter Norman rivals.`;}
   maidenUnion(ally){
     let l=this.human,p=this.lords[l],friend=this.lords[ally];
-    if(this.maiden_rescue_done||!friend?.alive||friend.faction!=='Saxon')throw Error('This rescue is not available');
+    if(this.maiden_rescue_done||(this.world?.kind==='united-states'&&ally==='Benedict Arnold')||!friend?.alive||friend.faction!=='Saxon')throw Error('This rescue is not available');
     const owned=this.ids.filter(id=>this.provinces[id].owner===ally),home=friend.home_province;
     // Remove all inherited forces, including garrisons and siege equipment at
     // other castles. Existing buildings and the player's own troops stay intact.
