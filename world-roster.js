@@ -101,12 +101,112 @@ export const ENGLAND_ROSTER=Object.freeze({
   }
 });
 export const ENGLAND_NAMES=Object.keys(ENGLAND_ROSTER);
-export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER});
+export const USA_ROSTER=Object.freeze({
+  "George Washington": {
+    "short": "Washington",
+    "gender": "male",
+    "asset": "usa_washington.webp",
+    "reputation": "Honorable",
+    "flavor": "Revolutionary general and the first president of the United States.",
+    "forest": "Potomac Woods"
+  },
+  "Abraham Lincoln": {
+    "short": "Lincoln",
+    "gender": "male",
+    "asset": "usa_lincoln.webp",
+    "reputation": "Steadfast",
+    "flavor": "Civil War president who preserved the Union and advanced emancipation.",
+    "forest": "Sangamon Woods"
+  },
+  "Davy Crockett": {
+    "short": "Crockett",
+    "gender": "male",
+    "asset": "usa_crockett.webp",
+    "reputation": "Daring",
+    "flavor": "Frontiersman, congressman and defender of the Alamo.",
+    "forest": "Appalachian Wilderness"
+  },
+  "James Armistead Lafayette": {
+    "short": "Lafayette",
+    "gender": "male",
+    "asset": "usa_lafayette.webp",
+    "reputation": "Resourceful",
+    "flavor": "An enslaved Virginian whose intelligence work aided the American Revolution, later granted freedom.",
+    "forest": "James River Woods"
+  },
+  "Sitting Bull": {
+    "short": "Sitting Bull",
+    "gender": "male",
+    "asset": "usa_sitting_bull.webp",
+    "reputation": "Indomitable",
+    "flavor": "Hunkpapa Lakota leader and symbol of resistance to dispossession.",
+    "forest": "Black Hills"
+  },
+  "Geronimo": {
+    "short": "Geronimo",
+    "gender": "male",
+    "asset": "usa_geronimo.webp",
+    "reputation": "Relentless",
+    "flavor": "Chiricahua Apache leader renowned for his resistance campaigns.",
+    "forest": "Sierra Wilderness"
+  },
+  "Penelope Stout": {
+    "short": "Stout",
+    "gender": "female",
+    "asset": "usa_stout.webp",
+    "reputation": "Resilient",
+    "flavor": "An early New Jersey settler remembered in tradition for her remarkable survival.",
+    "forest": "Monmouth Woods"
+  },
+  "Harriet Tubman": {
+    "short": "Tubman",
+    "gender": "female",
+    "asset": "usa_tubman.webp",
+    "reputation": "Fearless",
+    "flavor": "Abolitionist, Underground Railroad conductor and Union military scout.",
+    "forest": "Chesapeake Marshes"
+  },
+  "Annie Oakley": {
+    "short": "Oakley",
+    "gender": "female",
+    "asset": "usa_oakley.webp",
+    "reputation": "Peerless",
+    "flavor": "Celebrated American sharpshooter and international performer.",
+    "forest": "Darke County Woods"
+  },
+  "Sacagawea": {
+    "short": "Sacagawea",
+    "gender": "female",
+    "asset": "usa_sacagawea.webp",
+    "reputation": "Adventurous",
+    "flavor": "Shoshone interpreter who contributed to the Lewis and Clark expedition.",
+    "forest": "Rocky Mountain Wilderness"
+  },
+  "Lozen": {
+    "short": "Lozen",
+    "gender": "female",
+    "asset": "usa_lozen.webp",
+    "reputation": "Valiant",
+    "flavor": "Chiricahua Apache warrior and strategist who fought alongside her people.",
+    "forest": "Apache Highlands"
+  },
+  "Nancy Ward": {
+    "short": "Nancy Ward",
+    "gender": "female",
+    "asset": "usa_ward.webp",
+    "reputation": "Resolute",
+    "flavor": "Cherokee warrior and diplomat honored as a Beloved Woman.",
+    "forest": "Cherokee Woodlands"
+  }
+});
+export const USA_NAMES=Object.keys(USA_ROSTER);
+export const USA_ASSETS=Object.values(USA_ROSTER).map(p=>p.asset);
+export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER});
 export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
-export function worldChoices(rng,kind='known-world'){return rng.shuffle([...(kind==='england-custom'?ENGLAND_NAMES:HISTORICAL_NAMES)]).slice(0,4);}
+export function worldChoices(rng,kind='known-world'){return rng.shuffle([...(kind==='england-custom'?ENGLAND_NAMES:kind==='united-states'?USA_NAMES:HISTORICAL_NAMES)]).slice(0,4);}
 function cloneMap(map){return {...map,cells:[...map.cells],neighbors:Object.fromEntries(Object.entries(map.neighbors).map(([k,v])=>[k,[...v]])),castles:Object.fromEntries(Object.entries(map.castles).map(([k,v])=>[k,[...v]])),horses:Object.fromEntries(Object.entries(map.horses).map(([k,v])=>[k,[...v]])),forest:[...map.forest]};}
 // Reverse the same normalized land bounds used by the Known World atlas.
 function projection(map){
@@ -171,8 +271,8 @@ export function royalRescue(game,allies,rng){
  if(!game.world||!allies.length)return null;
  const foes=Object.keys(game.lords).filter(n=>game.lords[n].alive&&game.lords[n].faction==='Norman');
  if(!foes.length)return null;
- if(game.world.kind==='england-custom'){
-   const eligible=game.world.rescuePool.filter(n=>englandRescueCompatible(game.human,n));
+ if(game.world.kind==='england-custom'||game.world.kind==='united-states'){
+   const eligible=game.world.rescuePool.filter(n=>game.world.kind==='united-states'?USA_ROSTER[n]?.gender!==USA_ROSTER[game.human]?.gender:englandRescueCompatible(game.human,n));
    if(!eligible.length)return null;
    return {name:rng.choice(eligible),ally:rng.choice(allies),captiveHome:game.lords[rng.choice(foes)].home_province};
  }
@@ -194,16 +294,22 @@ export function englandRescueCompatible(human,name){
  return ENGLAND_ROSTER[human]?.gender!==ENGLAND_ROSTER[name]?.gender&&!ENGLAND_KIN.some(pair=>pair.includes(human)&&pair.includes(name));
 }
 export function prepareEngland(map,choices,selected,rng,saxon,norman,enemyRanks){
- if(choices.length!==4||new Set(choices).size!==4||choices.some(n=>!ENGLAND_ROSTER[n]))throw Error('Invalid custom England choices');
+ return prepareRandomHistorical(map,choices,selected,rng,saxon,norman,enemyRanks,'england-custom',ENGLAND_ROSTER,ENGLAND_NAMES,englandRescueCompatible);
+}
+export function prepareUSA(map,choices,selected,rng,saxon,norman,enemyRanks){
+ return prepareRandomHistorical(map,choices,selected,rng,saxon,norman,enemyRanks,'united-states',USA_ROSTER,USA_NAMES,(h,n)=>USA_ROSTER[h].gender!==USA_ROSTER[n].gender);
+}
+function prepareRandomHistorical(map,choices,selected,rng,saxon,norman,enemyRanks,kind,roster,names,compatible){
+ if(choices.length!==4||new Set(choices).size!==4||choices.some(n=>!roster[n]))throw Error('Invalid historical choices');
  const human=choices.includes(selected)?selected:rng.choice(choices);
  let allies,enemies,unused,rescueCandidates;
  // Reserve a valid opposite-gender character without biasing the human draw.
  for(let attempt=0;attempt<200;attempt++){
    allies=rng.shuffle(choices.filter(n=>n!==human)).slice(0,2);
-   enemies=rng.shuffle(ENGLAND_NAMES.filter(n=>!choices.includes(n))).slice(0,3);
+   enemies=rng.shuffle(names.filter(n=>!choices.includes(n))).slice(0,3);
    const active=[human,...allies,...enemies];
-   unused=ENGLAND_NAMES.filter(n=>!active.includes(n));
-   rescueCandidates=unused.filter(n=>englandRescueCompatible(human,n));
+   unused=names.filter(n=>!active.includes(n));
+   rescueCandidates=unused.filter(n=>compatible(human,n));
    if(rescueCandidates.length)break;
  }
  if(!rescueCandidates.length)throw Error('No eligible royal rescue character');
@@ -214,5 +320,5 @@ export function prepareEngland(map,choices,selected,rng,saxon,norman,enemyRanks)
  const homes=[...saxon,...norman],shuffled=rng.shuffle([...homes]);
  const permutation=Object.fromEntries(shuffled.map((id,i)=>[id,homes[i]]));
  const mapped=relabelHomes(map,permutation);
- return {map:mapped,world:{kind:'england-custom',human,allies,enemies,ranks,benefactor,rescuePool,forest:'Greenwood Forest',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,ENGLAND_ROSTER[n].short]))}};
+ return {map:mapped,world:{kind,human,allies,enemies,ranks,benefactor,rescuePool,forest:kind==='united-states'?'The Wilderness':'Greenwood Forest',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,roster[n].short]))}};
 }
