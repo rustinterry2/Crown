@@ -293,7 +293,7 @@ export function goldRaidTarget(game,ally){
  return foes.length?{ally,enemy:foes[0],targetHome:game.lords[foes[0]].home_province}:null;
 }
 export function royalRescue(game,allies,rng){
- if(!game.world||game.world.kind==='known-world'||!allies.length)return null;
+ if(!game.world||game.world.kind!=='united-states'||!allies.length)return null;
  const foes=Object.keys(game.lords).filter(n=>game.lords[n].alive&&game.lords[n].faction==='Norman');
  if(!foes.length)return null;
  if(['england-custom','united-states'].includes(game.world.kind)){
@@ -325,9 +325,9 @@ function prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,kind
    const active=[human,...allies,...enemies];
    unused=names.filter(n=>!active.includes(n));
    rescueCandidates=unused.filter(n=>compatible(human,n));
-   if(rescueCandidates.length)break;
+   if(!american||rescueCandidates.length)break;
  }
- if(!rescueCandidates.length)throw Error('No eligible royal rescue character');
+ if(american&&!rescueCandidates.length)throw Error('No eligible royal rescue character');
  const benefactor=american?rng.choice(unused.filter(n=>rescueCandidates.some(other=>other!==n))):SCOTS;
  const rescuePool=rescueCandidates.filter(n=>n!==benefactor);
  const ranks=Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
@@ -336,5 +336,5 @@ function prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,kind
  const permutation=Object.fromEntries(shuffled.map((id,i)=>[id,homes[i]]));
  const mapped=relabelHomes(map,permutation);
  if(!american){mapped.fort=scotsFortCenter(mapped);delete mapped.forest;}
- return {map:mapped,world:{kind,human,allies,enemies,ranks,benefactor,rescuePool,forest:american?'The Wilderness':'Scottish Fort',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,roster[n].short]))}};
+ return {map:mapped,world:{kind,human,allies,enemies,ranks,benefactor,...(american?{rescuePool}:{}),forest:american?'The Wilderness':'Scottish Fort',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,roster[n].short]))}};
 }

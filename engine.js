@@ -378,9 +378,11 @@ export class CrownState{
     owned.forEach(id=>{const pr=this.provinces[id];pr.owner=l;pr.castle_garrison=0;pr.castle_equipment={knights:0,catapults:0};});
     const fort=this.provinces[home];fort.home_castle=true;fort.secondary_castle=false;fort.castle_garrison=30;fort.castle_equipment={knights:0,catapults:0};
     const goldRaid=this.world?.kind==='known-world';
-    if(!goldRaid){p.spouse=this.lady;p.spouse_ally=ally;}
+    const trial=this.world?.kind==='england-custom';
+    if(!goldRaid&&!trial){p.spouse=this.lady;p.spouse_ally=ally;}
     friend.alive=false;friend.home_army=EMPTY();friend.campaign_army=EMPTY();friend.campaign_province=home;this.maiden_rescue_done=true;
     if(goldRaid)this.event('gold_raid_union',l,home,{ally,enemy:this.world.goldRaid?.enemy,territories:owned.length,garrison_added:30});
+    else if(trial)this.event('trial_union',l,home,{ally,territories:owned.length,garrison_added:30});
     else this.event('maiden_union',l,home,{ally,lady:p.spouse,territories:owned.length,garrison_added:30});
     this.checkEnd();return owned.length;
   }
