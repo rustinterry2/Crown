@@ -13,10 +13,100 @@ export const HISTORICAL_ROSTER=Object.freeze({
  'Rani Lakshmibai':{short:'Lakshmibai',gender:'female',anchor:[164,131],forest:'Bundelkhand Forest',asset:'world_lakshmibai.webp',flavor:'Queen of Jhansi and leader in the Indian uprising of 1857.'},
  'Queen Liliuokalani':{short:'Liliuokalani',gender:'female',anchor:[18,131],forest:'Royal Koa Forest',asset:'world_liliuokalani.webp',flavor:'Hawaii’s last reigning monarch and advocate for her kingdom.'}
 });
+// Independent historical England roster; used only by the custom England map.
+export const ENGLAND_ROSTER=Object.freeze({
+  "Henry VIII": {
+    "short": "Henry VIII",
+    "gender": "male",
+    "asset": "england_henry.webp",
+    "reputation": "Commanding",
+    "flavor": "A commanding Tudor king whose reign transformed the English crown."
+  },
+  "Richard the Lionheart": {
+    "short": "Richard I",
+    "gender": "male",
+    "asset": "england_richard_lionheart.webp",
+    "reputation": "Valiant",
+    "flavor": "A renowned warrior king whose courage won fame on the crusades."
+  },
+  "Alfred the Great": {
+    "short": "Alfred",
+    "gender": "male",
+    "asset": "england_alfred.webp",
+    "reputation": "Resolute",
+    "flavor": "King of Wessex who resisted Viking conquest and fostered learning."
+  },
+  "William Marshal": {
+    "short": "Marshal",
+    "gender": "male",
+    "asset": "england_marshal.webp",
+    "reputation": "Chivalrous",
+    "flavor": "A celebrated knight, tournament champion and regent of England."
+  },
+  "Harold Godwinson": {
+    "short": "Harold",
+    "gender": "male",
+    "asset": "england_harold.webp",
+    "reputation": "Defiant",
+    "flavor": "The last crowned Anglo-Saxon king, who defended his realm against invasion."
+  },
+  "Richard III": {
+    "short": "Richard III",
+    "gender": "male",
+    "asset": "england_richard_iii.webp",
+    "reputation": "Calculating",
+    "flavor": "A Plantagenet king whose reign ended amid the Wars of the Roses."
+  },
+  "Anne Boleyn": {
+    "short": "Anne Boleyn",
+    "gender": "female",
+    "asset": "england_anne.webp",
+    "reputation": "Captivating",
+    "flavor": "A Tudor queen whose rise reshaped the politics and faith of England."
+  },
+  "Boudica": {
+    "short": "Boudica",
+    "gender": "female",
+    "asset": "england_boudica.webp",
+    "reputation": "Fearless",
+    "flavor": "The Iceni warrior queen who led a rebellion against Roman rule."
+  },
+  "Aethelflaed": {
+    "short": "Aethelflaed",
+    "gender": "female",
+    "asset": "england_aethelflaed.webp",
+    "reputation": "Indomitable",
+    "flavor": "Lady of the Mercians, who fortified her realm and led campaigns against the Vikings."
+  },
+  "Empress Matilda": {
+    "short": "Matilda",
+    "gender": "female",
+    "asset": "england_matilda.webp",
+    "reputation": "Determined",
+    "flavor": "An imperial widow and claimant to the English throne during the Anarchy."
+  },
+  "Mary I": {
+    "short": "Mary I",
+    "gender": "female",
+    "asset": "england_mary.webp",
+    "reputation": "Unyielding",
+    "flavor": "A Tudor queen who rallied her supporters to secure the English throne."
+  },
+  "Elizabeth I": {
+    "short": "Elizabeth I",
+    "gender": "female",
+    "asset": "england_elizabeth.webp",
+    "reputation": "Majestic",
+    "flavor": "A Tudor queen whose long reign became an age of exploration and achievement."
+  }
+});
+export const ENGLAND_NAMES=Object.keys(ENGLAND_ROSTER);
+export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER});
+export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
-export function worldChoices(rng){return rng.shuffle([...HISTORICAL_NAMES]).slice(0,4);}
+export function worldChoices(rng,kind='known-world'){return rng.shuffle([...(kind==='england-custom'?ENGLAND_NAMES:HISTORICAL_NAMES)]).slice(0,4);}
 function cloneMap(map){return {...map,cells:[...map.cells],neighbors:Object.fromEntries(Object.entries(map.neighbors).map(([k,v])=>[k,[...v]])),castles:Object.fromEntries(Object.entries(map.castles).map(([k,v])=>[k,[...v]])),horses:Object.fromEntries(Object.entries(map.horses).map(([k,v])=>[k,[...v]])),forest:[...map.forest]};}
 // Reverse the same normalized land bounds used by the Known World atlas.
 function projection(map){
@@ -81,6 +171,11 @@ export function royalRescue(game,allies,rng){
  if(!game.world||!allies.length)return null;
  const foes=Object.keys(game.lords).filter(n=>game.lords[n].alive&&game.lords[n].faction==='Norman');
  if(!foes.length)return null;
+ if(game.world.kind==='england-custom'){
+   const eligible=game.world.rescuePool.filter(n=>englandRescueCompatible(game.human,n));
+   if(!eligible.length)return null;
+   return {name:rng.choice(eligible),ally:rng.choice(allies),captiveHome:game.lords[rng.choice(foes)].home_province};
+ }
  const choices=[];
  for(const name of game.world.rescuePool)for(const ally of allies){
   const a=HISTORICAL_ROSTER[name].anchor,allyId=game.lords[ally].home_province;
@@ -90,4 +185,34 @@ export function royalRescue(game,allies,rng){
  choices.sort((a,b)=>a.cost-b.cost);
  const good=choices.filter(c=>c.cost<=choices[0].cost+12);
  return rng.choice(good);
+}
+
+// Historical England: no geographic weighting. Prevent only close-relative
+// rescue unions; the rest of the campaign is an alternate historical setting.
+const ENGLAND_KIN=[['Henry VIII','Elizabeth I'],['Henry VIII','Mary I'],['Alfred the Great','Aethelflaed'],['Richard the Lionheart','Empress Matilda']];
+export function englandRescueCompatible(human,name){
+ return ENGLAND_ROSTER[human]?.gender!==ENGLAND_ROSTER[name]?.gender&&!ENGLAND_KIN.some(pair=>pair.includes(human)&&pair.includes(name));
+}
+export function prepareEngland(map,choices,selected,rng,saxon,norman,enemyRanks){
+ if(choices.length!==4||new Set(choices).size!==4||choices.some(n=>!ENGLAND_ROSTER[n]))throw Error('Invalid custom England choices');
+ const human=choices.includes(selected)?selected:rng.choice(choices);
+ let allies,enemies,unused,rescueCandidates;
+ // Reserve a valid opposite-gender character without biasing the human draw.
+ for(let attempt=0;attempt<200;attempt++){
+   allies=rng.shuffle(choices.filter(n=>n!==human)).slice(0,2);
+   enemies=rng.shuffle(ENGLAND_NAMES.filter(n=>!choices.includes(n))).slice(0,3);
+   const active=[human,...allies,...enemies];
+   unused=ENGLAND_NAMES.filter(n=>!active.includes(n));
+   rescueCandidates=unused.filter(n=>englandRescueCompatible(human,n));
+   if(rescueCandidates.length)break;
+ }
+ if(!rescueCandidates.length)throw Error('No eligible royal rescue character');
+ const benefactor=rng.choice(unused.filter(n=>rescueCandidates.some(other=>other!==n)));
+ const rescuePool=rescueCandidates.filter(n=>n!==benefactor);
+ const ranks=Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
+ const eRanks=rng.shuffle([...enemyRanks]).slice(0,3);enemies.forEach((n,i)=>ranks[n]=eRanks[i]);
+ const homes=[...saxon,...norman],shuffled=rng.shuffle([...homes]);
+ const permutation=Object.fromEntries(shuffled.map((id,i)=>[id,homes[i]]));
+ const mapped=relabelHomes(map,permutation);
+ return {map:mapped,world:{kind:'england-custom',human,allies,enemies,ranks,benefactor,rescuePool,forest:'Greenwood Forest',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,ENGLAND_ROSTER[n].short]))}};
 }
