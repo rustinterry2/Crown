@@ -1,6 +1,6 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v21-usa-historical';
+const CACHE=PREFIX+'v22-usa-historical-portraits';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
@@ -60,7 +60,8 @@ const PATHS=[
 ];
 const PORTRAITS=['charlemagne','joan','genghis','saladin','pachacuti','shaka','kamehameha','wu','hatshepsut','nzinga','lakshmibai','liliuokalani'].map(n=>'assets/world_'+n+'.webp');
 const ENGLAND_PORTRAITS=['henry','anne','richard_lionheart','alfred','marshal','harold','richard_iii','boudica','aethelflaed','matilda','mary','elizabeth'].map(n=>'assets/england_'+n+'.webp');
-const URLS=[...PATHS,...PORTRAITS,...ENGLAND_PORTRAITS].map(path=>new URL(path,ROOT).href);
+const USA_PORTRAITS=["assets/usa_washington.webp","assets/usa_lincoln.webp","assets/usa_crockett.webp","assets/usa_lafayette.webp","assets/usa_sitting_bull.webp","assets/usa_geronimo.webp","assets/usa_penelope_stout.webp","assets/usa_tubman.webp","assets/usa_oakley.webp","assets/usa_sacagawea.webp","assets/usa_lozen.webp","assets/usa_nancy_ward.webp"];
+const URLS=[...PATHS,...PORTRAITS,...ENGLAND_PORTRAITS,...USA_PORTRAITS].map(path=>new URL(path,ROOT).href);
 const REQUIRED=new Set(URLS);
 const HOME=new URL('index.html',ROOT).href;
 async function fillCache(){
