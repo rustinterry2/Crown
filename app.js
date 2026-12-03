@@ -75,6 +75,28 @@ function text(str,x,y,style='body',ink=INK,align='left'){str=displayCopy(str);le
 function fit(str,x,y,style='small',max=660){let s=displayCopy(str);while(width(s,style)>max&&s.length>8)s=s.slice(0,-5)+'...';text(s,x,y,style,INK,'center');}
 function wrap(str,style='body',max=610){let lines=[],current='';for(let word of displayCopy(str).split(' ')){let candidate=(current+' '+word).trim();if(width(candidate,style)>max&&current){lines.push(current);current=word;}else current=candidate;}if(current)lines.push(current);return lines;}
 function lines(items,start=1250,step=72,style='body'){let y=start;for(let line of items){let fragments=wrap(line,style,615);for(let frag of fragments){text(frag,W/2,y,style,LIGHT,'center');y+=step;} } }
+// Fit text to explicit width and height, preserving the layout of controls.
+function boundedLine(value,x,y,style,maxWidth,maxHeight,ink=LIGHT,align='center'){
+ const scale=Math.min(1,maxWidth/Math.max(1,width(value,style)),maxHeight/fontMetrics[style].tile[1]);
+ c.save();c.translate(x,y+(maxHeight-fontMetrics[style].tile[1]*scale)/2);c.scale(scale,scale);text(value,0,0,style,ink,align);c.restore();
+}
+function boundedLines(items,x,top,bottom,maxWidth,style='small',gap=4,ink=LIGHT){
+ const tile=fontMetrics[style].tile[1],height=bottom-top;
+ if(!items.length||height<=0)return;
+ let best;
+ for(let pct=100;pct>=1;pct--){
+   const scale=pct/100,rows=items.flatMap(item=>wrap(item,style,maxWidth/scale));
+   const widest=Math.max(1,...rows.map(row=>width(row,style))),block=rows.length*tile*scale+Math.max(0,rows.length-1)*gap;
+   if(block<=height&&widest*scale<=maxWidth){best={scale,rows,block};break;}
+ }
+ if(!best){const rows=items.map(String);const scale=Math.min(maxWidth/Math.max(1,...rows.map(row=>width(row,style))),height/(rows.length*tile));best={scale,rows,block:rows.length*tile*scale};gap=0;}
+ let y=top+(height-best.block)/2;
+ for(const row of best.rows){c.save();c.translate(x,y);c.scale(best.scale,best.scale);text(row,0,0,style,ink,'center');c.restore();y+=tile*best.scale+gap;}
+}
+function aidStatus(){
+ const p=state.lords[state.human],name=state.world?HISTORICAL_ROSTER[benefactor()].short:'Robin';
+ return name+': '+p.robin_uses_remaining+' uses left'+(state.robin_pending?' - Aid pledged':'');
+}
 function rule(y){c.strokeStyle='#a46a38';c.lineWidth=2;c.beginPath();c.moveTo(117,y);c.lineTo(735,y);c.stroke();c.fillStyle='#8b4f26';c.beginPath();c.moveTo(426,y-8);c.lineTo(435,y);c.lineTo(426,y+8);c.lineTo(418,y);c.fill();}
 function buttonFrame(rect,active=false,enabled=true,pressed=false,monochrome=false){
   const [x,y,x2,y2]=rect;
@@ -93,7 +115,7 @@ function button(key,label,rect,style='body',active=false,monochrome=false,enable
   c.save();
   if(!enabled)c.globalAlpha*=0.5;
   buttonFrame(rect,enabled&&active,true,pressed,monochrome);
-  text(label,(x+x2)/2+(pressed?2:0),y+Math.max(1,(y2-y-fontMetrics[style].tile[1])/2)+(pressed?4:0),style,monochrome?'#858585':INK,'center');
+  boundedLine(label,(x+x2)/2+(pressed?2:0),y+5+(pressed?4:0),style,x2-x-24,y2-y-14,monochrome?'#858585':INK);
   c.restore();
 }
 function header(title,sub=null){if(mapInfo){profileFit(title,426,1013,'title',710);if(sub)profileFit(sub,426,1091,'small',710,LIGHT);}else{text(title,426,1013,'title',INK,'center');if(sub)text(sub,426,1091,'small',LIGHT,'center');}rule(1154);}
@@ -888,23 +910,38 @@ function drawCharacterProfile(){
  button('profile_back','Back',[165,1640,687,1728]);
 }
 
-function drawOrders(){header('Your orders?',status());[['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1480],['history','Chronicle',1578]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+90]));let p=state.lords[state.human],dy=p.spouse?0:30;drawPortrait(state.human,[565,1140+dy,751,1350+dy]);text('Leadership',658,1396+dy,'small',LIGHT,'center');text(state.rank(state.human),658,1450+dy,'small',INK,'center');if(p.spouse){drawPortrait(p.spouse,[565,1494,751,1704]);text(`${SHORT[state.human]} of ${T[p.home_province][0]}`,285,1697,'small',INK,'center');}else fit(`${SHORT[state.human]} of ${T[p.home_province][0]}  /  Robin: ${p.robin_uses_remaining}`,426,1690);}
+function drawOrders(){
+ header('Your orders?',status());
+ [['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1480],['history','Chronicle',1578]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+90]));
+ const p=state.lords[state.human],dy=p.spouse?0:30;
+ drawPortrait(state.human,[565,1140+dy,751,1350+dy]);
+ text('Leadership',658,1396+dy,'small',LIGHT,'center');text(state.rank(state.human),658,1450+dy,'small',INK,'center');
+ if(p.spouse)drawPortrait(p.spouse,[565,1494,751,1704]);
+ const x=p.spouse?295:426,max=p.spouse?410:690;
+ boundedLine(`${SHORT[state.human]} of ${T[p.home_province][0]}`,x,1680,'small',max,39,INK);
+ boundedLine(aidStatus(),x,1722,'small',max,39,state.robin_pending?INK:LIGHT);
+}
 function drawRead(){
   header('Read Map','Tap any territory above');
   if(selected===-1){
-    text('Sherwood Forest',426,1210,'name',INK,'center');
-    lines(['Robin Hood dwells beneath the trees.','Seek his help in thy next enemy battle.'],1320,70,'small');
+    profileFit('Sherwood Forest',426,1210,'name',700);
+    boundedLines(['Robin Hood dwells beneath the trees.','Seek aid in thy next enemy battle.',aidStatus()],426,1310,1600,670,'small',10);
   }else if(selected&&T[selected]){
     const id=selected,pr=state.provinces[id],owner=pr.owner,portrait=owner&&state.lords[owner].home_province===id;
     profileFit(T[id][0],426,1194,'name',710);rule(1280);
     [['Owner',owner?SHORT[owner]:'Unclaimed'],['Gold / month',T[id][1]],['Vassals left',state.remainingVassals(id)],['Fortification',pr.home_castle?'Stronghold':pr.secondary_castle?'Castle':'None']].forEach(([k,v],i)=>{
-      text(k,115,1310+i*61,'small',LIGHT);text(v,portrait?515:705,1310+i*61,'small',INK,'right');
+      boundedLine(k,115,1310+i*61,'small',225,52,LIGHT,'left');boundedLine(v,portrait?515:705,1310+i*61,'small',portrait?170:350,52,INK,'right');
     });
     if(portrait)drawPortrait(owner,[550,1304,740,1545]);
-  }else lines(['Touch a province to learn its','owner, income, vassals and lord.','Read Map costs no turn.'],1250,90);
+  }else boundedLines(['Touch a province to learn its','owner, income, vassals and lord.','Read Map costs no turn.'],426,1250,1590,670,'body',20);
   button('back','Back to Orders',[165,1644,687,1726]);
 }
-function drawConquest(){let p=state.lords[state.human],r=state.castleReserve(state.human);header('Seek Conquest',status());lines([`At: ${T[p.campaign_province][0]}`,`${r&& !state.provinces[p.campaign_province].home_castle?'Castle':'Stronghold'}: ${SUMMARY(r||p.home_army)}`,`Field: ${SUMMARY(p.campaign_army)}`,`Robin: ${p.robin_uses_remaining} times left${state.robin_pending?' - Pledged':''}`],1188,59,'small');button('transfer','Transfer Troops',[165,1420,687,1502],'body',false,false,state.transferHere(state.human));button('move','Move Army',[165,1510,687,1592]);button('robin','See Robin',[165,1600,687,1682]);button('back','Back',[165,1690,687,1772]);}
+function drawConquest(){
+ const p=state.lords[state.human],r=state.castleReserve(state.human);
+ header('Seek Conquest',status());
+ [`At: ${T[p.campaign_province][0]}`,`${r&&!state.provinces[p.campaign_province].home_castle?'Castle':'Stronghold'}: ${SUMMARY(r||p.home_army)}`,`Field: ${SUMMARY(p.campaign_army)}`,aidStatus()].forEach((line,i)=>boundedLine(line,426,1184+i*57,'small',700,52,i===3&&state.robin_pending?INK:LIGHT));
+ button('transfer','Transfer Troops',[165,1420,687,1502],'body',false,false,state.transferHere(state.human));button('move','Move Army',[165,1510,687,1592]);button('robin','See Robin',[165,1600,687,1682]);button('back','Back',[165,1690,687,1772]);
+}
 function validCastleSite(game,id){
   const pr=game.provinces[id];
   return Boolean(pr&&pr.owner===game.human&&!pr.home_castle&&!pr.secondary_castle);
@@ -919,7 +956,7 @@ function drawCastlePick(){
   text('Place Thy Castle',426,1210,'title',INK,'center');
   text('Tap owned land without fortifications',426,1284,'small',LIGHT,'center');rule(1337);
   profileFit(selectedCastle?T[selectedCastle][0]:'None selected',426,1344,'name',710);
-  lines(['Castle cost: 20 gold','Includes a 10 soldier garrison','This purchase ends your turn'],1416,56,'small');
+  boundedLines(['Castle cost: 20 gold','Includes a 10 soldier garrison','This purchase ends your turn'],426,1416,1586,680,'small',4);
   button('build_confirm','Confirm Purchase',[165,1598,687,1680],'body',false,false,canConfirmPurchase()&&validCastleSite(state,selectedCastle));
   button('back','Cancel',[165,1688,687,1770]);
 }
@@ -960,7 +997,7 @@ function drawTransfer(){
   const p=state.lords[state.human],r=state.castleReserve(state.human);
   const fort=state.provinces[p.campaign_province].home_castle?'Stronghold':'Castle';
   header('Transfer Troops',`At: ${T[p.campaign_province][0]}${r?' '+fort:''}`);
-  if(!r){lines(['Thy field army must be at thy','Stronghold or a Castle to transfer troops.'],1310,70);button('back','Back',[165,1670,687,1752]);return;}
+  if(!r){boundedLines(['Thy field army must be at thy','Stronghold or a Castle to transfer troops.'],426,1290,1600,680,'body',10);button('back','Back',[165,1670,687,1752]);return;}
   // Column headings leave enough room for the longer Stronghold label.
   text(fort,345,1182,'small',LIGHT,'center');
   text('Field',654,1182,'small',LIGHT,'center');
@@ -985,7 +1022,7 @@ function drawMove(){
   const fort=state.provinces[p.campaign_province].home_castle?'Stronghold':'Castle';
   text('Field army: '+SUMMARY(p.campaign_army),426,1256,'small',LIGHT,'center');
   if(reserve)text(fort+': '+SUMMARY(reserve),426,1310,'small',LIGHT,'center');
-  lines(['Neutral or enemy attack ends the turn','Friendly travel is free','Tap Sherwood to request Robin'],1364,54,'small');
+  ['Neutral or enemy attack ends the turn','Friendly travel is free','Tap the forest to request aid.',aidStatus()].forEach((line,i)=>boundedLine(line,426,1365+i*40,'small',700,38,i===3&&state.robin_pending?INK:LIGHT));
   // Keep the same slot at every location; disabled controls are not hit targets.
   button('transfer','Transfer Troops',[165,1538,687,1620],'body',false,false,state.transferHere(state.human));
   button('back','Back to Conquest',[165,1628,687,1710]);
@@ -997,12 +1034,12 @@ function drawBattle(){
   const ours=SUMMARY(state.lords[state.human].campaign_army),theirs=SUMMARY(state.defenders(id));
   if(ally){
     drawPortrait(owner,[550,1175,735,1336]);
-    ['Your army',ours,'Defenders',theirs].forEach((line,i)=>text(line,305,1176+i*44,'small',LIGHT,'center'));
-  }else lines(['Your army: '+ours,'Defenders: '+theirs],1183,64,'small');
+    ['Your army',ours,'Defenders',theirs].forEach((line,i)=>boundedLine(line,305,1176+i*44,'small',420,43));
+  }else boundedLines(['Your army: '+ours,'Defenders: '+theirs],426,1183,1325,700,'small',12);
   const shift=ally?13:0;
   [['Stand and Fight',88,1347],['Ferocious Attack',438,1347],['Outflank',88,1441],['Bombard',438,1441]].forEach(([t,x,y])=>button('tactic:'+t,t,[x,y+shift,x+326,y+86+shift],'small',t===tactic));
   const chance=Math.round(state.expectedOdds(state.human,id,tactic)*100);
-  text(state.robin_pending?'Win chance: '+chance+' percent - Robin pledged':'Estimated win chance: '+chance+' percent',426,1531+shift,'small',LIGHT,'center');
+  boundedLine(state.robin_pending?'Win chance: '+chance+' percent - '+(state.world?HISTORICAL_ROSTER[benefactor()].short:'Robin')+' pledged':'Estimated win chance: '+chance+' percent',426,1531+shift,'small',700,52,LIGHT);
   button('fight','Attack',[165,1591+shift,687,1673+shift]);
   button('back','Cancel',[165,1681+shift,687,1763+shift]);
 }
@@ -1240,21 +1277,14 @@ function drawInvitation(maiden){
       state.world?state.lady+' is held at '+T[state.world.rescue.captiveHome][0]+' Stronghold.':state.lady+' is held by the Normans.',
       state.world?'Wilt thou ride to the rescue?':'Wilt thou ride to her aid?'
     ];
-    let y=1194;
-    for(const phrase of paragraphs){
-      for(const sentence of wrap(phrase,'small',380)){
-        text(sentence,291,y,'small',LIGHT,'center');
-        y+=52;
-      }
-      y+=6;
-    }
+    boundedLines(paragraphs,291,1194,1526,380,'small',6);
   }else{
-    lines(['A tournament has been called.','All the lords gather to joust.','Fame awaits the bold of heart.','Wilt thou ride in the lists?'],1220,70);
+    boundedLines(['A tournament has been called.','All the lords gather to joust.','Fame awaits the bold of heart.','Wilt thou ride in the lists?'],426,1190,1526,680,'body',12);
   }
   button(maiden?'maiden_yes':'tournament_yes',maiden?(state.world?'Ride to the rescue':'Ride to her aid'):'Enter Tournament',[112,1538,740,1626]);
   button(maiden?'maiden_no':'tournament_no',maiden?'Refuse the plea':'Decline Invitation',[112,1634,740,1722]);
 }
-function drawAi(){header('The Lords\' Turns',status());lines([aiMessage||'The other lords prepare their orders.'],1260,70,'small');}
+function drawAi(){header('The Lords\' Turns',status());boundedLines([aiMessage||'The other lords prepare their orders.'],426,1200,1680,690,'small',8);}
 // The engine starts at turn zero: the second human turn is turn one.
 const SECOND_GUIDE_TARGETS={build:'army',buy_soldiers:'plus:soldiers',buy_confirm:'buy'};
 const isCorrectiveGuide=()=>guide==='help_troops'||guide==='help_catapult';
@@ -1577,6 +1607,7 @@ function prepareMapShortcut(){
 // Continue-only notices accept the entire lower half, independently of the
 // upper map shortcuts. Decisions with multiple choices are never included.
 const CONTINUE_MODES={notice:'notice_ok',report:'report_ok',random_event:'random_event_ok',betrayal:'betrayal_ok'};
+const FOREST_VISIT_MODES=new Set(['orders','conquest','move','battle','passage','read','history','accounts','army','transfer','castle_pick']);
 function lowerContinueKey(x,y){
   return x>=0&&x<=W&&y>=H/2&&y<=H?CONTINUE_MODES[mode]||null:null;
 }
@@ -1602,15 +1633,15 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
     if((wasReport||wasRandomEvent)&&mode!=='orders')return;
     // Use the usual movement navigation and target rules. Even tapping
     // the army's current location opens Move Army from a random event.
-    if(wasRandomEvent&&!prepareMapShortcut())return;
-    if(!['orders','conquest','move','history','accounts','army','transfer','read','castle_pick','battle'].includes(mode))return;
+    if(wasRandomEvent&&!forestTap&&!prepareMapShortcut())return;
+    if(!FOREST_VISIT_MODES.has(mode))return;
   }
   if(forestTap){
+    // Every deliberate visit requests assistance, without changing pending decisions.
+    if(!FOREST_VISIT_MODES.has(mode))return;
     const returnTo=mode;
     if(mode==='read')selected=-1;
-    if(['move','battle','conquest'].includes(mode))visitRobin(returnTo);
-    else if(state.world)showWorldForest(returnTo);
-    else sceneShow('robin_sherwood.png',returnTo);
+    visitRobin(returnTo);
     return;
   }
   // Battle Orders is a pending decision, not a committed attack. Tapping
