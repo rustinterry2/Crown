@@ -1,13 +1,13 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v20-england-historical';
+const CACHE=PREFIX+'v21-usa-historical';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=england-historical-v1",
-  "campaign-identity.js?v=england-historical-v1",
-  "world-roster.js?v=england-historical-v1",
+  "app.js?v=usa-historical-v1",
+  "campaign-identity.js?v=usa-historical-v1",
+  "world-roster.js?v=usa-historical-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=gallery-v5",
   "random-map.js?v=realm-sizes-v2",
