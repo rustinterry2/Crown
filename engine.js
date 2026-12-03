@@ -377,8 +377,11 @@ export class CrownState{
     // other castles. Existing buildings and the player's own troops stay intact.
     owned.forEach(id=>{const pr=this.provinces[id];pr.owner=l;pr.castle_garrison=0;pr.castle_equipment={knights:0,catapults:0};});
     const fort=this.provinces[home];fort.home_castle=true;fort.secondary_castle=false;fort.castle_garrison=30;fort.castle_equipment={knights:0,catapults:0};
-    p.spouse=this.lady;p.spouse_ally=ally;
+    const goldRaid=this.world?.kind==='known-world';
+    if(!goldRaid){p.spouse=this.lady;p.spouse_ally=ally;}
     friend.alive=false;friend.home_army=EMPTY();friend.campaign_army=EMPTY();friend.campaign_province=home;this.maiden_rescue_done=true;
-    this.event('maiden_union',l,home,{ally,lady:p.spouse,territories:owned.length,garrison_added:30});this.checkEnd();return owned.length;
+    if(goldRaid)this.event('gold_raid_union',l,home,{ally,enemy:this.world.goldRaid?.enemy,territories:owned.length,garrison_added:30});
+    else this.event('maiden_union',l,home,{ally,lady:p.spouse,territories:owned.length,garrison_added:30});
+    this.checkEnd();return owned.length;
   }
 }

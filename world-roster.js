@@ -242,9 +242,7 @@ export function prepareWorld(map,choices,selected,rng,minimumAssignment,saxon,no
  const active=[human,...allies,...enemies],homes=[...saxon,...norman],slots=[...saxon,...norman];
  const ranks=Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
  const eRanks=rng.shuffle([...enemyRanks]).slice(0,3);enemies.forEach((n,i)=>ranks[n]=eRanks[i]);
- const unused=HISTORICAL_NAMES.filter(n=>!active.includes(n)),opposite=n=>HISTORICAL_ROSTER[n].gender!==HISTORICAL_ROSTER[human].gender;
  const benefactor=SEA_PEOPLE;
- const rescuePool=unused.filter(opposite);
  const proj=projection(map);
  const points=homes.map(id=>proj.toGeo(map.castles[id][0]/proj.scale,map.castles[id][1]/proj.scale));
  const match=minimumAssignment(active.map(n=>points.map(p=>distance(HISTORICAL_ROSTER[n].anchor,p))));
@@ -253,13 +251,24 @@ export function prepareWorld(map,choices,selected,rng,minimumAssignment,saxon,no
  mapped.boat=[...SEA_BOAT_CENTER];
  delete mapped.forest;
  const homeGeo=Object.fromEntries(homes.map(id=>[id,proj.toGeo(mapped.castles[id][0]/proj.scale,mapped.castles[id][1]/proj.scale)]));
- return {map:mapped,world:{kind:'known-world',human,allies,enemies,ranks,benefactor,rescuePool,homeGeo,forest:'Indian Ocean',shorts:Object.fromEntries(active.map(n=>[n,HISTORICAL_ROSTER[n].short]))}};
+ return {map:mapped,world:{kind:'known-world',human,allies,enemies,ranks,benefactor,homeGeo,forest:'Indian Ocean',shorts:Object.fromEntries(active.map(n=>[n,HISTORICAL_ROSTER[n].short]))}};
 }
 // Pair eligible allied houses and an unused opposite-gender character with
 // the closest living hostile stronghold. Geography influences the pairing,
 // never the established rescue eligibility or land/garrison reward.
+// The engine's original maidenCandidates() determines timing and eligible allies.
+export function goldRaidTarget(game,ally){
+ if(game.world?.kind!=='known-world'||!game.maidenCandidates().includes(ally))return null;
+ const origin=game.world.homeGeo[game.lords[ally].home_province];
+ const foes=Object.keys(game.lords).filter(n=>{
+   const p=game.lords[n],home=game.provinces[p.home_province];
+   return p.alive&&p.faction==='Norman'&&home?.owner===n&&home.home_castle;
+ });
+ foes.sort((a,b)=>distance(origin,game.world.homeGeo[game.lords[a].home_province])-distance(origin,game.world.homeGeo[game.lords[b].home_province])||a.localeCompare(b));
+ return foes.length?{ally,enemy:foes[0],targetHome:game.lords[foes[0]].home_province}:null;
+}
 export function royalRescue(game,allies,rng){
- if(!game.world||!allies.length)return null;
+ if(!game.world||game.world.kind==='known-world'||!allies.length)return null;
  const foes=Object.keys(game.lords).filter(n=>game.lords[n].alive&&game.lords[n].faction==='Norman');
  if(!foes.length)return null;
  if(['england-custom','united-states'].includes(game.world.kind)){
@@ -267,15 +276,7 @@ export function royalRescue(game,allies,rng){
    if(!eligible.length)return null;
    return {name:rng.choice(eligible),ally:rng.choice(allies),captiveHome:game.lords[rng.choice(foes)].home_province};
  }
- const choices=[];
- for(const name of game.world.rescuePool)for(const ally of allies){
-  const a=HISTORICAL_ROSTER[name].anchor,allyId=game.lords[ally].home_province;
-  const ranked=foes.map(n=>({id:game.lords[n].home_province,d:distance(a,game.world.homeGeo[game.lords[n].home_province])})).sort((a,b)=>a.d-b.d);
-  choices.push({name,ally,captiveHome:ranked[0].id,cost:ranked[0].d+.35*distance(a,game.world.homeGeo[allyId])});
- }
- choices.sort((a,b)=>a.cost-b.cost);
- const good=choices.filter(c=>c.cost<=choices[0].cost+12);
- return rng.choice(good);
+ return null;
 }
 
 // Historical England: no geographic weighting. Prevent only close-relative

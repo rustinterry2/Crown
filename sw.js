@@ -1,17 +1,17 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v28-sea-people';
+const CACHE=PREFIX+'v29-stolen-gold';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=sea-people-v1",
+  "app.js?v=stolen-gold-v1",
   "campaign-identity.js?v=sea-people-v1",
-  "world-roster.js?v=sea-people-v1",
+  "world-roster.js?v=stolen-gold-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=gallery-v5",
   "random-map.js?v=realm-sizes-v2",
-  "engine.js?v=historical-v1",
+  "engine.js?v=stolen-gold-v1",
   "manifest.webmanifest",
   "pwa.js",
   "icon-180.png",
@@ -56,6 +56,7 @@ const PATHS=[
   "assets/lady_rosalind.png?v=1c9e568f2407",
   "assets/rescue_castle_night.png",
   "assets/rescue_fireplace.png",
+  "assets/stolen_gold.webp",
   "assets/tournament_field.png",
   "assets/tournament_knight.png",
   "assets/stronghold_fallen_message.png",
