@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v29-stolen-gold';
+const CACHE=PREFIX+'v30-joined-kingdom-portrait';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=stolen-gold-v1",
+  "app.js?v=joined-kingdom-portrait-v1",
   "campaign-identity.js?v=sea-people-v1",
   "world-roster.js?v=stolen-gold-v1",
   "world-geography.js?v=capital-v1",

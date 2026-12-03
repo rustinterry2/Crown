@@ -978,11 +978,13 @@ function drawCharacterProfile(){
 function drawOrders(){
  header('Your orders?',status());
  [['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1480],['history','Chronicle',1578]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+90]));
- const p=state.lords[state.human],dy=p.spouse?0:30;
+ // A political union uses the existing spouse portrait slot without creating a marriage.
+ const p=state.lords[state.human],joined=isSeaPeople()?state.ledger.find(e=>e.action==='gold_raid_union'&&e.lord===state.human)?.ally:null;
+ const companion=joined||p.spouse,dy=companion?0:30;
  drawPortrait(state.human,[565,1160+dy,751,1370+dy]);
  boundedLine('Leadership',658,1411+dy,'small',190,36,LIGHT);boundedLine(state.rank(state.human),658,1446+dy,'small',190,36,INK);
- if(p.spouse)drawPortrait(p.spouse,[565,1494,751,1704],true,true);
- const x=p.spouse?295:426,max=p.spouse?410:690;
+ if(companion)drawPortrait(companion,[565,1494,751,1704],true,!joined);
+ const x=companion?295:426,max=companion?410:690;
  boundedLine(`${SHORT[state.human]} of ${T[p.home_province][0]}`,x,1680,'small',max,39,INK);
  boundedLine(aidStatus(),x,1722,'small',max,39,state.robin_pending?INK:LIGHT);
 }
