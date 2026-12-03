@@ -135,7 +135,7 @@ function portraitPath(l){
 }
 function drawPortrait(l,[x,y,x2,y2],caption=true){let im=portraitPath(l);c.fillStyle='#754928';c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle='#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
   // Fit and crop like the Pyto portrait renderer.
-  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption){if(HISTORICAL_ROSTER[l]||state?.world&&l==='Robin Hood'||Object.hasOwn(LADIES,l))profileFit(l==='Robin Hood'?benefactor():(SHORT[l]||HISTORICAL_ROSTER[l]?.short||l),(x+x2)/2,y2+7,'small',Math.min(255,x2-x+54));else text(SHORT[l]||l,(x+x2)/2,y2+7,'small',INK,'center');}
+  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption){const label=l==='Robin Hood'?benefactor():(Object.hasOwn(LADIES,l)?l:SHORT[l]||HISTORICAL_ROSTER[l]?.short||l);boundedLine(label,(x+x2)/2,y2+5,'small',Math.min(255,x2-x+54),40,INK);}
   if(mode!=='profile'&&state&&(state.lords[l]||l==='Robin Hood'||l===state.world?.benefactor||l===state.lady||Object.hasOwn(LADIES,l)))buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});
 }
 // The original parchment contains two different home-castle designs.
@@ -915,7 +915,7 @@ function drawOrders(){
  [['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1480],['history','Chronicle',1578]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+90]));
  const p=state.lords[state.human],dy=p.spouse?0:30;
  drawPortrait(state.human,[565,1140+dy,751,1350+dy]);
- text('Leadership',658,1396+dy,'small',LIGHT,'center');text(state.rank(state.human),658,1450+dy,'small',INK,'center');
+ boundedLine('Leadership',658,1408+dy,'small',190,38,LIGHT);boundedLine(state.rank(state.human),658,1448+dy,'small',190,40,INK);
  if(p.spouse)drawPortrait(p.spouse,[565,1494,751,1704]);
  const x=p.spouse?295:426,max=p.spouse?410:690;
  boundedLine(`${SHORT[state.human]} of ${T[p.home_province][0]}`,x,1680,'small',max,39,INK);
@@ -1033,7 +1033,7 @@ function drawBattle(){
   header('Battle Orders',T[id][0]+'  /  '+(pr.home_castle||pr.secondary_castle?'Siege':'Field battle'));
   const ours=SUMMARY(state.lords[state.human].campaign_army),theirs=SUMMARY(state.defenders(id));
   if(ally){
-    drawPortrait(owner,[550,1175,735,1336]);
+    drawPortrait(owner,[550,1175,735,1299]);
     ['Your army',ours,'Defenders',theirs].forEach((line,i)=>boundedLine(line,305,1176+i*44,'small',420,43));
   }else boundedLines(['Your army: '+ours,'Defenders: '+theirs],426,1183,1325,700,'small',12);
   const shift=ally?13:0;
@@ -1098,20 +1098,22 @@ function ledgerEntries(records,chronicle=false){
   return records.filter(r=>!(r.action==='claim'&&r.old_owner&&detailed.has(r.turn+'/'+r.lord+'/'+r.province))).map(r=>ledgerEntry(r,chronicle)).filter(Boolean);
 }
 function paginateEvents(entries,dated=false){
-  const pages=[];let page=[],used=0,lastDate='';
+  const pages=[];let page=[],lastDate='';
+  const flush=()=>{if(page.length)pages.push(page);page=[];lastDate='';};
   for(const entry of entries){
-    const lines=wrap(entry.text,'report',615),date=dated&&entry.date!==lastDate?entry.date:'';
-    let need=lines.length+(date?1:0);
-    if(used&&used+need>7){pages.push(page);page=[];used=0;lastDate='';}
-    const heading=dated&&entry.date!==lastDate?entry.date:'';
-    if(heading){page.push({line:heading,heading:true});used++;}
-    lines.forEach((line,i)=>page.push({line,lord:i===0?entry.lord:null}));used+=lines.length;lastDate=entry.date;
+    const lines=wrap(entry.text,'report',615),heading=()=>dated&&entry.date!==lastDate;
+    if(page.length&&page.length+lines.length+(heading()?1:0)>7)flush();
+    for(let i=0;i<lines.length;i++){
+      if(page.length>=7)flush();
+      if(heading()){page.push({line:entry.date,heading:true});lastDate=entry.date;}
+      page.push({line:lines[i],lord:i===0?entry.lord:null});
+    }
   }
-  if(page.length||!pages.length)pages.push(page);return pages;
+  flush();if(!pages.length)pages.push([]);return pages;
 }
 function drawEventPage(page){
   page.forEach(({line,lord,heading},i)=>{
-    const y=1180+i*51;text(line,426,y,'report',heading?LIGHT:INK,'center');
+    const y=1180+i*51;boundedLine(line,426,y,'report',615,49,heading?LIGHT:INK);
     if(lord)lordSquare(lord,426-width(line,'report')/2-25,y+12);
   });
 }
@@ -1634,7 +1636,7 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
     // Use the usual movement navigation and target rules. Even tapping
     // the army's current location opens Move Army from a random event.
     if(wasRandomEvent&&!forestTap&&!prepareMapShortcut())return;
-    if(!FOREST_VISIT_MODES.has(mode))return;
+    if(forestTap?!FOREST_VISIT_MODES.has(mode):!['orders','conquest','move','history','accounts','army','transfer','read','castle_pick','battle'].includes(mode))return;
   }
   if(forestTap){
     // Every deliberate visit requests assistance, without changing pending decisions.
