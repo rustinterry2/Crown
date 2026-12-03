@@ -16,9 +16,9 @@ const configs={
   "england-custom": {
     "name": "England",
     "land": "England",
-    "friend": "Saxon",
-    "foe": "Norman",
-    "forest": "Sherwood Forest",
+    "friend": "Royalist",
+    "foe": "Usurper",
+    "forest": "Greenwood Forest",
     "pool": [
       {
         "name": "Northumberland",
@@ -1605,7 +1605,7 @@ const configs={
 function campaignConfig(id){return configs[id]||configs.random;}
 function campaignText(value,cfg){
  let s=String(value);
- if(cfg===configs.england||cfg===configs["england-custom"])return s;
+ if(cfg===configs.england)return s;
  const f=cfg.friend,e=cfg.foe,forest=cfg.forest;
  s=s.replace(/\bSherwood Forest\b/g,forest).replace(/\bSherwood\b/g,forest.replace(/ Forest$/,''));
  s=s.replace(/\bSaxons\b/g,f+'s').replace(/\bNormans\b/g,e+'s').replace(/\bSaxon\b/g,f).replace(/\bNorman\b/g,e);
