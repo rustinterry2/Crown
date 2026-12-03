@@ -204,9 +204,29 @@ export const USA_ROSTER=Object.freeze({
 export const USA_NAMES=Object.keys(USA_ROSTER);
 export const USA_PATRIOTS=Object.freeze(USA_NAMES.filter(n=>USA_ROSTER[n].faction==='Patriot'&&n!==ARNOLD));
 export const USA_LOYALISTS=Object.freeze(USA_NAMES.filter(n=>USA_ROSTER[n].faction==='Loyalist'));
-// Temporary wilderness helper until the Oneida encounter replaces it.
-const USA_HELPER='Sacagawea';
-const USA_HELPER_RECORD=Object.freeze({short:'Sacagawea',gender:'female',asset:'usa_sacagawea.webp',reputation:'Intrepid',flavor:'Wilderness ally in this fictional campaign.'});
+// The Oneida are an independent nation, represented by fictional artwork.
+export const ONEIDA='The Oneida';
+const USA_HELPER=ONEIDA;
+const USA_HELPER_RECORD=Object.freeze({short:'Oneida',asset:'usa_sacagawea.webp',reputation:'Steadfast',flavor:'The Oneida Nation supports the Patriot cause while retaining its own sovereignty. This portrait represents a fictional delegate.'});
+export const ONEIDA_HALF_W=36,ONEIDA_HALF_H=24;
+export function oneidaCenter(map){
+ const scale=map.artScale||1,castles=Object.values(map.castles);
+ let best=null;
+ for(let y=352;y<=504;y+=4)for(let x=596;x<=744;x+=4){
+   if(!map.cells[Math.floor(y/4)*map.w+Math.floor(x/4)])continue;
+   if(castles.some(([cx,cy])=>Math.abs(cx-x)<=ONEIDA_HALF_W+20*scale+5&&Math.abs(cy-y)<=ONEIDA_HALF_H+24*scale+5))continue;
+   const score=Math.hypot(x-660,y-440);
+   if(!best||score<best.score)best={point:[x,y],score};
+ }
+ if(best)return best.point;
+ // Rare crowded maps: use nearby open parchment rather than obscure a castle.
+ for(let y=336;y<=520;y+=4)for(let x=580;x<=780;x+=4){
+   if(castles.some(([cx,cy])=>Math.abs(cx-x)<=ONEIDA_HALF_W+20*scale+5&&Math.abs(cy-y)<=ONEIDA_HALF_H+24*scale+5))continue;
+   const score=Math.hypot(x-660,y-440);
+   if(!best||score<best.score)best={point:[x,y],score};
+ }
+ return best?.point||[776,340];
+}
 export const USA_ASSETS=[...Object.values(USA_ROSTER).map(p=>p.asset),ARNOLD_LOYALIST_ASSET,USA_HELPER_RECORD.asset];
 export const ENGLAND_NAMES=Object.keys(ENGLAND_ROSTER);
 // Non-playable collective, excluded from every character draw.
@@ -346,7 +366,8 @@ export function prepareUSA(map,choices,selected,rng,saxon,norman,enemyRanks,diff
  const homes=[...saxon,...norman],shuffled=rng.shuffle([...homes]);
  const permutation=Object.fromEntries(shuffled.map((id,i)=>[id,homes[i]]));
  const mapped=relabelHomes(map,permutation);
- return {map:mapped,world:{kind:'united-states',human,allies,enemies,ranks,benefactor:USA_HELPER,forest:'The Wilderness',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,USA_ROSTER[n].short]))}};
+ mapped.longhouse=oneidaCenter(mapped);delete mapped.forest;
+ return {map:mapped,world:{kind:'united-states',human,allies,enemies,ranks,benefactor:USA_HELPER,forest:'Oneida Longhouse',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,USA_ROSTER[n].short]))}};
 }
 function prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,kind){
  const american=kind==='united-states',roster=american?USA_ROSTER:ENGLAND_ROSTER,names=Object.keys(roster);

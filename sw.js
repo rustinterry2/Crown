@@ -1,13 +1,13 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v33-revolution-roster';
+const CACHE=PREFIX+'v34-oneida-aid';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=revolution-roster-v1",
-  "campaign-identity.js?v=revolution-roster-v1",
-  "world-roster.js?v=revolution-roster-v1",
+  "app.js?v=oneida-aid-v1",
+  "campaign-identity.js?v=oneida-aid-v1",
+  "world-roster.js?v=oneida-aid-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=gallery-v5",
   "random-map.js?v=realm-sizes-v2",
@@ -46,6 +46,7 @@ const PATHS=[
   "assets/sea_people_scene.webp",
   "assets/sea_people_portrait.webp",
   "assets/scots_scene.webp",
+  "assets/oneida_scene.webp",
   "assets/scots_portrait.webp",
   "assets/saxon_castle.webp",
   "assets/the_end.webp",

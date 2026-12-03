@@ -768,7 +768,7 @@ const configs={
     "land": "the United States",
     "friend": "Patriot",
     "foe": "Loyalist",
-    "forest": "The Wilderness",
+    "forest": "Oneida Longhouse",
     "pool": [
       {
         "name": "Washington",
