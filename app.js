@@ -77,11 +77,12 @@ function wrap(str,style='body',max=610){let lines=[],current='';for(let word of 
 function lines(items,start=1250,step=72,style='body'){let y=start;for(let line of items){let fragments=wrap(line,style,615);for(let frag of fragments){text(frag,W/2,y,style,LIGHT,'center');y+=step;} } }
 // Fit text to explicit width and height, preserving the layout of controls.
 function boundedLine(value,x,y,style,maxWidth,maxHeight,ink=LIGHT,align='center'){
- const scale=Math.min(1,maxWidth/Math.max(1,width(value,style)),maxHeight/fontMetrics[style].tile[1]);
- c.save();c.translate(x,y+(maxHeight-fontMetrics[style].tile[1]*scale)/2);c.scale(scale,scale);text(value,0,0,style,ink,align);c.restore();
+ const tile=fontMetrics[style==='report'?'small':style].tile[1];
+ const scale=Math.min(1,maxWidth/Math.max(1,width(value,style)),maxHeight/tile);
+ c.save();c.translate(x,y+(maxHeight-tile*scale)/2);c.scale(scale,scale);text(value,0,0,style,ink,align);c.restore();
 }
 function boundedLines(items,x,top,bottom,maxWidth,style='small',gap=4,ink=LIGHT){
- const tile=fontMetrics[style].tile[1],height=bottom-top;
+ const tile=fontMetrics[style==='report'?'small':style].tile[1],height=bottom-top;
  if(!items.length||height<=0)return;
  let best;
  for(let pct=100;pct>=1;pct--){
