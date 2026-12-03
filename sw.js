@@ -1,6 +1,6 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v24-original-amiga-headshots';
+const CACHE=PREFIX+'v25-original-joust';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
