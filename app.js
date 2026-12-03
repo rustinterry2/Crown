@@ -147,9 +147,21 @@ function portraitPath(l){
   if(!key||!img['portrait_'+key+'.png'])throw new Error('Portrait artwork not found for '+l);
   return img['portrait_'+key+'.png'];
 }
-function drawPortrait(l,[x,y,x2,y2],caption=true){let im=portraitPath(l);c.fillStyle='#754928';c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle='#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
+// Orders-only crops: preserve the original full portraits for every other screen.
+const LADY_HEADSHOT_CROPS=Object.freeze({
+  'Lady Anne':{cx:.505,top:.045,height:.60},
+  'Lady Katherine':{cx:.515,top:.045,height:.60},
+  'Lady Rebecca':{cx:.50,top:.065,height:.59},
+  'Lady Rosalind':{cx:.50,top:.065,height:.59}
+});
+function ladyHeadshotRect(l,im,w,h){
+  const crop=LADY_HEADSHOT_CROPS[l],aspect=w/h;
+  const sh=Math.min(im.height*crop.height,im.width/aspect),sw=sh*aspect;
+  return [Math.max(0,Math.min(im.width-sw,im.width*crop.cx-sw/2)),Math.max(0,Math.min(im.height-sh,im.height*crop.top)),sw,sh];
+}
+function drawPortrait(l,[x,y,x2,y2],caption=true,headshot=false){let im=portraitPath(l);c.fillStyle='#754928';c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle='#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
   // Fit and crop like the Pyto portrait renderer.
-  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));if(originalSaxonPortrait(l))drawAmigaPortrait(im,x+14,y+12,w,h);else c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption){const label=l==='Robin Hood'?benefactor():(Object.hasOwn(LADIES,l)?l:SHORT[l]||HISTORICAL_ROSTER[l]?.short||l);boundedLine(label,(x+x2)/2,y2+5,'small',Math.min(255,x2-x+54),40,INK);}
+  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));if(originalSaxonPortrait(l))drawAmigaPortrait(im,x+14,y+12,w,h);else if(headshot&&Object.hasOwn(LADY_HEADSHOT_CROPS,l)){c.save();c.imageSmoothingEnabled=false;c.drawImage(im,...ladyHeadshotRect(l,im,w,h),x+14,y+12,w,h);c.restore();}else c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption){const label=l==='Robin Hood'?benefactor():(Object.hasOwn(LADIES,l)?l:SHORT[l]||HISTORICAL_ROSTER[l]?.short||l);boundedLine(label,(x+x2)/2,y2+5,'small',Math.min(255,x2-x+54),40,INK);}
   if(mode!=='profile'&&state&&(state.lords[l]||l==='Robin Hood'||l===state.world?.benefactor||l===state.lady||Object.hasOwn(LADIES,l)))buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});
 }
 // The original parchment contains two different home-castle designs.
@@ -928,9 +940,9 @@ function drawOrders(){
  header('Your orders?',status());
  [['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1480],['history','Chronicle',1578]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+90]));
  const p=state.lords[state.human],dy=p.spouse?0:30;
- drawPortrait(state.human,[565,1140+dy,751,1350+dy]);
- boundedLine('Leadership',658,1408+dy,'small',190,38,LIGHT);boundedLine(state.rank(state.human),658,1448+dy,'small',190,40,INK);
- if(p.spouse)drawPortrait(p.spouse,[565,1494,751,1704]);
+ drawPortrait(state.human,[565,1160+dy,751,1370+dy]);
+ boundedLine('Leadership',658,1411+dy,'small',190,36,LIGHT);boundedLine(state.rank(state.human),658,1446+dy,'small',190,36,INK);
+ if(p.spouse)drawPortrait(p.spouse,[565,1494,751,1704],true,true);
  const x=p.spouse?295:426,max=p.spouse?410:690;
  boundedLine(`${SHORT[state.human]} of ${T[p.home_province][0]}`,x,1680,'small',max,39,INK);
  boundedLine(aidStatus(),x,1722,'small',max,39,state.robin_pending?INK:LIGHT);
