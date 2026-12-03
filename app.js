@@ -926,13 +926,14 @@ function drawOrders(){
  boundedLine(`${SHORT[state.human]} of ${T[p.home_province][0]}`,x,1680,'small',max,39,INK);
  boundedLine(aidStatus(),x,1722,'small',max,39,state.robin_pending?INK:LIGHT);
 }
+// Original England keeps Saxon portraits but uses full-width details for Norman strongholds.
 function drawRead(){
   header('Read Map','Tap any territory above');
   if(selected===-1){
     profileFit('Sherwood Forest',426,1210,'name',700);
     boundedLines(['Robin Hood dwells beneath the trees.','Seek aid in thy next enemy battle.',aidStatus()],426,1310,1600,670,'small',10);
   }else if(selected&&T[selected]){
-    const id=selected,pr=state.provinces[id],owner=pr.owner,portrait=owner&&state.lords[owner].home_province===id;
+    const id=selected,pr=state.provinces[id],owner=pr.owner,portrait=owner&&state.lords[owner].home_province===id&&!(options.map==='england'&&NORMANS.includes(owner));
     profileFit(T[id][0],426,1194,'name',710);rule(1280);
     [['Owner',owner?SHORT[owner]:'Unclaimed'],['Gold / month',T[id][1]],['Vassals left',state.remainingVassals(id)],['Fortification',pr.home_castle?'Stronghold':pr.secondary_castle?'Castle':'None']].forEach(([k,v],i)=>{
       boundedLine(k,115,1310+i*61,'small',225,52,LIGHT,'left');boundedLine(v,portrait?515:705,1310+i*61,'small',portrait?170:350,52,INK,'right');
@@ -1618,7 +1619,7 @@ const FOREST_VISIT_MODES=new Set(['orders','conquest','move','battle','passage',
 function lowerContinueKey(x,y){
   return x>=0&&x<=W&&y>=H/2&&y<=H?CONTINUE_MODES[mode]||null:null;
 }
-function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,scene==='world_forest_audience'&&state?.world?benefactor():/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
+function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,scene==='world_forest_audience'&&state?.world?benefactor():options.map!=='england'&&/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=lowerContinueKey(x,y)||buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
   if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile')return;
