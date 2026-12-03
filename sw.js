@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v23-original-england-ui';
+const CACHE=PREFIX+'v24-original-amiga-headshots';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=original-england-ui-v1",
+  "app.js?v=original-amiga-headshots-v1",
   "campaign-identity.js?v=usa-historical-v1",
   "world-roster.js?v=usa-historical-v1",
   "world-geography.js?v=capital-v1",
@@ -38,6 +38,10 @@ const PATHS=[
   "assets/portrait_roger.webp",
   "assets/portrait_wilfred.png",
   "assets/portrait_wolfric.png",
+  "assets/amiga_wilfred.png",
+  "assets/amiga_cedric.png",
+  "assets/amiga_geoffrey.png",
+  "assets/amiga_wolfric.png",
   "assets/robin_sherwood.webp",
   "assets/saxon_castle.webp",
   "assets/the_end.webp",
