@@ -1,5 +1,5 @@
-import {HISTORICAL_ROSTER,WORLD_RANKS,WORLD_ASSETS,worldChoices,prepareWorld,royalRescue} from './world-roster.js?v=historical-v1';
-import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=capital-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,WORLD_ASSETS,ENGLAND_ASSETS,worldChoices,prepareWorld,prepareEngland,royalRescue} from './world-roster.js?v=england-historical-v1';
+import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=england-historical-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-v5';
 import {CrownState,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=historical-v1';
@@ -22,8 +22,9 @@ const homeCastleSprites={};
 let uploadLand=null,uploadPreview=null,acceptedUpload=null,uploadError='',uploadBusy=false,uploadTicket=0,uploadSize=1;
 let galleryScroll=0,galleryDrag=null;
 let uploadMapId='random',activeIdentity=campaignConfig('england'),worldSetupChoices=[];
-const isWorldSetup=()=>options.map==='upload'&&acceptedUpload?.identityId==='known-world';
-const resetWorldChoices=()=>{worldSetupChoices=worldChoices(new Rng((Math.random()*4294967296)>>>0));options.character=null;};
+const isWorldSetup=()=>options.map==='upload'&&['known-world','england-custom'].includes(acceptedUpload?.identityId);
+const isHistoricalEngland=()=>options.map==='upload'&&acceptedUpload?.identityId==='england-custom';
+const resetWorldChoices=()=>{worldSetupChoices=worldChoices(new Rng((Math.random()*4294967296)>>>0),acceptedUpload?.identityId);options.character=null;};
 function freshSetup(){if(isWorldSetup())resetWorldChoices();mode='setup';}
 function yearLabel(year,game=state){if(!game?.world)return year;let n=year,roman='';for(const [v,s] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']])while(n>=v){roman+=s;n-=v;}return 'Year '+roman;}
 function rescueDetails(l){return state?.world&&l===state.lady?HISTORICAL_ROSTER[l]:LADIES[l];}
@@ -35,6 +36,7 @@ function setupIdentity(){return campaignConfig(options.map==='upload'?(acceptedU
 function displayCopy(value){if(['setup','splash','map_gallery','upload_preview'].includes(mode))return String(value);
  let s=campaignText(value,activeIdentity);if(!state?.world)return s;
  const name=state.world.benefactor,short=HISTORICAL_ROSTER[name].short;
+ if(state.world.kind==='england-custom')s=s.replace(/\bRoyalist lords\b/gi,'Royalists').replace(/\bUsurper lords\b/gi,'Usurpers').replace(/\bRoyalist lord\b/gi,'Royalist').replace(/\bUsurper lord\b/gi,'Usurper').replace(/\bSovereigns\b/g,'Royalists').replace(/\bImperialists\b/g,'Usurpers');
  return s.replace(/\bRobin Hood\b/g,name).replace(/\bRobin\b/g,short).replace(/\bSovereign lords\b/gi,'Sovereigns').replace(/\bImperialist lords\b/gi,'Imperialists').replace(/\bSovereign lord\b/gi,'Sovereign').replace(/\bImperialist lord\b/gi,'Imperialist').replace(/\bMy lord\b/gi,'My sovereign').replace(/\bThy lord\b/gi,'Thy sovereign').replace(/\bLords\b/g,'Rulers').replace(/\blords\b/g,'rulers').replace(/\bLord\b/g,'Ruler').replace(/\blord\b/g,'ruler').replace(/\bSeek his help\b/g,'Seek aid').replace(/\bMy men\b/g,'My forces');
 }
 function assignCampaignNames(){
@@ -53,7 +55,7 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
   await Promise.all(all.map(async f=>{img[f]=await loadImage(f);}));
   // Missing historical portrait assets must never prevent other campaigns from opening.
-  await Promise.all(WORLD_ASSETS.map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
+  await Promise.all([...WORLD_ASSETS,...ENGLAND_ASSETS].map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
   fontMetrics=await (await fetch(A+'font_metrics.json')).json();atlas=img['font_atlas.png'];hit=img['hitmask.png'];paint=img['paint_alpha.png'];
   const temp=document.createElement('canvas');temp.width=W;temp.height=H;let ctx=temp.getContext('2d',{willReadFrequently:true});ctx.drawImage(img['board.png'],0,0);baseData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(hit,0,0);hitData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(paint,0,0);paintData=ctx.getImageData(0,0,W,H);englandSelectionMask=buildEnglandSelectionMask(hitData.data);buildHomeCastleSprites();}
 const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='report'?'small':style,metric=fontMetrics[source];
@@ -735,7 +737,7 @@ function renderSetup(){
   c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
 
   const world=isWorldSetup();if(world&&!worldSetupChoices.length)resetWorldChoices();
-  profileFit(world?'Choose Thy Sovereign':'Choose Thy '+setupIdentity().friend+' Lord',426,98,'name',720);
+  profileFit(world?(isHistoricalEngland()?'Choose Thy Royalist':'Choose Thy Sovereign'):'Choose Thy '+setupIdentity().friend+' Lord',426,98,'name',720);
   const lords=world?worldSetupChoices:['Wolfric the Wild','Geoffrey Longsword','Cedric of Rotherwood','Wilfred of Ivanhoe'];
   lords.forEach((l,i)=>{
     const x=65+188*i,y=183,im=portraitPath(l),w=161,h=199,active=options.character===l;
@@ -746,7 +748,7 @@ function renderSetup(){
     if(world)profileFit(HISTORICAL_ROSTER[l].short,x+w/2,389,'small',w+8);else text(SHORT[l],x+w/2,389,'small',INK,'center');
     text(world?WORLD_RANKS[i]:START_RANK[l],x+w/2,438,'small',LIGHT,'center');
   });
-  button('setup_lord:random',world?'Random Sovereign':'Random Lord',[122,499,730,571],'body',options.character===null);
+  button('setup_lord:random',world?(isHistoricalEngland()?'Random Royalist':'Random Sovereign'):'Random Lord',[122,499,730,571],'body',options.character===null);
   rule(590);
 
   text('Choose Thy Challenge',426,607,'name',INK,'center');
@@ -818,7 +820,7 @@ function characterRecord(game,lord){
  // Neutral claims are conquests only; hostile unopposed captures are victories,
  // counted separately from actual combat. Renown is not AI ability.
  const points=record.wins+record.unopposedWins+2*record.defeated+Math.floor(record.conquests/3);
- const tiers=[START_REPUTATION[lord]||'Unproven','Noted','Renowned','Formidable','Feared','Legendary'];
+ const tiers=[HISTORICAL_ROSTER[lord]?.reputation||START_REPUTATION[lord]||'Unproven','Noted','Renowned','Formidable','Feared','Legendary'];
  const thresholds=[0,2,5,9,14,21];
  record.reputation=tiers[thresholds.reduce((idx,threshold,i)=>points>=threshold?i:idx,0)];
  return record;
@@ -828,7 +830,7 @@ function characterDetails(game,lord){
  if(!p){
    if(game.world&&(lord==='Robin Hood'||lord===game.world.benefactor)){
      const hero=game.lords[game.human],h=HISTORICAL_ROSTER[game.world.benefactor];
-     return {subtitle:'Benefactor of the Sovereigns',flavor:h.flavor,rows:[['Dwelling',game.world.forest],['Allegiance','Sovereigns'],['Aid remaining',hero.robin_uses_remaining],['Aid given',game.ledger.filter(e=>e.action==='robin_aid').length],['Aid pledged',game.robin_pending?'Yes':'No']]};
+     return {subtitle:game.world.kind==='england-custom'?'Benefactor of the Royalists':'Benefactor of the Sovereigns',flavor:h.flavor,rows:[['Dwelling',game.world.forest],['Allegiance',game.world.kind==='england-custom'?'Royalists':'Sovereigns'],['Aid remaining',hero.robin_uses_remaining],['Aid given',game.ledger.filter(e=>e.action==='robin_aid').length],['Aid pledged',game.robin_pending?'Yes':'No']]};
    }
    if(lord==='Robin Hood'){
      const hero=game.lords[game.human];
@@ -848,7 +850,7 @@ function characterDetails(game,lord){
      const home=game.provinces[origin];
      const held=Boolean(husband&&home?.owner===husband&&home.home_castle&&spouse.alive);
      const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
-     return {subtitle:game.world?'Royal consort of the Sovereigns':'Lady of the Saxon realm',flavor:lady.flavor,rows:[
+     return {subtitle:game.world?(game.world.kind==='england-custom'?'Royal consort of the Royalists':'Royal consort of the Sovereigns'):'Lady of the Saxon realm',flavor:lady.flavor,rows:[
        ['Allegiance','Saxon'],
        ['Leadership',lady.leadership||'Not rated'],
        ['Reputation',lady.reputation||'Renowned'],
@@ -879,7 +881,7 @@ function characterDetails(game,lord){
  if(p.spouse)rows.push(['Spouse',p.spouse]);
  if(own)rows.push(['Treasury',p.treasury+' gold'],['Monthly income',game.income(lord)+' gold'],
    ['Field army',SUMMARY(p.campaign_army)],['Stronghold garrison',SUMMARY(p.home_army)]);
- return {subtitle:p.faction+' Lord of '+T[p.home_province][0],flavor:game.world?HISTORICAL_ROSTER[lord].flavor:CHARACTER_FLAVOR[lord],rows};
+ return {subtitle:(game.world?.kind==='england-custom'?(p.faction==='Saxon'?'Royalist':'Usurper'):p.faction+' Lord')+' of '+T[p.home_province][0],flavor:game.world?HISTORICAL_ROSTER[lord].flavor:CHARACTER_FLAVOR[lord],rows};
 }
 function profileFit(value,x,y,style,max,ink=INK,align='center'){
  const s=String(value),scale=Math.min(1,max/Math.max(1,width(s,style)));
@@ -1412,7 +1414,7 @@ function chooseCampaignLady(){
   try{localStorage.setItem(LADY_BAG_KEY,JSON.stringify(ladyBag));}catch(_){}
   return lady;
 }
-function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const prepared=prepareWorld(mapInfo,worldSetupChoices,options.character,new Rng((seed^0x49a6c21b)>>>0),minimumAssignment,SAXON,NORMAN,NORMANS.map(n=>START_RANK[n]));mapInfo=prepared.map;world=prepared.world;}
+function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
   assignCampaignNames();if(world)activeIdentity={...activeIdentity,forest:world.forest};state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:world?null:chooseCampaignLady(),world});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}
