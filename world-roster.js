@@ -191,8 +191,33 @@ export const USA_ASSETS=Object.values(USA_ROSTER).map(p=>p.asset);
 export const ENGLAND_NAMES=Object.keys(ENGLAND_ROSTER);
 // Non-playable collective, excluded from every character draw.
 export const SEA_PEOPLE='The Sea People';
+export const SCOTS='The Scots';
+export const SCOTS_FORT_HALF_W=36;
+export const SCOTS_FORT_TOP=36;
+export const SCOTS_FORT_BOTTOM=27;
+// Place the palisade on the northeastern coast, just overlapping land, but
+// never over any territory's castle position (including future castles).
+export function scotsFortCenter(map){
+ const scale=map.artScale||1,castles=Object.values(map.castles);
+ let best=null;
+ for(let y=180;y<=300;y+=4)for(let x=540;x<=650;x+=4){
+   if(castles.some(([cx,cy])=>cx+20*scale>=x-36&&cx-20*scale<=x+36&&cy+24*scale>=y-36&&cy-18*scale<=y+27))continue;
+   let inside=0,total=0;
+   // Count land under the main body of the fort, not its flag.
+   for(let yy=y-10;yy<=y+24;yy+=4)for(let xx=x-36;xx<=x+32;xx+=4){
+     total++;if(map.cells[Math.floor(yy/4)*map.w+Math.floor(xx/4)])inside++;
+   }
+   const share=inside/total;
+   if(share<.025||share>.23)continue;
+   const score=Math.hypot(x-580,y-204)+Math.abs(share-.10)*60;
+   if(!best||score<best.score)best={point:[x,y],score};
+ }
+ // The fixed coastline always has eligible edge points; preserve a usable
+ // external hotspot if an unusual generated castle arrangement blocks them.
+ return best?.point||[608,196];
+}
 export const SEA_BOAT_CENTER=Object.freeze([576,652]);
-export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
+export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
 export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
@@ -303,12 +328,13 @@ function prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,kind
    if(rescueCandidates.length)break;
  }
  if(!rescueCandidates.length)throw Error('No eligible royal rescue character');
- const benefactor=rng.choice(unused.filter(n=>rescueCandidates.some(other=>other!==n)));
+ const benefactor=american?rng.choice(unused.filter(n=>rescueCandidates.some(other=>other!==n))):SCOTS;
  const rescuePool=rescueCandidates.filter(n=>n!==benefactor);
  const ranks=Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
  const eRanks=rng.shuffle([...enemyRanks]).slice(0,3);enemies.forEach((n,i)=>ranks[n]=eRanks[i]);
  const homes=[...saxon,...norman],shuffled=rng.shuffle([...homes]);
  const permutation=Object.fromEntries(shuffled.map((id,i)=>[id,homes[i]]));
  const mapped=relabelHomes(map,permutation);
- return {map:mapped,world:{kind,human,allies,enemies,ranks,benefactor,rescuePool,forest:american?'The Wilderness':'Greenwood Forest',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,roster[n].short]))}};
+ if(!american){mapped.fort=scotsFortCenter(mapped);delete mapped.forest;}
+ return {map:mapped,world:{kind,human,allies,enemies,ranks,benefactor,rescuePool,forest:american?'The Wilderness':'Scottish Fort',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,roster[n].short]))}};
 }

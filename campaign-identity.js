@@ -18,7 +18,7 @@ const configs={
     "land": "England",
     "friend": "Royalist",
     "foe": "Usurper",
-    "forest": "Greenwood Forest",
+    "forest": "Scottish Fort",
     "pool": [
       {
         "name": "Northumberland",
