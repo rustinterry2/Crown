@@ -1066,7 +1066,7 @@ const configs={
     "land": "the Known World",
     "friend": "Sovereign",
     "foe": "Imperialist",
-    "forest": "Ancient Forest",
+    "forest": "Indian Ocean",
     "pool": [
       {
         "name": "Canada",

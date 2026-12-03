@@ -1,5 +1,5 @@
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue} from './world-roster.js?v=usa-historical-v1';
-import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=usa-historical-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,SEA_PEOPLE,SEA_BOAT_CENTER,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue} from './world-roster.js?v=sea-people-v1';
+import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=sea-people-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-v5';
 import {CrownState,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=historical-v1';
@@ -30,6 +30,8 @@ function freshSetup(){if(isWorldSetup())resetWorldChoices();mode='setup';}
 function yearLabel(year,game=state){if(!game?.world)return year;let n=year,roman='';for(const [v,s] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']])while(n>=v){roman+=s;n-=v;}return 'Year '+roman;}
 function rescueDetails(l){return state?.world&&l===state.lady?HISTORICAL_ROSTER[l]:LADIES[l];}
 function benefactor(){return state?.world?.benefactor||'Robin Hood';}
+const isSeaPeople=(game=state)=>game?.world?.kind==='known-world';
+const isSeaMap=m=>m?.identityId==='known-world';
 function rescueArt(l){return state?.world?HISTORICAL_ROSTER[l]?.asset:LADIES[l]?.asset;}
 function rescueScene(l){const asset=rescueArt(l);if(!img[asset])img[asset]=portraitPath(l);return asset;}
 const originalTerritoryNames=Object.fromEntries(Object.entries(T).map(([id,row])=>[id,row[0]]));
@@ -53,6 +55,7 @@ function assignCampaignNames(){
 }
 function loadImage(file){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Failed loading '+file));im.src=A+(assetMap[file]||file);});}
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
+  all.push('sea_people_scene.webp','sea_people_portrait.webp');
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
@@ -64,7 +67,7 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
 const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='report'?'small':style,metric=fontMetrics[source];
  // The original atlas lacks a double quote. Combine two matching apostrophes
  // for the new audience screen, leaving every other campaign untouched.
- if(ch==='"'&&mode==='scene'&&scene==='world_forest_audience'&&!metric.glyphs[ch]){
+ if(ch==='"'&&mode==='scene'&&['world_forest_audience','sea_people_audience'].includes(scene)&&!metric.glyphs[ch]){
    const a=glyph(style,"'",ink),key=source+'/forest-quote/'+ink;
    if(!glyphCache.has(key)){
      const cv=document.createElement('canvas');cv.width=a.canvas.width+a.adv;cv.height=a.canvas.height;
@@ -248,7 +251,37 @@ function horse(x,y,isHuman=false){
   c.restore();
 }
 const cachedCanvas=document.createElement('canvas');cachedCanvas.width=W;cachedCanvas.height=H;let cachedCtx=cachedCanvas.getContext('2d');
-function sherwoodCenter(){return mapInfo?.type==='random'?(mapInfo.forest||[474,330]):[474,330];}
+function sherwoodCenter(){return isSeaMap(mapInfo)?(mapInfo.boat||SEA_BOAT_CENTER):mapInfo?.type==='random'?(mapInfo.forest||[474,330]):[474,330];}
+// Small pixel-art sailboat with a wooden hull, cream sails and red pennant.
+function drawSeaBoat(ctx,center=SEA_BOAT_CENTER){
+  const [x,y]=center;
+  const rows=[
+    '............m...........',
+    '............mrrr........',
+    '..........oom...........',
+    '.........ocsm...........',
+    '........ocssm.o.........',
+    '.......ocsssm.oc........',
+    '......ocssssm.ocs.......',
+    '.....ocsssssm.ocss......',
+    '....ocssssssm.ocsss.....',
+    '...ocsssssssm.ocssss....',
+    '..ocssssssssm.ocsssss...',
+    '.ooooooooooom.ooooooo...',
+    '............m...........',
+    'oo..........m.........oo',
+    '.obbbbbbbbbbbbbbbbbbbbo.',
+    '..obhbhbhbhbhbhbhbhbo...',
+    '....obbbbbbbbbbbbbo.....',
+    '......ooooooooooo.......',
+    '...www............ww....',
+    '.......wwwwwww..........'
+  ];
+  const palette={m:'#513322',r:'#a54136',o:'#3a2920',c:'#fff0bf',s:'#d7c195',b:'#86512e',h:'#c49352',w:'#b19a76'};
+  ctx.save();ctx.translate(Math.round(x)-36,Math.round(y)-30);
+  for(let yy=0;yy<rows.length;yy++)for(let xx=0;xx<rows[yy].length;xx++){const color=palette[rows[yy][xx]];if(color){ctx.fillStyle=color;ctx.fillRect(xx*3,yy*3,3,3);}}
+  ctx.restore();
+}
 function drawSherwood(ctx,center=sherwoodCenter(),scaleFactor=artScale()){ 
   const [fx,fy]=center;
   ctx.save();ctx.translate(Math.round(fx),Math.round(fy));ctx.scale(scaleFactor,scaleFactor);
@@ -279,7 +312,7 @@ function coloredBoard(){let owners=state.ids.map(id=>state.provinces[id].owner),
     let data=new Uint8ClampedArray(baseData.data);for(let i=0;i<data.length;i+=4){let id=hitData.data[i];if(id===11)id=14;if(!T[id])continue;let owner=state.provinces[id].owner,cl=state.colors[owner]||[157,119,66],alpha=paintData.data[i]/255;if(alpha<=.001)continue;for(let z=0;z<3;z++)data[i+z]=Math.round(data[i+z]*(1-alpha)+cl[z]*alpha);}x.putImageData(new ImageData(data,W,H),0,0);
     for(let id of castleIds){if(CASTLES.includes(id))continue;let [cx,cy]=CASTLE_POS[id];x.fillStyle='#c69c65';x.strokeStyle='#2a140e';x.fillRect(cx-13,cy-3,26,19);x.strokeRect(cx-13,cy-3,26,19);for(let dx of [-10,0,10])x.fillRect(cx+dx-4,cy-10,8,13);}
   }
-  drawSherwood(x);
+  if(isSeaMap(mapInfo))drawSeaBoat(x,mapInfo.boat||SEA_BOAT_CENTER);else drawSherwood(x);
   coloredMapKey=key;coloredMap=canvas;return canvas;
 }
 // The color-paint mask is artwork-aware; selection needs continuous land.
@@ -646,7 +679,7 @@ function renderUploadPreview(){
    c.fillStyle=edge?'#493323':palette[id%palette.length];c.fillRect(x*4,y*4,4,4);
   }
   for(const id of CASTLES){const [x,y]=m.castles[id];drawMapCastle(c,id,x,y,true,m.artScale);}
-  drawSherwood(c,m.forest,m.artScale);c.restore();
+  if(isSeaMap(m))drawSeaBoat(c);else drawSherwood(c,m.forest,m.artScale);c.restore();
   text(`${m.territoryCount} Territories - 6 Lords`,426,1070,'body',INK,'center');
   uploadAcceptButton([122,1130,730,1310]);
  }else{
@@ -851,6 +884,10 @@ function characterRecord(game,lord){
 function characterDetails(game,lord){
  const p=game.lords[lord];
  if(!p){
+   if(isSeaPeople(game)&&(lord===SEA_PEOPLE||lord==='Robin Hood')){
+     const hero=game.lords[game.human];
+     return {subtitle:'Mysterious seafarers',flavor:HISTORICAL_ROSTER[SEA_PEOPLE].flavor,rows:[['Location','Indian Ocean'],['Allegiance','Sovereigns'],['Aid remaining',hero.robin_uses_remaining],['Aid given',game.ledger.filter(e=>e.action==='robin_aid').length],['Aid pledged',game.robin_pending?'Yes':'No']]};
+   }
    if(game.world&&(lord==='Robin Hood'||lord===game.world.benefactor)){
      const hero=game.lords[game.human],h=HISTORICAL_ROSTER[game.world.benefactor];
      return {subtitle:game.world.kind==='united-states'?'Benefactor of the Patriots':game.world.kind==='england-custom'?'Benefactor of the Royalists':'Benefactor of the Sovereigns',flavor:h.flavor,rows:[['Dwelling',game.world.forest],['Allegiance',game.world.kind==='united-states'?'Patriots':game.world.kind==='england-custom'?'Royalists':'Sovereigns'],['Aid remaining',hero.robin_uses_remaining],['Aid given',game.ledger.filter(e=>e.action==='robin_aid').length],['Aid pledged',game.robin_pending?'Yes':'No']]};
@@ -951,8 +988,8 @@ function drawOrders(){
 function drawRead(){
   header('Read Map','Tap any territory above');
   if(selected===-1){
-    profileFit('Sherwood Forest',426,1210,'name',700);
-    boundedLines(['Robin Hood dwells beneath the trees.','Seek aid in thy next enemy battle.',aidStatus()],426,1310,1600,670,'small',10);
+    profileFit(isSeaPeople()?'The Sea People':'Sherwood Forest',426,1210,'name',700);
+    boundedLines([isSeaPeople()?'Their ship awaits in the Indian Ocean.':'Robin Hood dwells beneath the trees.','Seek aid in thy next enemy battle.',aidStatus()],426,1310,1600,670,'small',10);
   }else if(selected&&T[selected]){
     const id=selected,pr=state.provinces[id],owner=pr.owner,portrait=owner&&state.lords[owner].home_province===id&&!(options.map==='england'&&NORMANS.includes(owner));
     profileFit(T[id][0],426,1194,'name',710);rule(1280);
@@ -967,7 +1004,7 @@ function drawConquest(){
  const p=state.lords[state.human],r=state.castleReserve(state.human);
  header('Seek Conquest',status());
  [`At: ${T[p.campaign_province][0]}`,`${r&&!state.provinces[p.campaign_province].home_castle?'Castle':'Stronghold'}: ${SUMMARY(r||p.home_army)}`,`Field: ${SUMMARY(p.campaign_army)}`,aidStatus()].forEach((line,i)=>boundedLine(line,426,1184+i*57,'small',700,52,i===3&&state.robin_pending?INK:LIGHT));
- button('transfer','Transfer Troops',[165,1420,687,1502],'body',false,false,state.transferHere(state.human));button('move','Move Army',[165,1510,687,1592]);button('robin','See Robin',[165,1600,687,1682]);button('back','Back',[165,1690,687,1772]);
+ button('transfer','Transfer Troops',[165,1420,687,1502],'body',false,false,state.transferHere(state.human));button('move','Move Army',[165,1510,687,1592]);button('robin',isSeaPeople()?'Visit Sea People':'See Robin',[165,1600,687,1682]);button('back','Back',[165,1690,687,1772]);
 }
 function validCastleSite(game,id){
   const pr=game.provinces[id];
@@ -1049,7 +1086,7 @@ function drawMove(){
   const fort=state.provinces[p.campaign_province].home_castle?'Stronghold':'Castle';
   text('Field army: '+SUMMARY(p.campaign_army),426,1256,'small',LIGHT,'center');
   if(reserve)text(fort+': '+SUMMARY(reserve),426,1310,'small',LIGHT,'center');
-  ['Neutral or enemy attack ends the turn','Friendly travel is free','Tap the forest to request aid.',aidStatus()].forEach((line,i)=>boundedLine(line,426,1365+i*40,'small',700,38,i===3&&state.robin_pending?INK:LIGHT));
+  ['Neutral or enemy attack ends the turn','Friendly travel is free',isSeaPeople()?'Tap the sailboat to request aid.':'Tap the forest to request aid.',aidStatus()].forEach((line,i)=>boundedLine(line,426,1365+i*40,'small',700,38,i===3&&state.robin_pending?INK:LIGHT));
   // Keep the same slot at every location; disabled controls are not hit targets.
   button('transfer','Transfer Troops',[165,1538,687,1620],'body',false,false,state.transferHere(state.human));
   button('back','Back to Conquest',[165,1628,687,1710]);
@@ -1103,8 +1140,8 @@ function ledgerEntry(r,chronicle=false){
     case 'monthly_tax':if(r.lord!==state.human)return null;text='Received '+r.received+' gold in taxes (treasury '+r.balance+').';break;
     case 'alliance_broken':text='Broke alliance with '+SHORT[r.enemy]+'.';break;
     case 'maiden_union':text=(r.lady?'Married '+r.lady+' and united with ':'United with ')+SHORT[r.ally]+'; gained '+r.territories+' territories'+(r.garrison_added?' and '+r.garrison_added+' soldiers at '+p:'')+'.';break;
-    case 'robin_pledged':text='Won Robin Hood\'s pledge.';break;
-    case 'robin_aid':text='Received Robin Hood\'s aid in battle.';break;
+    case 'robin_pledged':text=isSeaPeople()?"Won the Sea People's pledge.":'Won Robin Hood\'s pledge.';break;
+    case 'robin_aid':text=isSeaPeople()?"Received the Sea People's aid in battle.":'Received Robin Hood\'s aid in battle.';break;
     case 'leadership_rank_changed':text=r.reason==='ally_attack'?(r.previous===r.rank?'Leadership remains '+r.rank+' after attacking '+SHORT[r.ally]+'.':'Leadership fell from '+r.previous+' to '+r.rank+' for attacking '+SHORT[r.ally]+'.'):'Leadership rank changed.';break;
     case 'leadership_adjusted':return null;
     case 'tax_robbery':text=r.gold_lost===undefined?'Lost gold to robbers.':'Lost '+r.gold_lost+' gold to robbers.';break;
@@ -1386,7 +1423,7 @@ function secondGuideTap(key){
  guide='off';
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
-function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
+function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(scene==='sea_people_audience'&&isSeaPeople())drawSeaPeopleAudience();else if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null){message=s;backMode=back;noticePortrait=options.map==='england'&&face==='Robin Hood'?null:face;noticeIllustration=illustration;mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=file;sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
@@ -1523,6 +1560,7 @@ function afterHomeFlash(){mode='ai_phase';render();showFlash(pendingHomeAttack.t
 function provinceAt(x,y){if(y<120||y>950||x<15||x>838)return 0;if(mapInfo?.type==='random'){let lx=Math.floor(x/4),ly=Math.floor(y/4);return mapInfo.cells[ly*mapInfo.w+lx]||0;}return englandSelectionMask?.[Math.floor(y)*W+Math.floor(x)]||0;}
 function isSherwood(x,y){
   const [fx,fy]=sherwoodCenter();
+  if(isSeaMap(mapInfo))return Math.abs(x-fx)<=43&&Math.abs(y-fy)<=37;
   return Math.abs(x-fx)<=47*artScale()&&Math.abs(y-fy)<=32*artScale();
 }
 // A movement error can occur at any point in a campaign, not just during
@@ -1587,7 +1625,35 @@ function drawWorldForestAudience(){
   drawNoticeText('"I was expecting you."',426,1280,1405,650);
   button('forest_audience_continue','Continue',[165,1660,687,1750]);
 }
+function drawSeaPeopleAudience(){
+  const im=img['sea_people_scene.webp'];
+  c.fillStyle='#2f211a';c.fillRect(0,0,W,H);
+  const pw=738,ph=pw*im.height/im.width,px=(W-pw)/2,py=220;
+  c.fillStyle='#754928';c.fillRect(px-12,py-12,pw+24,ph+24);
+  c.strokeStyle='#b2844f';c.lineWidth=4;c.strokeRect(px-8,py-8,pw+16,ph+16);
+  c.save();c.imageSmoothingEnabled=true;c.drawImage(im,px,py,pw,ph);c.restore();
+  const x=57,y=850,x2=795,y2=1518;
+  const g=c.createLinearGradient(x,y,x,y2);
+  g.addColorStop(0,'#eac788');g.addColorStop(.5,'#dfb880');g.addColorStop(1,'#d3ab73');
+  c.fillStyle=g;c.fillRect(x,y,x2-x,y2-y);
+  c.strokeStyle='#61391f';c.lineWidth=8;c.strokeRect(x,y,x2-x,y2-y);
+  c.strokeStyle='#a46a38';c.lineWidth=2;c.strokeRect(x+12,y+12,x2-x-24,y2-y-24);
+  profileFit('The Sea People say:',426,970,'name',650);
+  drawNoticeText('"We have been expecting you."',426,1060,1400,650);
+  button('sea_people_continue','Continue',[165,1580,687,1670]);
+}
+function visitSeaPeople(returnTo){
+  let notice;
+  if(state.robin_pending)notice='The Sea People pledge aid already: Our archers stand ready. We shall aid thee in thy next battle.';
+  else if(state.lords[state.human].robin_uses_remaining<=0)notice='The Sea People say: We have given thee all the aid we can. Our archers can help thee no more.';
+  else{
+    state.useRobin();
+    notice='The Sea People pledge aid: Our archers shall join thee and weaken thy foes in thy next battle.';
+  }
+  sceneShow('sea_people_audience',returnTo,notice,returnTo);
+}
 function visitRobin(returnTo){
+  if(isSeaPeople()){visitSeaPeople(returnTo);return;}
   if(state.world){
     if(state.robin_pending){
       showWorldForest(returnTo,`${benefactor()} pledges aid already: My men stand ready, my sovereign. We shall aid thee in thy next battle.`);
@@ -1640,7 +1706,7 @@ const FOREST_VISIT_MODES=new Set(['orders','conquest','move','battle','passage',
 function lowerContinueKey(x,y){
   return x>=0&&x<=W&&y>=H/2&&y<=H?CONTINUE_MODES[mode]||null:null;
 }
-function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,scene==='world_forest_audience'&&state?.world?benefactor():options.map!=='england'&&/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
+function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,(['world_forest_audience','sea_people_audience'].includes(scene)&&state?.world)?benefactor():options.map!=='england'&&/Robin pledges/.test(n)?'Robin Hood':null);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=lowerContinueKey(x,y)||buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
   if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile')return;

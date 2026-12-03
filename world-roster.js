@@ -189,7 +189,10 @@ export const USA_ROSTER=Object.freeze({
 export const USA_NAMES=Object.keys(USA_ROSTER);
 export const USA_ASSETS=Object.values(USA_ROSTER).map(p=>p.asset);
 export const ENGLAND_NAMES=Object.keys(ENGLAND_ROSTER);
-export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER});
+// Non-playable collective, excluded from every character draw.
+export const SEA_PEOPLE='The Sea People';
+export const SEA_BOAT_CENTER=Object.freeze([576,652]);
+export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
 export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
@@ -240,17 +243,17 @@ export function prepareWorld(map,choices,selected,rng,minimumAssignment,saxon,no
  const ranks=Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
  const eRanks=rng.shuffle([...enemyRanks]).slice(0,3);enemies.forEach((n,i)=>ranks[n]=eRanks[i]);
  const unused=HISTORICAL_NAMES.filter(n=>!active.includes(n)),opposite=n=>HISTORICAL_ROSTER[n].gender!==HISTORICAL_ROSTER[human].gender;
- const eligible=unused.filter(n=>unused.some(other=>other!==n&&opposite(other)));
- const benefactor=rng.choice(eligible);
- const rescuePool=unused.filter(n=>n!==benefactor&&opposite(n));
+ const benefactor=SEA_PEOPLE;
+ const rescuePool=unused.filter(opposite);
  const proj=projection(map);
  const points=homes.map(id=>proj.toGeo(map.castles[id][0]/proj.scale,map.castles[id][1]/proj.scale));
  const match=minimumAssignment(active.map(n=>points.map(p=>distance(HISTORICAL_ROSTER[n].anchor,p))));
  const permutation=Object.fromEntries(match.map((index,i)=>[homes[index],slots[i]]));
  const mapped=relabelHomes(map,permutation);
- mapped.forest=forestNear(mapped,benefactor,projection(mapped),homes);
+ mapped.boat=[...SEA_BOAT_CENTER];
+ delete mapped.forest;
  const homeGeo=Object.fromEntries(homes.map(id=>[id,proj.toGeo(mapped.castles[id][0]/proj.scale,mapped.castles[id][1]/proj.scale)]));
- return {map:mapped,world:{human,allies,enemies,ranks,benefactor,rescuePool,homeGeo,forest:HISTORICAL_ROSTER[benefactor].forest,shorts:Object.fromEntries(active.map(n=>[n,HISTORICAL_ROSTER[n].short]))}};
+ return {map:mapped,world:{kind:'known-world',human,allies,enemies,ranks,benefactor,rescuePool,homeGeo,forest:'Indian Ocean',shorts:Object.fromEntries(active.map(n=>[n,HISTORICAL_ROSTER[n].short]))}};
 }
 // Pair eligible allied houses and an unused opposite-gender character with
 // the closest living hostile stronghold. Geography influences the pairing,
