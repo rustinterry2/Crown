@@ -764,7 +764,7 @@ const configs={
     "bounds": null
   },
   "united-states": {
-    "name": "The United States",
+    "name": "American Revolution",
     "land": "the United States",
     "friend": "Patriot",
     "foe": "Loyalist",

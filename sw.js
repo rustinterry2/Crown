@@ -1,17 +1,17 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v36-treason-revealed';
+const CACHE=PREFIX+'v37-revolution-presentation';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=treason-revealed-v1",
-  "campaign-identity.js?v=oneida-aid-v1",
+  "app.js?v=revolution-presentation-v1",
+  "campaign-identity.js?v=revolution-presentation-v1",
   "world-roster.js?v=perpetual-union-v1",
   "world-geography.js?v=capital-v1",
-  "map-library.js?v=gallery-v5",
+  "map-library.js?v=revolution-presentation-v1",
   "random-map.js?v=realm-sizes-v2",
-  "engine.js?v=treason-revealed-v1",
+  "engine.js?v=revolution-presentation-v1",
   "manifest.webmanifest",
   "pwa.js",
   "icon-180.png",
@@ -52,6 +52,12 @@ const PATHS=[
   "assets/union_articles.webp",
   "assets/treason_dispatch.webp",
   "assets/treason_meeting.webp",
+  "assets/rev_battlefield.webp",
+  "assets/rev_siege.webp",
+  "assets/rev_muster.webp",
+  "assets/rev_victory.webp",
+  "assets/rev_defeat.webp",
+  "assets/rev_fort.webp",
   "assets/scots_portrait.webp",
   "assets/saxon_castle.webp",
   "assets/the_end.webp",

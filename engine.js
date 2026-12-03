@@ -155,7 +155,7 @@ export class CrownState{
       if(patriots.length+normans.length!==homes.length||new Set([...patriots,...normans]).size!==homes.length)throw Error('Invalid American Revolution roster');
       [...patriots,...normans].forEach((n,i)=>assignments[homes[i]]=n);
     }else{[this.human,...others].forEach((x,i)=>assignments[sax[i]]=x);normans.forEach((x,i)=>assignments[NORMAN[i]]=x);}
-    this.provinces={};this.lords={};this.ledger=[];this.turn=0;this.month=10;this.year=world?1:1199;
+    this.provinces={};this.lords={};this.ledger=[];this.turn=0;this.month=10;this.year=revolution?1776:world?1:1199;
     for(let pid of this.ids){let lord=assignments[pid]||null,home=Boolean(lord);
       this.provinces[pid]={owner:lord,initial_vassals:T[pid][2],vassals_claimed:home||T[pid][2]===0,home_castle:home,secondary_castle:false,castle_garrison:0,castle_equipment:{knights:0,catapults:0}};
       if(lord) this.lords[lord]={faction:(revolution?!normans.includes(lord):SAXON.includes(pid))?'Saxon':'Norman',home_province:pid,treasury:11,home_army:{soldiers:20,knights:0,catapults:0},campaign_army:EMPTY(),campaign_province:pid,alive:true,robin_uses_remaining:3,leadership_tier:world?world.ranks[lord]:START_RANK[lord],spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};
