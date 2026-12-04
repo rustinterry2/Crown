@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v43-atlantic-discovery';
+const CACHE=PREFIX+'v44-liliuokalani-portrait';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=atlantic-discovery-v1",
+  "app.js?v=liliuokalani-portrait-v1",
   "campaign-identity.js?v=revolution-presentation-v1",
   "world-roster.js?v=atlantic-discovery-v1",
   "world-geography.js?v=capital-v1",
