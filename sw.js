@@ -1,17 +1,17 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v48-halfdan-invasion';
+const CACHE=PREFIX+'v49-viking-victory-departure';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=halfdan-invasion-v1",
+  "app.js?v=viking-victory-departure-v1",
   "campaign-identity.js?v=revolution-presentation-v1",
   "world-roster.js?v=viking-faction-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=revolution-presentation-v1",
   "random-map.js?v=realm-sizes-v2",
-  "engine.js?v=viking-integration-v1",
+  "engine.js?v=viking-victory-departure-v1",
   "manifest.webmanifest",
   "pwa.js",
   "icon-180.png",

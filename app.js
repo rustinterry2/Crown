@@ -2,7 +2,7 @@ import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=revolution-presentation-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=revolution-presentation-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=viking-integration-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=viking-victory-departure-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -1059,7 +1059,7 @@ function characterRecord(game,lord){
 }
 function characterDetails(game,lord){
  const p=game.lords[lord];
- if(lord===VIKINGS&&p)return {subtitle:'Chieftain of the Vikings',flavor:'Halfdan Ragnarsson leads a fierce Norse warband owing allegiance to no crown.',rows:[['Allegiance','Independent'],['Relationship','Enemy'],['Status',p.alive?'Occupying lands':'Defeated'],['Landing',T[game.viking_landing]?.[0]||'Unknown'],['Leadership',game.rank(lord)],['Territories held',game.territoryCount(lord)],['Expansion limit',game.viking_max_territories],['Field army',p.campaign_army.soldiers+' soldiers'],['Occupation garrisons',Object.values(game.viking_garrisons).reduce((a,b)=>a+b,0)+' soldiers'],['Total soldiers',game.vikingSoldiers()],['Troops lost',p.troops_lost_total]]};
+ if(lord===VIKINGS&&p)return {subtitle:'Chieftain of the Vikings',flavor:'Halfdan Ragnarsson leads a fierce Norse warband owing allegiance to no crown.',rows:[['Allegiance','Independent'],['Relationship','Enemy'],['Status',p.alive?'Occupying lands':game.viking_departed?'Departed':'Defeated'],['Landing',T[game.viking_landing]?.[0]||'Unknown'],['Leadership',game.rank(lord)],['Territories held',game.territoryCount(lord)],['Expansion limit',game.viking_max_territories],['Field army',p.campaign_army.soldiers+' soldiers'],['Occupation garrisons',Object.values(game.viking_garrisons).reduce((a,b)=>a+b,0)+' soldiers'],['Total soldiers',game.vikingSoldiers()],['Troops lost',p.troops_lost_total]]};
  if(!p){
    if(isOneida(game)&&(lord===ONEIDA||lord==='Robin Hood')){
      const hero=game.lords[game.human];
@@ -1338,6 +1338,7 @@ function ledgerEntry(r,chronicle=false){
     case 'vikings_arrived':text='Landed at '+p+' with 200 soldiers.';break;
     case 'vikings_expanded':text='Seized '+p+'; left '+r.garrison+' soldiers to guard '+T[r.from_province][0]+'.';break;
     case 'vikings_limit':text='Settled in their occupied lands.';break;
+    case 'vikings_departed':text='Fled England after the crown was won, abandoning '+r.territories+' '+(r.territories===1?'territory':'territories')+'.';break;
     case 'vikings_defeated':text='Drove the Vikings from the realm.';break;
     case 'new_world_discovery':text='Mariners charted an Atlantic passage from West Africa to Brazil. Armies may now voyage between these lands.';break;
     case 'arnold_betrayal':text='Betrayed the Patriot cause and joined the Loyalists, bringing '+r.territories+' '+(r.territories===1?'territory':'territories')+' with him.';break;
@@ -1680,6 +1681,7 @@ function showEnding(){
   if(state.outcome==='victory'){
     storyBegin([
       ['text_top','The last Norman lord has fallen! England is freed from Norman rule, and the crown is thine.','victory_message.png'],
+      ...(state.vikingsDepartureDue()?[['action','vikings_departure'],['text','With England united beneath thy crown, Halfdan Ragnarsson and his Vikings flee the land. Their occupied territories are abandoned.','', 'The Vikings Flee']]:[]),
       ['scene','the_end.png'],
       ['text_top','Thy conquest is complete. A new reign begins.','conquest_complete.jpg']
     ],'setup');
@@ -1688,7 +1690,7 @@ function showEnding(){
   }
 }
 function storyBegin(steps,ending='orders'){story=steps;storyEnd=ending;storyNext();}
-function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}if(storyEnd==='__resume_orders__'){enterOrders(true);return;}if(storyEnd==='__resume_report__'){finishReport();return;}if(storyEnd==='setup')freshSetup();else mode=storyEnd;render();return;}let [kind,payload,art,title]=story.shift();if(kind==='text')alertText(payload,'__story__',null,null,title);else if(kind==='text_top')alertText(payload,'__story__',null,art,title);else if(kind==='text_portrait'){const show=()=>alertText(payload,'__story__',art,null,title);if(title===TREASON_TITLE&&art===ARNOLD&&arnoldOldColor)showArnoldTerritoryFlash(show);else show();}else if(kind==='atlantic_reveal')showAtlanticReveal();else if(kind==='viking_reveal')showVikingReveal(payload);else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}else if(payload==='arnold_betrayal'){const oldColor=[...state.colors[ARNOLD]];if(!state.betrayArnold())throw Error('Arnold betrayal no longer available');arnoldOldColor=oldColor;clearVisualState();}storyNext();}}
+function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}if(storyEnd==='__resume_orders__'){enterOrders(true);return;}if(storyEnd==='__resume_report__'){finishReport();return;}if(storyEnd==='setup')freshSetup();else mode=storyEnd;render();return;}let [kind,payload,art,title]=story.shift();if(kind==='text')alertText(payload,'__story__',null,null,title);else if(kind==='text_top')alertText(payload,'__story__',null,art,title);else if(kind==='text_portrait'){const show=()=>alertText(payload,'__story__',art,null,title);if(title===TREASON_TITLE&&art===ARNOLD&&arnoldOldColor)showArnoldTerritoryFlash(show);else show();}else if(kind==='atlantic_reveal')showAtlanticReveal();else if(kind==='viking_reveal')showVikingReveal(payload);else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}else if(payload==='vikings_departure'){state.departVikings();clearVisualState();}else if(payload==='arnold_betrayal'){const oldColor=[...state.colors[ARNOLD]];if(!state.betrayArnold())throw Error('Arnold betrayal no longer available');arnoldOldColor=oldColor;clearVisualState();}storyNext();}}
 function showVikingInvasion(){
   const landing=state.viking_rng.choice(state.vikingLandingOptions());
   storyBegin([

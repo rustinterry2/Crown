@@ -430,6 +430,21 @@ export class CrownState{
     this.event('vikings_arrived',VIKINGS,id,{old_owner:old,soldiers:200,maximum:this.viking_max_territories,player_turn:this.turn+1});
     return id;
   }
+  vikingsDepartureDue(){
+    return this.world?.kind==='england-custom'&&this.outcome==='victory'&&Boolean(this.lords[VIKINGS]?.alive)&&this.territoryCount(VIKINGS)>0;
+  }
+  departVikings(){
+    if(!this.vikingsDepartureDue())return false;
+    const v=this.lords[VIKINGS],territories=this.ids.filter(id=>this.provinces[id].owner===VIKINGS),soldiers=this.vikingSoldiers();
+    // Withdrawal is not a battle: survivors leave England, not casualty records.
+    for(const id of territories)this.provinces[id].owner=null;
+    this.viking_garrisons={};
+    v.campaign_army=EMPTY();v.home_army=EMPTY();v.alive=false;
+    this.viking_departed=true;this.viking_soldiers_departed=soldiers;this.viking_boat=null;
+    delete this.ai_goals[VIKINGS];
+    this.event('vikings_departed',VIKINGS,null,{province_ids:territories,soldiers,territories:territories.length});
+    return true;
+  }
   vikingSoldiers(){
     const p=this.lords[VIKINGS];return p?.alive?p.campaign_army.soldiers+Object.values(this.viking_garrisons).reduce((a,b)=>a+b,0):0;
   }
