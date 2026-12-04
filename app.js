@@ -1778,13 +1778,12 @@ function showVikingReveal(landing){
 }
 function showVikingUpdates(){
   if(!isScots()||!state.viking_spawned)return false;
-  const events=state.ledger.filter(e=>e.id>vikingNoticeThrough&&['vikings_expanded','vikings_defeated'].includes(e.action));
+  // Later Viking attacks appear only on the map and in the monthly report.
+  // Retain the one-time notice when the Vikings are finally defeated.
+  const events=state.ledger.filter(e=>e.id>vikingNoticeThrough&&e.action==='vikings_defeated');
   if(!events.length)return false;
   vikingNoticeThrough=events[events.length-1].id;
-  const steps=events.map(e=>e.action==='vikings_expanded'
-    ?['text_portrait',`The Norse warband has marched beyond its coastal foothold and seized ${T[e.province][0]}.`,VIKINGS,VIKING_TITLE]
-    :['text','The raven banner has fallen. The surviving Norsemen flee to their longships, and their threat to England is ended.',null,VIKING_TITLE]);
-  storyBegin(steps,'__resume_report__');
+  storyBegin([['text','The raven banner has fallen. The surviving Norsemen flee to their longships, and their threat to England is ended.',null,VIKING_TITLE]],'__resume_report__');
   return true;
 }
 function showNewWorldDiscovery(){
