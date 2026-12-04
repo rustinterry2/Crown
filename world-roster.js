@@ -260,12 +260,15 @@ export const SEA_BOAT_CENTER=Object.freeze([576,652]);
 export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[USA_HELPER]:USA_HELPER_RECORD,'Vikings':Object.freeze({short:'Vikings',asset:'viking_chieftain.webp',flavor:'An independent Norse warband that owes allegiance to no crown.'}),[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
 export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
-// Keep exactly one of each selectable leadership tier; Washington gets Excellent.
+// Keep exactly one of each selectable leadership tier; Washington gets Excellent and Harold gets Average.
 export function choiceRanks(choices,kind){
  const ranks=[...WORLD_RANKS];
  if(kind==='united-states'){
    const i=choices.indexOf('George Washington');
    if(i>=0)[ranks[i],ranks[3]]=[ranks[3],ranks[i]];
+ }else if(kind==='england-custom'){
+   const i=choices.indexOf('Harold Godwinson');
+   if(i>=0)[ranks[i],ranks[0]]=[ranks[0],ranks[i]];
  }
  return Object.fromEntries(choices.map((n,i)=>[n,ranks[i]]));
 }
@@ -278,6 +281,9 @@ export function worldChoices(rng,kind='known-world'){
  if(kind==='united-states'){
    const i=choices.indexOf('George Washington');
    if(i>=0)[choices[i],choices[3]]=[choices[3],choices[i]];
+ }else if(kind==='england-custom'){
+   const i=choices.indexOf('Harold Godwinson');
+   if(i>=0)[choices[i],choices[0]]=[choices[0],choices[i]];
  }
  return choices;
 }
@@ -459,7 +465,7 @@ function prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,kind
  if(american&&!rescueCandidates.length)throw Error('No eligible royal rescue character');
  const benefactor=american?rng.choice(unused.filter(n=>rescueCandidates.some(other=>other!==n))):SCOTS;
  const rescuePool=rescueCandidates.filter(n=>n!==benefactor);
- const ranks=Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
+ const ranks=choiceRanks(choices,kind);
  const eRanks=rng.shuffle([...enemyRanks]).slice(0,3);enemies.forEach((n,i)=>ranks[n]=eRanks[i]);
  const homes=[...saxon,...norman],shuffled=rng.shuffle([...homes]);
  const permutation=Object.fromEntries(shuffled.map((id,i)=>[id,homes[i]]));
