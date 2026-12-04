@@ -237,7 +237,11 @@ export class CrownState{
     let count=0;stacks.forEach((s,i)=>{let loss=losses[i];if(COUNT(loss)){if(s.kind==='castle'){let p=this.provinces[id];p.castle_garrison=Math.max(0,p.castle_garrison-loss.soldiers);for(let u of ['knights','catapults'])p.castle_equipment[u]=Math.max(0,p.castle_equipment[u]-loss[u]);this.lords[s.lord].troops_lost_total+=COUNT(loss);this.event('casualties',s.lord,id,{kind:'castle',loss});}else this.casualties(s.lord,s.kind,loss);count+=COUNT(loss);}});return count;
   }
   claim(id,l){let p=this.provinces[id],old=p.owner;if(old===l)return 0;p.owner=l;let n=0;if(!old&&!p.vassals_claimed){n=p.initial_vassals;p.vassals_claimed=true;this.lords[l].campaign_army.soldiers+=n;this.lords[l].vassals_recruited_total+=n;}this.event('claim',l,id,{old_owner:old,vassals_added:n});return n;}
-  checkEnd(){let home=this.lords[this.human].home_province;if(!this.lords[this.human].alive||this.provinces[home].owner!==this.human)return this.outcome='defeat';if(!Object.values(this.lords).some(lord=>lord.alive&&lord.faction==='Norman'))return this.outcome='victory';return this.outcome;}
+  checkEnd(){let home=this.lords[this.human].home_province;if(!this.lords[this.human].alive||this.provinces[home].owner!==this.human)return this.outcome='defeat';if(!Object.values(this.lords).some(lord=>lord.alive&&lord.faction==='Norman')){
+      // Arnold must have his chance to defect before independence is won.
+      if(this.arnoldBetrayalReason()==='last_loyalist_defeated')return this.outcome=null;
+      return this.outcome='victory';
+    }return this.outcome;}
   claimWar(id,l){let pr=this.provinces[id],previous=pr.owner,oldHome=Boolean(previous&&pr.home_castle&&this.lords[previous].home_province===id);pr.secondary_castle=false;pr.castle_garrison=0;pr.castle_equipment={knights:0,catapults:0};let got=this.claim(id,l);
     if(oldHome){let p=this.lords[previous];p.alive=false;p.home_army=EMPTY();p.campaign_army=EMPTY();for(let pp of Object.values(this.provinces))if(pp.owner===previous){pp.owner=null;pp.secondary_castle=false;pp.castle_garrison=0;pp.castle_equipment={knights:0,catapults:0};}this.event('lord_defeated',l,id,{defeated:previous});}
     for(let [visitor,p] of Object.entries(this.lords))if(visitor!==l&&p.alive&&p.campaign_province===id)this.retreat(visitor);this.checkEnd();return got;
@@ -382,12 +386,29 @@ export class CrownState{
     return '';
   }
   advanceMonth(){this.turn++;if(this.month===12){this.month=1;this.year++;}else this.month++;let receipts={};for(let [l,p] of Object.entries(this.lords)){if(!p.alive)continue;let amount=this.income(l);p.treasury+=amount;p.gold_earned_total+=amount;receipts[l]=amount;this.event('monthly_tax',l,null,{received:amount,balance:p.treasury});}this.last_taxes=receipts;return receipts;}
-  arnoldBetrayalDue(){
-    const a=this.lords['Benedict Arnold'];
-    return this.world?.kind==='united-states'&&!this.outcome&&!this.arnold_betrayal_done&&this.turn+1===this.arnold_betrayal_turn&&this.human!=='Benedict Arnold'&&a?.alive&&a.faction==='Saxon'&&this.provinces[a.home_province]?.owner==='Benedict Arnold';
+  arnoldBetrayalReason(){
+    const name='Benedict Arnold',a=this.lords[name],human=this.lords[this.human];
+    if(this.world?.kind!=='united-states'||this.outcome||this.arnold_betrayal_done||this.human===name||!a?.alive||a.faction!=='Saxon'||this.provinces[a.home_province]?.owner!==name||!human?.alive||this.provinces[human.home_province]?.owner!==this.human)return null;
+    const loyalists=Object.values(this.lords).filter(l=>l.alive&&l.faction==='Norman').length;
+    // The final Loyalist's defeat overrides the minimum turn.
+    if(loyalists===0)return 'last_loyalist_defeated';
+    const playerTurn=this.turn+1;
+    if(playerTurn>=this.arnold_betrayal_turn)return 'scheduled';
+    if(playerTurn<3)return null;
+    if(loyalists===1)return 'loyalist_collapse';
+    let patriots=0,loyalistTerritories=0;
+    for(const id of this.ids){
+      const lord=this.lords[this.provinces[id].owner];
+      if(lord?.alive&&lord.faction==='Saxon')patriots++;
+      else if(lord?.alive&&lord.faction==='Norman')loyalistTerritories++;
+    }
+    if(patriots>=2*loyalistTerritories&&patriots-loyalistTerritories>=3)return 'patriot_dominance';
+    return null;
   }
+  arnoldBetrayalDue(){return Boolean(this.arnoldBetrayalReason());}
   betrayArnold(){
-    if(!this.arnoldBetrayalDue())return false;
+    const reason=this.arnoldBetrayalReason();
+    if(!reason)return false;
     const name='Benedict Arnold',a=this.lords[name],territories=this.ids.filter(id=>this.provinces[id].owner===name);
     // Identify safe-passage armies before their diplomatic status changes.
     const visitors=Object.keys(this.lords).filter(n=>{
@@ -402,7 +423,7 @@ export class CrownState{
     this.hostilities=this.hostilities.filter(pair=>!pair.split('|').includes(name));
     // Old objectives may point toward a now-friendly realm; recompute next turn.
     this.ai_goals={};
-    this.event('arnold_betrayal',name,a.home_province,{territories:territories.length,province_ids:territories,player_turn:this.turn+1});
+    this.event('arnold_betrayal',name,a.home_province,{territories:territories.length,province_ids:territories,player_turn:this.turn+1,reason});
     for(const n of visitors){
       const owner=this.provinces[this.lords[n].campaign_province]?.owner;
       if(owner&&owner!==n&&!this.friendly(n,owner))this.retreat(n);
