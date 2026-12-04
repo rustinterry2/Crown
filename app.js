@@ -102,7 +102,7 @@ function vikingLandingClose(im){
   return crop;
 }
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
-  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_gathering.svg','longbow_aim.svg','longbow_bullseye.svg');
+  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_invitation.webp','longbow_gathering.webp','longbow_aim.webp','longbow_bullseye.webp');
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
@@ -1544,7 +1544,12 @@ function drawNotice(){
 function drawInvitation(maiden){
   if(!maiden&&isScots()){
     header(LONGBOW_TITLE,status());
-    boundedLines(['Heralds proclaim a grand contest of the longbow.','The finest archers in England shall gather to prove their skill.','Wilt thou compete for honor and renown?'],426,1190,1526,680,'body',12);
+    const herald=img['longbow_invitation.webp'];
+    const invitation='Heralds proclaim a grand contest of the longbow. The finest archers in England shall gather to prove their skill. Wilt thou compete for honor and renown?';
+    const scale=Math.min(300/herald.width,154/herald.height);
+    const iw=Math.round(herald.width*scale),ih=Math.round(herald.height*scale);
+    c.save();c.imageSmoothingEnabled=false;c.drawImage(herald,Math.round((W-iw)/2),1176,iw,ih);c.restore();
+    drawNoticeText(invitation,426,1176+ih+10,1526,680);
     button('tournament_yes','Enter the Contest',[112,1538,740,1626]);
     button('tournament_no','Decline the Invitation',[112,1634,740,1722]);return;
   }
@@ -2199,9 +2204,9 @@ function action(k){
   if(k==='tournament_yes'&&isScots()){
     state.tournament_pending=false;state.tournament_held=true;const rank=state.changeRank(state.human,1);
     storyBegin([
-      ['text_top','The nobles assemble upon the tournament grounds. The archers take their places, and the crowd falls silent.','longbow_gathering.svg',LONGBOW_TITLE],
-      ['scene','longbow_aim.svg'],
-      ['text_top',`Thine arrow strikes the very heart of the mark! The assembled nobles cheer thy skill. Thy renown grows throughout England. Thy leadership is now ${rank}.`,'longbow_bullseye.svg',LONGBOW_TITLE]
+      ['text_top','The nobles assemble upon the tournament grounds. The archers take their places, and the crowd falls silent.','longbow_gathering.webp',LONGBOW_TITLE],
+      ['scene','longbow_aim.webp'],
+      ['text_top',`Thine arrow strikes the very heart of the mark! The assembled nobles cheer thy skill. Thy renown grows throughout England. Thy leadership is now ${rank}.`,'longbow_bullseye.webp',LONGBOW_TITLE]
     ]);return;
   }
   if(k==='tournament_no'&&isScots()){
