@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CrownState,Rng,SAXON,NORMAN,NORMANS,START_RANK} from '../engine.js';
-import {USA_ROSTER,USA_PATRIOTS,USA_LOYALISTS,ARNOLD,worldChoices,prepareUSA,royalRescue} from '../world-roster.js';
+import {USA_ROSTER,USA_PATRIOTS,USA_LOYALISTS,ARNOLD,worldChoices,choiceRanks,prepareUSA,royalRescue} from '../world-roster.js';
 import {uploadedMap} from '../random-map.js';
 import {BUILTIN_MAPS,builtinLand} from '../map-library.js';
 test('American Revolution fixed factions and independent Arnold',()=>{
@@ -22,5 +22,17 @@ test('American Revolution fixed factions and independent Arnold',()=>{
    const neutral=g.ids.find(id=>!g.provinces[id].owner);g.provinces[neutral].owner=ARNOLD;g.turn=4;
    assert.ok(!g.maidenCandidates().includes(ARNOLD));assert.throws(()=>g.maidenUnion(ARNOLD));assert.equal(royalRescue(g,g.maidenCandidates(),rng),null);
   }
+ }
+});
+
+
+test('Greene replaces Abigail, Washington remains Excellent on the right',()=>{
+ assert.equal(USA_ROSTER['Nathanael Greene'].asset,'rev_greene.webp');
+ assert.ok(!Object.hasOwn(USA_ROSTER,'Abigail Adams'));
+ assert.equal(USA_PATRIOTS.length,6);
+ for(let seed=1;seed<=500;seed++){
+  const choices=worldChoices(new Rng(seed),'united-states');
+  assert.deepEqual(choices.map(n=>choiceRanks(choices,'united-states')[n]),['Average','Fair','Strong','Excellent']);
+  if(choices.includes('George Washington'))assert.equal(choices[3],'George Washington');
  }
 });

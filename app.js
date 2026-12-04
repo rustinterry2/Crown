@@ -1,4 +1,4 @@
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=washington-order-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=greene-arnold-flash-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=revolution-presentation-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=revolution-presentation-v1';
@@ -15,6 +15,7 @@ let selected=0,pendingTarget=null,attackingAlly=false,tactic='Stand and Fight',q
 let transferDraft={soldiers:0,knights:0,catapults:0},transferReturnMode='conquest';
 let message='',backMode='orders',scene='',sceneReturn='orders',sceneNotice='',sceneNoticeBack='',sceneOverlay='',story=[],storyEnd='orders',pendingMaiden=null,summary=[],reportScroll=0,flashId=0,flashVisible=false,visualOwners=null,visualHorsePos=null,visualAlive=null,guide='conquest',guideTarget=0,guideTicks=0;
 let queue=[],queueIndex=0,aiMessage='',aiRunning=false,pendingHomeAttack=null,pendingHumanFlash=0,lastSceneBefore='';let coloredMap=null,coloredMapKey='',tapActive=false;
+let arnoldOldColor=null,arnoldFlash=null;
 const GOLD_RAID_TITLE='Retrieve Stolen Gold',TRIAL_TITLE='Trial by Combat',UNION_TITLE='A Perpetual Union',TREASON_TITLE='Treason Revealed';
 const isPoliticalUnion=e=>e.action==='gold_raid_union'||e.action==='trial_union'||e.action==='perpetual_union';
 let noticeTitle='A Royal Message',noticePortrait=null,noticeIllustration=null,englandSelectionMask=null,horseHitTargets=[];
@@ -395,7 +396,11 @@ function drawSherwood(ctx,center=sherwoodCenter(),scaleFactor=artScale()){
   }
   ctx.restore();
 }
-function coloredBoard(){let owners=state.ids.map(id=>state.provinces[id].owner),castleIds=state.ids.filter(id=>state.provinces[id].secondary_castle),key=JSON.stringify([owners,castleIds,mapInfo?.seed??null,state.colors]);if(key===coloredMapKey&&coloredMap)return coloredMap;
+// Only the rendered map palette alternates. Engine allegiance and colors remain final.
+function mapDisplayColors(){
+  return arnoldFlash?.useOld?{...state.colors,[ARNOLD]:arnoldFlash.oldColor}:state.colors;
+}
+function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.map(id=>state.provinces[id].owner),castleIds=state.ids.filter(id=>state.provinces[id].secondary_castle),key=JSON.stringify([owners,castleIds,mapInfo?.seed??null,palette]);if(key===coloredMapKey&&coloredMap)return coloredMap;
   let canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;let x=canvas.getContext('2d');
   if(mapInfo?.type==='random'){
     x.drawImage(img['board.png'],0,0);
@@ -404,10 +409,10 @@ function coloredBoard(){let owners=state.ids.map(id=>state.provinces[id].owner),
     x.imageSmoothingEnabled=false;
     x.drawImage(img['board.png'],0,970,W,840,0,104,W,850);
     let px=mapInfo.cells,pw=mapInfo.w,ph=mapInfo.h,scale=4;
-    for(let yy=0;yy<ph;yy++)for(let xx=0;xx<pw;xx++){let id=px[yy*pw+xx];if(!id)continue;let edge=(xx===0||yy===0||xx===pw-1||yy===ph-1||px[yy*pw+xx-1]!==id||px[yy*pw+xx+1]!==id||px[(yy-1)*pw+xx]!==id||px[(yy+1)*pw+xx]!==id);x.fillStyle=edge?'#20130f':color(state.colors[state.provinces[id].owner]||[157,119,66]);x.fillRect(xx*scale,yy*scale,scale,scale);}
+    for(let yy=0;yy<ph;yy++)for(let xx=0;xx<pw;xx++){let id=px[yy*pw+xx];if(!id)continue;let edge=(xx===0||yy===0||xx===pw-1||yy===ph-1||px[yy*pw+xx-1]!==id||px[yy*pw+xx+1]!==id||px[(yy-1)*pw+xx]!==id||px[(yy+1)*pw+xx]!==id);x.fillStyle=edge?'#20130f':color(palette[state.provinces[id].owner]||[157,119,66]);x.fillRect(xx*scale,yy*scale,scale,scale);}
     for(let id of state.ids){let pr=state.provinces[id];if(pr.home_castle||pr.secondary_castle){let [cx,cy]=mapInfo.castles[id];drawMapCastle(x,id,cx,cy,pr.home_castle);}}
   }else{
-    let data=new Uint8ClampedArray(baseData.data);for(let i=0;i<data.length;i+=4){let id=hitData.data[i];if(id===11)id=14;if(!T[id])continue;let owner=state.provinces[id].owner,cl=state.colors[owner]||[157,119,66],alpha=paintData.data[i]/255;if(alpha<=.001)continue;for(let z=0;z<3;z++)data[i+z]=Math.round(data[i+z]*(1-alpha)+cl[z]*alpha);}x.putImageData(new ImageData(data,W,H),0,0);
+    let data=new Uint8ClampedArray(baseData.data);for(let i=0;i<data.length;i+=4){let id=hitData.data[i];if(id===11)id=14;if(!T[id])continue;let owner=state.provinces[id].owner,cl=palette[owner]||[157,119,66],alpha=paintData.data[i]/255;if(alpha<=.001)continue;for(let z=0;z<3;z++)data[i+z]=Math.round(data[i+z]*(1-alpha)+cl[z]*alpha);}x.putImageData(new ImageData(data,W,H),0,0);
     for(let id of castleIds){if(CASTLES.includes(id))continue;let [cx,cy]=CASTLE_POS[id];x.fillStyle='#c69c65';x.strokeStyle='#2a140e';x.fillRect(cx-13,cy-3,26,19);x.strokeRect(cx-13,cy-3,26,19);for(let dx of [-10,0,10])x.fillRect(cx+dx-4,cy-10,8,13);}
   }
   if(isOneidaMap(mapInfo))drawOneidaLonghouse(x,sherwoodCenter());else if(isScotsMap(mapInfo))drawScotsFort(x,sherwoodCenter());else if(isSeaMap(mapInfo))drawSeaBoat(x,mapInfo.boat||SEA_BOAT_CENTER);else drawSherwood(x);
@@ -1596,7 +1601,21 @@ function showEnding(){
   }
 }
 function storyBegin(steps,ending='orders'){story=steps;storyEnd=ending;storyNext();}
-function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}if(storyEnd==='__resume_orders__'){enterOrders(true);return;}if(storyEnd==='setup')freshSetup();else mode=storyEnd;render();return;}let [kind,payload,art,title]=story.shift();if(kind==='text')alertText(payload,'__story__',null,null,title);else if(kind==='text_top')alertText(payload,'__story__',null,art,title);else if(kind==='text_portrait')alertText(payload,'__story__',art,null,title);else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}else if(payload==='arnold_betrayal'){if(!state.betrayArnold())throw Error('Arnold betrayal no longer available');clearVisualState();}storyNext();}}
+function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}if(storyEnd==='__resume_orders__'){enterOrders(true);return;}if(storyEnd==='setup')freshSetup();else mode=storyEnd;render();return;}let [kind,payload,art,title]=story.shift();if(kind==='text')alertText(payload,'__story__',null,null,title);else if(kind==='text_top')alertText(payload,'__story__',null,art,title);else if(kind==='text_portrait'){const show=()=>alertText(payload,'__story__',art,null,title);if(title===TREASON_TITLE&&art===ARNOLD&&arnoldOldColor)showArnoldTerritoryFlash(show);else show();}else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}else if(payload==='arnold_betrayal'){const oldColor=[...state.colors[ARNOLD]];if(!state.betrayArnold())throw Error('Arnold betrayal no longer available');arnoldOldColor=oldColor;clearVisualState();}storyNext();}}
+function showArnoldTerritoryFlash(showNotice){
+  const oldColor=arnoldOldColor;arnoldOldColor=null;
+  if(!oldColor){showNotice();return;}
+  // Three old/new color cycles at 180 ms per state (1.08 seconds).
+  // Only Arnold's territories change; input is locked while the effect plays.
+  const effect={oldColor,useOld:true};arnoldFlash=effect;
+  showNotice();
+  let frame=0;
+  const interval=setInterval(()=>{
+    if(arnoldFlash!==effect){clearInterval(interval);return;}
+    if(++frame>=6){clearInterval(interval);arnoldFlash=null;render();return;}
+    effect.useOld=frame%2===0;render();
+  },180);
+}
 function showArnoldBetrayal(){
   storyBegin([
     ['text_top','Grave news reaches the Congress. Benedict Arnold, once counted among our most trusted commanders, has entered into secret dealings with the Crown.','treason_dispatch.webp',TREASON_TITLE],
@@ -1642,7 +1661,7 @@ function chooseCampaignLady(){
   try{localStorage.setItem(LADY_BAG_KEY,JSON.stringify(ladyBag));}catch(_){}
   return lady;
 }
-function startCampaign(){let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
+function startCampaign(){arnoldOldColor=null;arnoldFlash=null;let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
   assignCampaignNames();if(world)activeIdentity={...activeIdentity,forest:world.forest};state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:world?null:chooseCampaignLady(),world});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}
@@ -1925,7 +1944,7 @@ const FOREST_VISIT_MODES=new Set(['orders','conquest','move','battle','passage',
 function lowerContinueKey(x,y){
   return x>=0&&x<=W&&y>=H/2&&y<=H?CONTINUE_MODES[mode]||null:null;
 }
-function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,(['world_forest_audience','sea_people_audience','scots_audience','oneida_audience'].includes(scene)&&state?.world)?benefactor():options.map!=='england'&&/Robin pledges/.test(n)?'Robin Hood':null,null,scene==='oneida_audience'?'A Dispatch':undefined);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
+function handleClick(x,y){if(arnoldFlash)return;if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,(['world_forest_audience','sea_people_audience','scots_audience','oneida_audience'].includes(scene)&&state?.world)?benefactor():options.map!=='england'&&/Robin pledges/.test(n)?'Robin Hood':null,null,scene==='oneida_audience'?'A Dispatch':undefined);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=lowerContinueKey(x,y)||buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
   if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile')return;
@@ -1997,6 +2016,7 @@ function handleClick(x,y){if(mode==='splash'){mode='setup';render();return;}if(m
   }
 }
 function action(k){
+  if(arnoldFlash)return;
   secondGuideTap(k);
   if(mode==='profile'){if(k==='profile_back'){mode=profileReturnMode;profileLord=null;profileReturnMode=null;}return;}
   if(k.startsWith('profile:')&&state&&mode!=='setup'&&mode!=='ai_phase'){const lord=k.slice(8);if(characterDetails(state,lord)){profileLord=lord;profileReturnMode=mode;mode='profile';}return;}
@@ -2127,7 +2147,7 @@ function cancelPointerPress(){
   stopTroopRepeat();repeatPress=null;continuePress=null;pressedKey=null;pressedPointer=null;render();
 }
 gameCanvas.addEventListener('pointerdown',ev=>{
-  if(tapActive||mode==='ai_phase'||pressedPointer!==null||reportDrag||galleryDrag)return;
+  if(arnoldFlash||tapActive||mode==='ai_phase'||pressedPointer!==null||reportDrag||galleryDrag)return;
   const [x,y]=pointerPosition(ev);
   if(galleryHit(x,y)){
     galleryDrag={id:ev.pointerId,y,x,scroll:galleryScroll,key:buttonAt(x,y),moved:false};
@@ -2189,6 +2209,7 @@ gameCanvas.addEventListener('lostpointercapture',ev=>{
 gameCanvas.addEventListener('pointerleave',()=>{if(pressedPointer!==null)cancelPointerPress();});
 window.addEventListener('blur',()=>{reportDrag=null;if(galleryDrag){galleryDrag=null;pressedKey=null;render();}if(pressedPointer!==null)cancelPointerPress();});
 gameCanvas.addEventListener('pointerup',ev=>{
+  if(arnoldFlash)return;
   if(galleryDrag){if(galleryDrag.id!==ev.pointerId)return;const drag=galleryDrag,[x,y]=pointerPosition(ev);galleryDrag=null;pressedKey=null;if(gameCanvas.hasPointerCapture?.(ev.pointerId))gameCanvas.releasePointerCapture(ev.pointerId);if(!drag.moved&&Math.abs(y-drag.y)<=12&&Math.abs(x-drag.x)<=12&&drag.key&&drag.key===buttonAt(x,y)){handleClick(x,y);}render();return;}
   if(reportDrag){if(reportDrag.id===ev.pointerId){const drag=reportDrag,[x,y]=pointerPosition(ev);reportDrag=null;if(gameCanvas.hasPointerCapture?.(ev.pointerId))gameCanvas.releasePointerCapture(ev.pointerId);if(!drag.moved&&Math.abs(x-drag.x)<=12&&Math.abs(y-drag.y)<=12&&mode==='report'&&lowerContinueKey(x,y)&&!tapActive){tapActive=true;try{handleClick(x,y);}finally{render();setTimeout(()=>tapActive=false,45);}}}return;}
   if(tapActive)return;

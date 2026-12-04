@@ -1,13 +1,13 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v38-washington-order';
+const CACHE=PREFIX+'v39-greene-arnold-flash';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=washington-order-v1",
+  "app.js?v=greene-arnold-flash-v1",
   "campaign-identity.js?v=revolution-presentation-v1",
-  "world-roster.js?v=washington-order-v1",
+  "world-roster.js?v=greene-arnold-flash-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=revolution-presentation-v1",
   "random-map.js?v=realm-sizes-v2",
@@ -84,7 +84,7 @@ const PATHS=[
 ];
 const PORTRAITS=['charlemagne','joan','genghis','saladin','pachacuti','shaka','kamehameha','wu','hatshepsut','nzinga','lakshmibai','liliuokalani'].map(n=>'assets/world_'+n+'.webp');
 const ENGLAND_PORTRAITS=['henry','anne','richard_lionheart','alfred','marshal','harold','richard_iii','boudica','aethelflaed','matilda','mary','elizabeth'].map(n=>'assets/england_'+n+'.webp');
-const USA_PORTRAITS=["assets/rev_washington.webp","assets/rev_franklin.webp","assets/rev_hamilton.webp","assets/rev_lafayette.webp","assets/rev_adams.webp","assets/rev_sampson.webp","assets/rev_arnold_patriot.webp","assets/rev_arnold_loyalist.webp","assets/rev_hutchinson.webp","assets/rev_galloway.webp","assets/rev_butler.webp","assets/rev_shippen.webp","assets/rev_brant.webp","assets/usa_sacagawea.webp"];
+const USA_PORTRAITS=["assets/rev_washington.webp","assets/rev_franklin.webp","assets/rev_hamilton.webp","assets/rev_lafayette.webp","assets/rev_greene.webp","assets/rev_sampson.webp","assets/rev_arnold_patriot.webp","assets/rev_arnold_loyalist.webp","assets/rev_hutchinson.webp","assets/rev_galloway.webp","assets/rev_butler.webp","assets/rev_shippen.webp","assets/rev_brant.webp","assets/usa_sacagawea.webp"];
 const URLS=[...PATHS,...PORTRAITS,...ENGLAND_PORTRAITS,...USA_PORTRAITS].map(path=>new URL(path,ROOT).href);
 const REQUIRED=new Set(URLS);
 const HOME=new URL('index.html',ROOT).href;

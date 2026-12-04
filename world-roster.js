@@ -136,12 +136,12 @@ export const USA_ROSTER=Object.freeze({
     "flavor": "Intelligence agent whose work aided the American Revolution.",
     "faction": "Patriot"
   },
-  "Abigail Adams": {
-    "short": "Abigail Adams",
-    "gender": "female",
-    "asset": "rev_adams.webp",
+  "Nathanael Greene": {
+    "short": "Greene",
+    "gender": "male",
+    "asset": "rev_greene.webp",
     "reputation": "Resolute",
-    "flavor": "Advocate for independence and an influential political correspondent.",
+    "flavor": "A Continental general renowned for his strategic leadership in the Southern campaign.",
     "faction": "Patriot"
   },
   "Deborah Sampson": {
