@@ -38,6 +38,8 @@ function benefactor(){return state?.world?.benefactor||'Robin Hood';}
 const isSeaPeople=(game=state)=>game?.world?.kind==='known-world';
 const isSeaMap=m=>m?.identityId==='known-world';
 const isScots=(game=state)=>game?.world?.kind==='england-custom';
+const CUSTOM_ENGLAND_ART=Object.freeze({"saxon_castle.png":"custom_saxon_castle.webp","norman_castle.png":"custom_norman_castle.webp","castle_under_construction.webp":"custom_castle_under_construction.webp","revolt_council.webp":"custom_revolt_council.webp","home_castle_under_attack.png":"custom_stronghold_under_attack.webp","stronghold_fallen_message.png":"custom_stronghold_fallen_message.webp","home_castle_fallen.png":"custom_fallen_castle.webp","victory_message.png":"custom_victory_message.webp","the_end.png":"custom_the_end.webp","conquest_complete.jpg":"custom_conquest_complete.webp"});
+const campaignArt=(file,game=state)=>isScots(game)&&Object.hasOwn(CUSTOM_ENGLAND_ART,file)?CUSTOM_ENGLAND_ART[file]:file;
 const isScotsMap=m=>m?.identityId==='england-custom';
 const isOneida=(game=state)=>game?.world?.kind==='united-states';
 const isOneidaMap=m=>m?.identityId==='united-states';
@@ -103,6 +105,7 @@ function vikingLandingClose(im){
 }
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
   all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_invitation.webp','longbow_gathering.webp','longbow_aim.webp','longbow_bullseye.webp');
+  all.push(...Object.values(CUSTOM_ENGLAND_ART));
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
@@ -1212,8 +1215,9 @@ function canConfirmPurchase(){const cost=costOf();return cost>0&&cost<=state.lor
 function drawArmy(){let p=state.lords[state.human];header('Build Army',`Treasury: ${p.treasury} gold  /  Income: ${state.income(state.human)}`);[['soldiers','Soldiers',1],['knights','Knights',8],['catapults','Catapults',15],['castle','Castle',20]].forEach(([u,label,cost],i)=>{let y=1164+i*76;text(`${label}  ${cost} g`,123,y+6,'body',INK);text(u==='castle'?+(wantCastle):quantity[u],550,y+7,'body',INK,'right');button('minus:'+u,'-',[577,y,638,y+68],'body',false,false,u==='castle'?wantCastle:quantity[u]>0);button('plus:'+u,'+',[662,y,724,y+68],'body',false,false,p.treasury-costOf()>=cost&&(u!=='castle'||(!wantCastle&&hasCastleSite(state))));});text('Field troops: '+SUMMARY(p.campaign_army),426,1460,'small',INK,'center');text('Stronghold: '+SUMMARY(p.home_army),426,1504,'small',INK,'center');let cost=costOf();text(`Total: ${cost}   Remaining: ${Math.max(0,p.treasury-cost)}`,426,1548,'small',INK,'center');button('buy','Confirm Purchase',[165,1604,687,1686],'body',false,false,canConfirmPurchase());button('back','Back',[165,1694,687,1776]);}
 function drawCastlePick(){
   // Keep the territory map unobstructed; show the construction art above the purchase text.
-  const im=img[isOneida()?'rev_fort.webp':'castle_under_construction.webp'],w=320,h=208;
-  c.save();c.imageSmoothingEnabled=false;c.drawImage(im,(W-w)/2,995,w,h);c.restore();
+  const im=img[campaignArt(isOneida()?'rev_fort.webp':'castle_under_construction.webp')];
+  const scale=Math.min(320/im.width,208/im.height),w=isScots()?Math.round(im.width*scale):320,h=isScots()?Math.round(im.height*scale):208;
+  c.save();c.imageSmoothingEnabled=false;c.drawImage(im,(W-w)/2,995+(208-h)/2,w,h);c.restore();
   text('Place Thy Castle',426,1210,'title',INK,'center');
   text('Tap owned land without fortifications',426,1284,'small',LIGHT,'center');rule(1337);
   profileFit(selectedCastle?T[selectedCastle][0]:'None selected',426,1344,'name',710);
@@ -1488,7 +1492,7 @@ function betrayalTextLayout(value,areaWidth,areaHeight){
 }
 function drawBetrayal(){
   header('An Alliance Broken',reportMonth);
-  const im=img[isOneida()?'rev_fort.webp':'saxon_castle.png'],top=1168,scale=Math.min(440/im.width,190/im.height);
+  const im=img[campaignArt(isOneida()?'rev_fort.webp':'saxon_castle.png')],top=1168,scale=Math.min(440/im.width,190/im.height);
   const w=Math.round(im.width*scale),h=Math.round(im.height*scale);
   c.save();c.imageSmoothingEnabled=false;c.drawImage(im,Math.round((W-w)/2),top,w,h);c.restore();
   const textTop=top+h+10,textBottom=1612,areaWidth=710;
@@ -1517,7 +1521,8 @@ function showRandomEvent(event){
 }
 function drawRandomEvent(){
   header(randomEventTitle,reportMonth);
-  const im=img[isOneida()?(randomEventTitle==='A Province Revolts'?'union_congress.webp':'treason_dispatch.webp'):'revolt_council.webp'],w=320,h=Math.round(w*im.height/im.width);
+  const im=img[campaignArt(isOneida()?(randomEventTitle==='A Province Revolts'?'union_congress.webp':'treason_dispatch.webp'):'revolt_council.webp')];
+  const scale=isScots()?Math.min(320/im.width,218/im.height):320/im.width,w=Math.round(im.width*scale),h=Math.round(im.height*scale);
   c.save();c.imageSmoothingEnabled=false;c.drawImage(im,(W-w)/2,1168,w,h);c.restore();
   drawNoticeText(message,426,1168+h+12,1610,650);
   button('random_event_ok','Continue',[165,1626,687,1716]);
@@ -1675,8 +1680,8 @@ function secondGuideTap(key){
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
 function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(scene==='oneida_audience'&&isOneida())drawOneidaAudience();else if(scene==='scots_audience'&&isScots())drawScotsAudience();else if(scene==='sea_people_audience'&&isSeaPeople())drawSeaPeopleAudience();else if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
-function alertText(s,back=mode,face=null,illustration=null,title='A Royal Message'){noticeTitle=title;message=s;backMode=back;noticePortrait=options.map==='england'&&face==='Robin Hood'?null:face;noticeIllustration=illustration;mode='notice';render();}
-function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=file;sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
+function alertText(s,back=mode,face=null,illustration=null,title='A Royal Message'){noticeTitle=title;message=s;backMode=back;noticePortrait=options.map==='england'&&face==='Robin Hood'?null:face;noticeIllustration=campaignArt(illustration);mode='notice';render();}
+function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=campaignArt(file);sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
   if(isOneida()){
     if(state.outcome==='victory'){

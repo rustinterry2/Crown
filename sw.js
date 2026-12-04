@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v53-viking-difficulty-armies';
+const CACHE=PREFIX+'v54-custom-england-art';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=viking-difficulty-armies-v1",
+  "app.js?v=custom-england-art-v1",
   "campaign-identity.js?v=revolution-presentation-v1",
   "world-roster.js?v=viking-faction-v1",
   "world-geography.js?v=capital-v1",
@@ -57,6 +57,16 @@ const PATHS=[
   "assets/viking_chieftain.webp",
   "assets/viking_raven_banner.svg",
   "assets/longbow_invitation.webp",
+  "assets/custom_saxon_castle.webp",
+  "assets/custom_norman_castle.webp",
+  "assets/custom_castle_under_construction.webp",
+  "assets/custom_revolt_council.webp",
+  "assets/custom_stronghold_under_attack.webp",
+  "assets/custom_stronghold_fallen_message.webp",
+  "assets/custom_fallen_castle.webp",
+  "assets/custom_victory_message.webp",
+  "assets/custom_the_end.webp",
+  "assets/custom_conquest_complete.webp",
   "assets/longbow_gathering.webp",
   "assets/longbow_aim.webp",
   "assets/longbow_bullseye.webp",
