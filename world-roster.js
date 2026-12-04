@@ -57,6 +57,20 @@ export const ENGLAND_ROSTER=Object.freeze({
     "reputation": "Calculating",
     "flavor": "A Plantagenet king whose reign ended amid the Wars of the Roses."
   },
+  "Edward VI": {
+    "short": "Edward VI",
+    "gender": "male",
+    "asset": "england_edward_vi.webp",
+    "reputation": "Timid",
+    "flavor": "A young Tudor king who inherited the crown at the age of nine."
+  },
+  "Saint Patrick": {
+    "short": "Saint Patrick",
+    "gender": "male",
+    "asset": "england_saint_patrick.webp",
+    "reputation": "Jovial",
+    "flavor": "A British-born missionary remembered as the patron saint of Ireland."
+  },
   "Anne Boleyn": {
     "short": "Anne Boleyn",
     "gender": "female",
@@ -398,7 +412,7 @@ export function royalRescue(game,allies,rng){
 
 // Historical England: no geographic weighting. Prevent only close-relative
 // rescue unions; the rest of the campaign is an alternate historical setting.
-const ENGLAND_KIN=[['Henry VIII','Elizabeth I'],['Henry VIII','Mary I'],['Alfred the Great','Aethelflaed'],['Richard the Lionheart','Empress Matilda']];
+const ENGLAND_KIN=[['Henry VIII','Elizabeth I'],['Henry VIII','Mary I'],['Alfred the Great','Aethelflaed'],['Richard the Lionheart','Empress Matilda'],['Henry VIII','Edward VI'],['Edward VI','Mary I'],['Edward VI','Elizabeth I']];
 export function englandRescueCompatible(human,name){
  return ENGLAND_ROSTER[human]?.gender!==ENGLAND_ROSTER[name]?.gender&&!ENGLAND_KIN.some(pair=>pair.includes(human)&&pair.includes(name));
 }

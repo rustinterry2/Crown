@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync,readFileSync} from 'node:fs';
+import {ENGLAND_ROSTER,ENGLAND_NAMES,ENGLAND_ASSETS,HISTORICAL_NAMES,USA_ROSTER,worldChoices,choiceRanks,englandRescueCompatible} from '../world-roster.js';
+
+test('custom England has fourteen unique portraits and isolated characters',()=>{
+  assert.equal(ENGLAND_NAMES.length,14);
+  assert.equal(ENGLAND_NAMES.filter(n=>ENGLAND_ROSTER[n].gender==='male').length,8);
+  assert.equal(new Set(ENGLAND_ASSETS).size,14);
+  const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
+  for(const [name,asset] of [['Edward VI','england_edward_vi.webp'],['Saint Patrick','england_saint_patrick.webp']]){
+    assert.equal(ENGLAND_ROSTER[name].asset,asset);
+    assert.ok(existsSync(new URL('../assets/'+asset,import.meta.url)));
+    assert.ok(sw.includes("'"+asset.replace(/^england_|\.webp$/g,'')+"'"));
+    assert.ok(!HISTORICAL_NAMES.includes(name));
+    assert.ok(!Object.hasOwn(USA_ROSTER,name));
+    const rng={shuffle:n=>[name,...n.filter(x=>x!==name)]};
+    const choices=worldChoices(rng,'england-custom');
+    assert.ok(choices.includes(name));
+    assert.equal(new Set(choices).size,4);
+    assert.equal(Object.keys(choiceRanks(choices,'england-custom')).length,4);
+  }
+  assert.equal(englandRescueCompatible('Edward VI','Mary I'),false);
+  assert.equal(englandRescueCompatible('Edward VI','Elizabeth I'),false);
+  assert.equal(choiceRanks(['Saint Patrick','Edward VI','Harold Godwinson','Henry VIII'],'england-custom')['Harold Godwinson'],'Average');
+});
