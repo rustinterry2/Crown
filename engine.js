@@ -415,9 +415,11 @@ export class CrownState{
     return neutral.length?neutral:valid;
   }
   vikingArrivalDue(){return this.world?.kind==='england-custom'&&!this.outcome&&!this.viking_spawned&&this.turn+1>=this.viking_arrival_turn&&this.vikingLandingOptions().length>0;}
-  spawnVikings(){
+  spawnVikings(landing=null){
     if(!this.vikingArrivalDue())return null;
-    const id=this.viking_rng.choice(this.vikingLandingOptions()),pr=this.provinces[id],old=pr.owner;
+    const options=this.vikingLandingOptions();
+    if(landing!==null&&!options.includes(landing))return null;
+    const id=landing??this.viking_rng.choice(options),pr=this.provinces[id],old=pr.owner;
     this.viking_spawned=true;this.viking_landing=id;this.viking_boat=[...this.world.vikingCoasts[id].boat];this.viking_conquests=1;
     SHORT[VIKINGS]='Vikings';this.colors[VIKINGS]=[35,76,50];
     this.lords[VIKINGS]={faction:'Viking',home_province:id,treasury:0,home_army:EMPTY(),campaign_army:{soldiers:200,knights:0,catapults:0},campaign_province:id,alive:true,robin_uses_remaining:0,leadership_tier:'Strong',spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};

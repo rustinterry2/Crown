@@ -2,7 +2,7 @@ import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=revolution-presentation-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=revolution-presentation-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=viking-faction-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=viking-invasion-story-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -15,8 +15,8 @@ let selected=0,pendingTarget=null,attackingAlly=false,tactic='Stand and Fight',q
 let transferDraft={soldiers:0,knights:0,catapults:0},transferReturnMode='conquest';
 let message='',backMode='orders',scene='',sceneReturn='orders',sceneNotice='',sceneNoticeBack='',sceneOverlay='',story=[],storyEnd='orders',pendingMaiden=null,summary=[],reportScroll=0,flashId=0,flashVisible=false,visualOwners=null,visualHorsePos=null,visualAlive=null,guide='conquest',guideTarget=0,guideTicks=0;
 let queue=[],queueIndex=0,aiMessage='',aiRunning=false,pendingHomeAttack=null,pendingHumanFlash=0,lastSceneBefore='';let coloredMap=null,coloredMapKey='',tapActive=false;
-let arnoldOldColor=null,arnoldFlash=null,atlanticReveal=null;
-const GOLD_RAID_TITLE='Retrieve Stolen Gold',TRIAL_TITLE='Trial by Combat',UNION_TITLE='A Perpetual Union',TREASON_TITLE='Treason Revealed',DISCOVERY_TITLE='The New World';
+let arnoldOldColor=null,arnoldFlash=null,atlanticReveal=null,vikingFlash=null,vikingNoticeThrough=0;
+const GOLD_RAID_TITLE='Retrieve Stolen Gold',TRIAL_TITLE='Trial by Combat',UNION_TITLE='A Perpetual Union',TREASON_TITLE='Treason Revealed',DISCOVERY_TITLE='The New World',VIKING_TITLE='The Viking Invasion';
 const isPoliticalUnion=e=>e.action==='gold_raid_union'||e.action==='trial_union'||e.action==='perpetual_union';
 let noticeTitle='A Royal Message',noticePortrait=null,noticeIllustration=null,englandSelectionMask=null,horseHitTargets=[];
 const outlineCache=new Map();
@@ -91,7 +91,7 @@ function assignCampaignNames(){
 }
 function loadImage(file){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Failed loading '+file));im.src=A+(assetMap[file]||file);});}
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
-  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp');
+  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp');
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
@@ -398,6 +398,7 @@ function drawSherwood(ctx,center=sherwoodCenter(),scaleFactor=artScale()){
 }
 // Only the rendered map palette alternates. Engine allegiance and colors remain final.
 function mapDisplayColors(){
+  if(vikingFlash?.useOld)return {...state.colors,[VIKINGS]:vikingFlash.oldColor};
   return arnoldFlash?.useOld?{...state.colors,[ARNOLD]:arnoldFlash.oldColor}:state.colors;
 }
 function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.map(id=>state.provinces[id].owner),castleIds=state.ids.filter(id=>state.provinces[id].secondary_castle),key=JSON.stringify([owners,castleIds,mapInfo?.seed??null,palette]);if(key===coloredMapKey&&coloredMap)return coloredMap;
@@ -602,6 +603,36 @@ function drawAtlanticPassage(){
   }
   c.restore();
 }
+// Small square-sailed Norse longship, distinct from the Sea People.
+function drawVikingBoat(ctx,center){
+  const [x,y]=center;
+  const rows=[
+    '...........m............',
+    '...........mrr..........',
+    '....ooooooooooooooo.....',
+    '....ocrrccrrccrrcco.....',
+    '....ocrrccrrccrrcco.....',
+    '....ocrrccrrccrrcco.....',
+    '....ocrrccrrccrrcco.....',
+    '....ocrrccrrccrrcco.....',
+    '....ooooooooooooooo.....',
+    '...o.......m........oo..',
+    '..ob.......m.......obb..',
+    '..ob.......m......oboo..',
+    '...obbbbbbbbbbbbbbo.....',
+    '....obshshshshshbo......',
+    '.....obbbbbbbbbo........',
+    '.......ooooooo..........',
+    '....ww.........www......',
+    '........wwwwww..........'
+  ];
+  const palette={m:'#503322',r:'#9b352d',o:'#35251b',c:'#e8d8ab',b:'#926033',s:'#c49c54',h:'#62382a',w:'#9c8663'};
+  ctx.save();ctx.translate(Math.round(x)-24,Math.round(y)-18);
+  for(let yy=0;yy<rows.length;yy++)for(let xx=0;xx<rows[yy].length;xx++){
+    const fill=palette[rows[yy][xx]];if(fill){ctx.fillStyle=fill;ctx.fillRect(xx*2,yy*2,2,2);}
+  }
+  ctx.restore();
+}
 function renderMap(){
   horseHitTargets=[];if(!state){c.drawImage(img['board.png'],0,0);return;}
   const hold=visualOwners?captureVisualState():null;
@@ -610,6 +641,7 @@ function renderMap(){
     if(hold)coloredMapKey='';
     c.drawImage(coloredBoard(),0,0);
     drawAtlanticPassage();
+    if(isScotsMap(mapInfo)&&state.viking_spawned&&state.viking_boat)drawVikingBoat(c,state.viking_boat);
   const byTerritory=new Map();
   for(const [l,p] of Object.entries(state.lords)){
     if(!(visualAlive?.[l]??p.alive))continue;
@@ -627,7 +659,8 @@ function renderMap(){
       if(p){placed.push(p.box);horseHitTargets.push({id,x:p.x,y:p.y});horse(p.x,p.y,l===state.human);}
     });
   }
-  drawTerritoryLabels([...castleRects,...placed]);
+  const boatRect=isScotsMap(mapInfo)&&state.viking_spawned&&state.viking_boat?[state.viking_boat[0]-26,state.viking_boat[1]-20,state.viking_boat[0]+26,state.viking_boat[1]+20]:null;
+  drawTerritoryLabels([...castleRects,...placed,...(boatRect?[boatRect]:[])]);
   if(selected>0&&['read','move','castle_pick','battle','passage','random_event'].includes(mode))c.drawImage(territoryOutline(selected),0,0);
   if(flashVisible&&flashId)c.drawImage(territoryOutline(flashId),0,0);
   }finally{
@@ -1483,7 +1516,7 @@ function drawNotice(){
     if(hasPortrait)drawPortrait(noticePortrait,[540,1177,753,1440]);
     drawNoticeText(message,hasPortrait?298:426,1180,1600,hasPortrait?390:650);
   }
-  button('notice_ok','Continue',[165,1626,687,1708],'body',false,false,!atlanticReveal);
+  button('notice_ok','Continue',[165,1626,687,1708],'body',false,false,!atlanticReveal&&!vikingFlash);
 }
 function drawInvitation(maiden){
   if(!maiden&&isOneida()){
@@ -1634,7 +1667,43 @@ function showEnding(){
   }
 }
 function storyBegin(steps,ending='orders'){story=steps;storyEnd=ending;storyNext();}
-function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}if(storyEnd==='__resume_orders__'){enterOrders(true);return;}if(storyEnd==='setup')freshSetup();else mode=storyEnd;render();return;}let [kind,payload,art,title]=story.shift();if(kind==='text')alertText(payload,'__story__',null,null,title);else if(kind==='text_top')alertText(payload,'__story__',null,art,title);else if(kind==='text_portrait'){const show=()=>alertText(payload,'__story__',art,null,title);if(title===TREASON_TITLE&&art===ARNOLD&&arnoldOldColor)showArnoldTerritoryFlash(show);else show();}else if(kind==='atlantic_reveal')showAtlanticReveal();else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}else if(payload==='arnold_betrayal'){const oldColor=[...state.colors[ARNOLD]];if(!state.betrayArnold())throw Error('Arnold betrayal no longer available');arnoldOldColor=oldColor;clearVisualState();}storyNext();}}
+function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false);return;}if(storyEnd==='__resume_orders__'){enterOrders(true);return;}if(storyEnd==='__resume_report__'){finishReport();return;}if(storyEnd==='setup')freshSetup();else mode=storyEnd;render();return;}let [kind,payload,art,title]=story.shift();if(kind==='text')alertText(payload,'__story__',null,null,title);else if(kind==='text_top')alertText(payload,'__story__',null,art,title);else if(kind==='text_portrait'){const show=()=>alertText(payload,'__story__',art,null,title);if(title===TREASON_TITLE&&art===ARNOLD&&arnoldOldColor)showArnoldTerritoryFlash(show);else show();}else if(kind==='atlantic_reveal')showAtlanticReveal();else if(kind==='viking_reveal')showVikingReveal(payload);else if(kind==='scene')sceneShow(payload,'__story__');else if(kind==='action'){if(payload==='union'){state.maidenUnion(pendingMaiden);pendingMaiden=null;}else if(payload==='arnold_betrayal'){const oldColor=[...state.colors[ARNOLD]];if(!state.betrayArnold())throw Error('Arnold betrayal no longer available');arnoldOldColor=oldColor;clearVisualState();}storyNext();}}
+function showVikingInvasion(){
+  const landing=state.viking_rng.choice(state.vikingLandingOptions());
+  storyBegin([
+    ['text_top','Grave tidings arrive from the coast. Norse longships have been sighted upon the horizon. The people flee inland as the raiders draw near.','viking_warning.webp',VIKING_TITLE],
+    ['text_top',`The Norsemen have stormed ashore and seized the lands of ${T[landing][0]}. Two hundred warriors now march beneath their banner.`,'viking_landing.webp',VIKING_TITLE],
+    ['viking_reveal',landing],
+    ['text_portrait','We bow to no king and swear fealty to no crown. These lands are ours by right of conquest. Let none stand in our path.',VIKINGS,VIKING_TITLE]
+  ],'__resume_orders__');
+}
+function showVikingReveal(landing){
+  const previous=state.provinces[landing].owner;
+  const oldColor=[...(state.colors[previous]||[157,119,66])];
+  if(state.spawnVikings(landing)!==landing)throw Error('Viking landing is not available');
+  clearVisualState();
+  const effect={oldColor,useOld:true};vikingFlash=effect;
+  alertText('The raven banner now flies upon English soil. The invaders have established their foothold.','__story__',null,null,VIKING_TITLE);
+  let frame=0;
+  const interval=setInterval(()=>{
+    if(vikingFlash!==effect){clearInterval(interval);return;}
+    if(++frame>=12){clearInterval(interval);vikingFlash=null;render();return;}
+    effect.useOld=frame%2===0;render();
+  },180);
+}
+function showVikingUpdates(){
+  if(!isScots()||!state.viking_spawned)return false;
+  const events=state.ledger.filter(e=>e.id>vikingNoticeThrough&&['vikings_expanded','vikings_limit','vikings_defeated'].includes(e.action));
+  if(!events.length)return false;
+  vikingNoticeThrough=events[events.length-1].id;
+  const steps=events.map(e=>e.action==='vikings_expanded'
+    ?['text_portrait',`The Norse warband has marched beyond its coastal foothold and seized ${T[e.province][0]}.`,VIKINGS,VIKING_TITLE]
+    :e.action==='vikings_limit'
+      ?['text','The Vikings have fortified their occupied lands and appear content with their conquests.',null,VIKING_TITLE]
+      :['text','The raven banner has fallen. The surviving Norsemen flee to their longships, and their threat to England is ended.',null,VIKING_TITLE]);
+  storyBegin(steps,'__resume_report__');
+  return true;
+}
 function showNewWorldDiscovery(){
   storyBegin([
     ['text_top','Mariners return with wondrous tidings. Beyond the western ocean lie distant shores. A passage across the Atlantic may yet be found.','discovery_charts.webp',DISCOVERY_TITLE],
@@ -1682,7 +1751,7 @@ function showArnoldBetrayal(){
     ['text_portrait','Benedict Arnold has joined the Loyalists, bringing all territories under his command with him. His betrayal has strengthened the enemy, but the cause of independence endures.',ARNOLD,TREASON_TITLE]
   ],'__resume_orders__');
 }
-function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(isOneida()&&state.arnoldBetrayalDue()){showArnoldBetrayal();return;}if(isSeaPeople()&&state.newWorldDiscoveryDue()){showNewWorldDiscovery();return;}if(isScots()&&state.vikingArrivalDue()){const id=state.spawnVikings();storyBegin([['text',`The Norsemen have stormed ashore and seized the lands of ${T[id][0]}. Two hundred warriors now march beneath their banner. They swear fealty to no crown.`,null,'The Viking Invasion']],'__resume_orders__');return;}if(begin){let ally=state.maidenCandidate();if(ally&&isSeaPeople()){const raid=goldRaidTarget(state,ally);if(raid)state.world.goldRaid=raid;else ally=null;}else if(ally&&state.world&&!isScots()&&!isOneida()){const rescue=royalRescue(state,state.maidenCandidates(),new Rng((state.seed^0x8ad35cb1^state.turn)>>>0));if(rescue){state.world.rescue=rescue;state.lady=rescue.name;ally=rescue.ally;}else ally=null;}if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
+function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(isOneida()&&state.arnoldBetrayalDue()){showArnoldBetrayal();return;}if(isSeaPeople()&&state.newWorldDiscoveryDue()){showNewWorldDiscovery();return;}if(isScots()&&state.vikingArrivalDue()){showVikingInvasion();return;}if(begin){let ally=state.maidenCandidate();if(ally&&isSeaPeople()){const raid=goldRaidTarget(state,ally);if(raid)state.world.goldRaid=raid;else ally=null;}else if(ally&&state.world&&!isScots()&&!isOneida()){const rescue=royalRescue(state,state.maidenCandidates(),new Rng((state.seed^0x8ad35cb1^state.turn)>>>0));if(rescue){state.world.rescue=rescue;state.lady=rescue.name;ally=rescue.ally;}else ally=null;}if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
 // Randomly shuffle all four ladies once per block of four new campaigns.
 // Keep unused selections across browser reloads, and avoid a repeat at the
 // boundary between blocks. In private browsing, retain the bag in memory.
@@ -1718,7 +1787,7 @@ function chooseCampaignLady(){
   try{localStorage.setItem(LADY_BAG_KEY,JSON.stringify(ladyBag));}catch(_){}
   return lady;
 }
-function startCampaign(){arnoldOldColor=null;arnoldFlash=null;atlanticReveal=null;let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
+function startCampaign(){arnoldOldColor=null;arnoldFlash=null;atlanticReveal=null;vikingFlash=null;vikingNoticeThrough=0;let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
   assignCampaignNames();if(world)activeIdentity={...activeIdentity,forest:world.forest};state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:world?null:chooseCampaignLady(),world});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}
@@ -1745,6 +1814,7 @@ function monthReportRecords(ledger,turn){
 }
 function finishReport(){
   aiRunning=false;
+  if(state.outcome!=='defeat'&&showVikingUpdates())return;
   // A finished campaign goes straight to its existing ending sequence.
   // Callers reach this point only after the final battle/notice completes.
   if(state.outcome){showEnding();return;}
@@ -2001,7 +2071,7 @@ const FOREST_VISIT_MODES=new Set(['orders','conquest','move','battle','passage',
 function lowerContinueKey(x,y){
   return x>=0&&x<=W&&y>=H/2&&y<=H?CONTINUE_MODES[mode]||null:null;
 }
-function handleClick(x,y){if(arnoldFlash||atlanticReveal)return;if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,(['world_forest_audience','sea_people_audience','scots_audience','oneida_audience'].includes(scene)&&state?.world)?benefactor():options.map!=='england'&&/Robin pledges/.test(n)?'Robin Hood':null,null,scene==='oneida_audience'?'A Dispatch':undefined);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
+function handleClick(x,y){if(arnoldFlash||atlanticReveal||vikingFlash)return;if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,(['world_forest_audience','sea_people_audience','scots_audience','oneida_audience'].includes(scene)&&state?.world)?benefactor():options.map!=='england'&&/Robin pledges/.test(n)?'Robin Hood':null,null,scene==='oneida_audience'?'A Dispatch':undefined);return;}if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=lowerContinueKey(x,y)||buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
   if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile')return;
@@ -2073,7 +2143,7 @@ function handleClick(x,y){if(arnoldFlash||atlanticReveal)return;if(mode==='splas
   }
 }
 function action(k){
-  if(arnoldFlash||atlanticReveal)return;
+  if(arnoldFlash||atlanticReveal||vikingFlash)return;
   secondGuideTap(k);
   if(mode==='profile'){if(k==='profile_back'){mode=profileReturnMode;profileLord=null;profileReturnMode=null;}return;}
   if(k.startsWith('profile:')&&state&&mode!=='setup'&&mode!=='ai_phase'){const lord=k.slice(8);if(characterDetails(state,lord)){profileLord=lord;profileReturnMode=mode;mode='profile';}return;}
@@ -2204,7 +2274,7 @@ function cancelPointerPress(){
   stopTroopRepeat();repeatPress=null;continuePress=null;pressedKey=null;pressedPointer=null;render();
 }
 gameCanvas.addEventListener('pointerdown',ev=>{
-  if(arnoldFlash||atlanticReveal||tapActive||mode==='ai_phase'||pressedPointer!==null||reportDrag||galleryDrag)return;
+  if(arnoldFlash||atlanticReveal||vikingFlash||tapActive||mode==='ai_phase'||pressedPointer!==null||reportDrag||galleryDrag)return;
   const [x,y]=pointerPosition(ev);
   if(galleryHit(x,y)){
     galleryDrag={id:ev.pointerId,y,x,scroll:galleryScroll,key:buttonAt(x,y),moved:false};
@@ -2266,7 +2336,7 @@ gameCanvas.addEventListener('lostpointercapture',ev=>{
 gameCanvas.addEventListener('pointerleave',()=>{if(pressedPointer!==null)cancelPointerPress();});
 window.addEventListener('blur',()=>{reportDrag=null;if(galleryDrag){galleryDrag=null;pressedKey=null;render();}if(pressedPointer!==null)cancelPointerPress();});
 gameCanvas.addEventListener('pointerup',ev=>{
-  if(arnoldFlash||atlanticReveal)return;
+  if(arnoldFlash||atlanticReveal||vikingFlash)return;
   if(galleryDrag){if(galleryDrag.id!==ev.pointerId)return;const drag=galleryDrag,[x,y]=pointerPosition(ev);galleryDrag=null;pressedKey=null;if(gameCanvas.hasPointerCapture?.(ev.pointerId))gameCanvas.releasePointerCapture(ev.pointerId);if(!drag.moved&&Math.abs(y-drag.y)<=12&&Math.abs(x-drag.x)<=12&&drag.key&&drag.key===buttonAt(x,y)){handleClick(x,y);}render();return;}
   if(reportDrag){if(reportDrag.id===ev.pointerId){const drag=reportDrag,[x,y]=pointerPosition(ev);reportDrag=null;if(gameCanvas.hasPointerCapture?.(ev.pointerId))gameCanvas.releasePointerCapture(ev.pointerId);if(!drag.moved&&Math.abs(x-drag.x)<=12&&Math.abs(y-drag.y)<=12&&mode==='report'&&lowerContinueKey(x,y)&&!tapActive){tapActive=true;try{handleClick(x,y);}finally{render();setTimeout(()=>tapActive=false,45);}}}return;}
   if(tapActive)return;
