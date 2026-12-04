@@ -17,6 +17,7 @@ let message='',backMode='orders',scene='',sceneReturn='orders',sceneNotice='',sc
 let queue=[],queueIndex=0,aiMessage='',aiRunning=false,pendingHomeAttack=null,pendingHumanFlash=0,lastSceneBefore='';let coloredMap=null,coloredMapKey='',tapActive=false;
 let arnoldOldColor=null,arnoldFlash=null,atlanticReveal=null,vikingFlash=null,vikingNoticeThrough=0;
 const VIKING_LEADER='Halfdan Ragnarsson';
+const LONGBOW_TITLE='The Tournament of the Longbow';
 const GOLD_RAID_TITLE='Retrieve Stolen Gold',TRIAL_TITLE='Trial by Combat',UNION_TITLE='A Perpetual Union',TREASON_TITLE='Treason Revealed',DISCOVERY_TITLE='The New World',VIKING_TITLE='The Viking Invasion';
 const isPoliticalUnion=e=>e.action==='gold_raid_union'||e.action==='trial_union'||e.action==='perpetual_union';
 let noticeTitle='A Royal Message',noticePortrait=null,noticeIllustration=null,englandSelectionMask=null,horseHitTargets=[];
@@ -101,7 +102,7 @@ function vikingLandingClose(im){
   return crop;
 }
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
-  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg');
+  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_gathering.svg','longbow_aim.svg','longbow_bullseye.svg');
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
@@ -1541,6 +1542,12 @@ function drawNotice(){
   button('notice_ok','Continue',[165,1626,687,1708],'body',false,false,!atlanticReveal&&!vikingFlash);
 }
 function drawInvitation(maiden){
+  if(!maiden&&isScots()){
+    header(LONGBOW_TITLE,status());
+    boundedLines(['Heralds proclaim a grand contest of the longbow.','The finest archers in England shall gather to prove their skill.','Wilt thou compete for honor and renown?'],426,1190,1526,680,'body',12);
+    button('tournament_yes','Enter the Contest',[112,1538,740,1626]);
+    button('tournament_no','Decline the Invitation',[112,1634,740,1722]);return;
+  }
   if(!maiden&&isOneida()){
     header('A Military Muster',status());
     boundedLines(['The commanders gather for a military muster.','Demonstrate your marksmanship before the assembled troops and earn their respect.','Will you enter the competition?'],426,1190,1526,680,'body',12);
@@ -2191,6 +2198,18 @@ function action(k){
   if(k==='betrayal_ok'&&mode==='betrayal'){const art=pendingBetrayalSiege;pendingBetrayalSiege=null;if(art)sceneShow(art,'__resume_ai__');else resumeAi();return;}
   if(k==='random_event_ok'&&mode==='random_event'){selected=0;randomEventTitle='';finishReport();return;}
   if(k==='report_ok'){if(state.outcome)showEnding();else enterOrders(true);return;}
+  if(k==='tournament_yes'&&isScots()){
+    state.tournament_pending=false;state.tournament_held=true;const rank=state.changeRank(state.human,1);
+    storyBegin([
+      ['text_top','The nobles assemble upon the tournament grounds. The archers take their places, and the crowd falls silent.','longbow_gathering.svg',LONGBOW_TITLE],
+      ['scene','longbow_aim.svg'],
+      ['text_top',`Thine arrow strikes the very heart of the mark! The assembled nobles cheer thy skill. Thy renown grows throughout England. Thy leadership is now ${rank}.`,'longbow_bullseye.svg',LONGBOW_TITLE]
+    ]);return;
+  }
+  if(k==='tournament_no'&&isScots()){
+    state.tournament_pending=false;state.tournament_held=true;const rank=state.changeRank(state.human,-1);
+    alertText(`Thou hast declined the contest. Thy leadership is now ${rank}.`,'orders',null,null,LONGBOW_TITLE);return;
+  }
   if(k==='tournament_yes'&&isOneida()){
     state.tournament_pending=false;state.tournament_held=true;const rank=state.changeRank(state.human,1);
     storyBegin([['scene','rev_muster.webp'],['text',`Before the assembled troops, you have demonstrated your skill and earned their respect. Your leadership is now ${rank}.`,null,'A Military Muster']]);return;

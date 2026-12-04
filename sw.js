@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v49-viking-victory-departure';
+const CACHE=PREFIX+'v50-longbow-tournament';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=viking-victory-departure-v1",
+  "app.js?v=longbow-tournament-v1",
   "campaign-identity.js?v=revolution-presentation-v1",
   "world-roster.js?v=viking-faction-v1",
   "world-geography.js?v=capital-v1",
@@ -56,6 +56,9 @@ const PATHS=[
   "assets/viking_landing.webp",
   "assets/viking_chieftain.webp",
   "assets/viking_raven_banner.svg",
+  "assets/longbow_gathering.svg",
+  "assets/longbow_aim.svg",
+  "assets/longbow_bullseye.svg",
   "assets/treason_dispatch.webp",
   "assets/treason_meeting.webp",
   "assets/rev_battlefield.webp",
