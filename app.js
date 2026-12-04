@@ -1546,6 +1546,19 @@ function drawWorldSideNotice(value,im){
   drawFittedIllustration(im,449,1170,776,1607);
   drawNoticeText(value,258,1170,1607,338,betrayalTextLayout(value,338,437));
 }
+// The wide Known World paintings need a larger, centered presentation.
+// Reserve enough room for the full message below the art.
+function drawWorldTopNotice(value,im){
+  const top=1170,bottom=1610,gap=12;
+  const desired=noticeLayout(value,700,154);
+  const reserve=Math.max(78,Math.min(154,Math.ceil(desired.height*desired.scale)+8));
+  const scale=Math.min(530/im.width,(bottom-top-gap-reserve)/im.height);
+  const w=Math.round(im.width*scale),h=Math.round(im.height*scale);
+  c.save();c.imageSmoothingEnabled=false;
+  c.drawImage(im,Math.round((W-w)/2),top,w,h);c.restore();
+  const textTop=top+h+gap;
+  drawNoticeText(value,W/2,textTop,bottom,700,betrayalTextLayout(value,700,bottom-textTop));
+}
 function rescueIllustrationLayout(value,im){
   // Prefer readable body text; shrink the illustration to make room rather
   // than overlaying the words. Preserve the original image aspect ratio.
@@ -1606,7 +1619,8 @@ function drawRandomEvent(){
   header(randomEventTitle,reportMonth);
   const im=img[isSeaPeople()?KNOWN_WORLD_RANDOM_ART[randomEventTitle]:campaignArt(isOneida()?(randomEventTitle==='A Province Revolts'?'union_congress.webp':'treason_dispatch.webp'):'revolt_council.webp')];
   if(isSeaPeople()){
-    drawWorldSideNotice(message,im);
+    if(randomEventTitle==='Sabotage!')drawWorldTopNotice(message,im);
+    else drawWorldSideNotice(message,im);
     button('random_event_ok','Continue',[165,1626,687,1716]);return;
   }
   if(isScots()&&['A Province Revolts','Robbers Strike','Sabotage!'].includes(randomEventTitle)){
@@ -1624,7 +1638,7 @@ function drawNotice(){
   if(noticeIllustration&&img[noticeIllustration]){
     const im=img[noticeIllustration];
     if(isSeaPeople()&&['world_victory_message.webp','world_conquest_complete.webp','world_stronghold_fallen.webp'].includes(noticeIllustration)){
-      drawWorldSideNotice(message,im);
+      drawWorldTopNotice(message,im);
     }else if(isScots()&&['custom_victory_message.webp','custom_conquest_complete.webp','custom_stronghold_fallen_message.webp'].includes(noticeIllustration)){
       drawEnglandSideNotice(message,im);
     }else{
