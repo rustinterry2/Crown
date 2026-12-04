@@ -1,6 +1,7 @@
 // Crown browser edition — campaign rules ported from crown.py, 2026-11-23.
 // No DOM dependencies: use in tests and browser with same battle/AI rules.
 export const U=['soldiers','knights','catapults'];
+export const VIKINGS='Vikings';
 export const PRICES={soldiers:1,knights:8,catapults:15,castle:20};
 export const T={1:['Cumbria',3,0],2:['Yorkshire',2,12],3:['Lancashire',4,6],4:['Lincolnshire',3,12],5:['Nottingham',2,0],6:['Gwynedd',2,16],7:['Leicester',2,5],8:['Norfolk',6,0],9:['Clwyd',3,0],10:['Cambridge',5,6],12:['Glamorgan',1,16],13:['Gloucester',7,12],14:['Buckingham',8,0],15:['Essex',6,8],16:['Hampshire',3,8],17:['Dorset',4,6],18:['Sussex',7,8],19:['Cornwall',8,0]};
 export const IDS=Object.keys(T).map(Number);
@@ -150,6 +151,12 @@ export class CrownState{
     // Player turn numbering starts at one; this.turn counts completed months.
     // A separate seeded stream leaves combat and existing events untouched.
     if(revolution){this.arnold_betrayal_turn=6+Math.floor(new Rng((this.seed^0xb37a91d5)>>>0).random()*4);this.arnold_betrayal_done=false;}
+    if(world?.kind==='england-custom'){
+      this.viking_rng=new Rng((this.seed^0x5d8c317b)>>>0);
+      this.viking_arrival_turn=6+Math.floor(this.viking_rng.random()*3);
+      this.viking_max_territories=this.viking_rng.random()<.75?2:3;
+      this.viking_spawned=false;this.viking_garrisons={};this.viking_conquests=0;
+    }
     const assignments={};
     if(revolution){
       const homes=[...SAXON,...NORMAN],patriots=[this.human,...others];
@@ -201,9 +208,16 @@ export class CrownState{
   penalizeAllyAttack(l,ally,id){const previous=this.rank(l),rank=this.changeRank(l,-1,{reason:'ally_attack',ally,target:id});return {ally,previous,rank,province:id};}
   friendly(a,b){return Boolean(b&&a!==b&&this.lords[b]&&this.lords[a].faction===this.lords[b].faction&&!this.hostilities.includes([a,b].sort().join('|')));}
   declareWar(a,b){if(this.friendly(a,b)){this.hostilities.push([a,b].sort().join('|'));this.event('alliance_broken',a,null,{enemy:b});return true;}return false;}
-  retreat(l){if(this.lords[l]?.alive){let p=this.lords[l];let old=p.campaign_province;p.campaign_province=p.home_province;this.event('army_retreated',l,p.home_province,{from_province:old});}}
-  purchase(l,units){let p=this.lords[l],cost=U.reduce((n,u)=>n+(units[u]||0)*PRICES[u],0);if(U.some(u=>!Number.isInteger(units[u]||0)||(units[u]||0)<0))throw Error('Invalid troop quantity');if(cost>p.treasury)throw Error('Not enough gold');p.treasury-=cost;p.gold_spent_total+=cost;for(let u of U)p.home_army[u]+=(units[u]||0);this.event('purchase_troops',l,null,{cost,units});return cost;}
-  purchaseCastle(l,id,human=false){let p=this.provinces[id],lp=this.lords[l];if(p.owner!==l||p.home_castle||p.secondary_castle)throw Error('A Castle requires owned land without a Stronghold or Castle');if(lp.treasury<20)throw Error('Not enough gold');lp.treasury-=20;lp.gold_spent_total+=20;p.secondary_castle=true;p.castle_garrison=human?10:15;this.event('build_castle',l,id);}
+  retreat(l,exclude=null){if(this.lords[l]?.alive){let p=this.lords[l];let old=p.campaign_province;
+    if(l===VIKINGS){
+      const owned=this.ids.filter(id=>id!==exclude&&this.provinces[id].owner===l);
+      if(!owned.length)return;
+      p.campaign_province=owned.includes(old)?old:owned.includes(p.home_province)?p.home_province:owned[0];
+    }else p.campaign_province=p.home_province;
+    this.event('army_retreated',l,p.campaign_province,{from_province:old});
+  }}
+  purchase(l,units){if(l===VIKINGS)throw Error('The Vikings cannot recruit troops');let p=this.lords[l],cost=U.reduce((n,u)=>n+(units[u]||0)*PRICES[u],0);if(U.some(u=>!Number.isInteger(units[u]||0)||(units[u]||0)<0))throw Error('Invalid troop quantity');if(cost>p.treasury)throw Error('Not enough gold');p.treasury-=cost;p.gold_spent_total+=cost;for(let u of U)p.home_army[u]+=(units[u]||0);this.event('purchase_troops',l,null,{cost,units});return cost;}
+  purchaseCastle(l,id,human=false){if(l===VIKINGS)throw Error('The Vikings cannot build castles');let p=this.provinces[id],lp=this.lords[l];if(p.owner!==l||p.home_castle||p.secondary_castle)throw Error('A Castle requires owned land without a Stronghold or Castle');if(lp.treasury<20)throw Error('Not enough gold');lp.treasury-=20;lp.gold_spent_total+=20;p.secondary_castle=true;p.castle_garrison=human?10:15;this.event('build_castle',l,id);}
   transferHere(l){let p=this.lords[l],pr=this.provinces[p.campaign_province];return pr.owner===l&&(pr.home_castle||pr.secondary_castle);}
   castleReserve(l){if(!this.transferHere(l))return null;let p=this.lords[l],pr=this.provinces[p.campaign_province];return p.home_province===p.campaign_province?p.home_army:{soldiers:pr.castle_garrison, ...pr.castle_equipment};}
   transfer(l,units,direction='out'){
@@ -221,10 +235,10 @@ export class CrownState{
   }
   useRobin(){let p=this.lords[this.human];if(this.robin_pending)throw Error('Robin is already pledged');if(p.robin_uses_remaining<=0)throw Error('Robin cannot help again');this.robin_pending=true;this.event('robin_pledged',this.human);}
   consumeRobin(a,b){if(a!==this.human||!this.robin_pending||!b)return false;let p=this.lords[a];this.robin_pending=false;if(p.robin_uses_remaining<1)return false;p.robin_uses_remaining--;this.event('robin_aid',a);return true;}
-  legalMove(l,id){let p=this.lords[l],from=p.campaign_province;if(!this.provinces[id])return [false,'Choose a territory'];if(id===from)return [false,'The army is already there'];if(!this.neighbors[from].includes(id)&&!(id===p.home_province&&this.provinces[id].owner===l))return [false,'Move into a bordering province'];if(p.campaign_army.soldiers+p.campaign_army.knights===0)return [false,'Transfer soldiers or knights before marching'];let owner=this.provinces[id].owner,pr=this.provinces[id];if(owner!==l&&!this.friendly(l,owner)&&(pr.home_castle||pr.secondary_castle)&&p.campaign_army.catapults<1)return [false,'You need a catapult to siege this '+(pr.home_castle?'Stronghold':'Castle')];return [true,''];}
+  legalMove(l,id){let p=this.lords[l],from=p.campaign_province;if(!this.provinces[id])return [false,'Choose a territory'];if(id===from)return [false,'The army is already there'];if(!this.neighbors[from].includes(id)&&!(id===p.home_province&&this.provinces[id].owner===l))return [false,'Move into a bordering province'];if(p.campaign_army.soldiers+p.campaign_army.knights===0)return [false,'Transfer soldiers or knights before marching'];let owner=this.provinces[id].owner,pr=this.provinces[id];if(l===VIKINGS&&owner!==l&&(pr.home_castle||pr.secondary_castle||this.viking_conquests>=this.viking_max_territories||this.territoryCount(l)>=this.viking_max_territories))return [false,'The Vikings cannot expand there'];if(owner!==l&&!this.friendly(l,owner)&&(pr.home_castle||pr.secondary_castle)&&p.campaign_army.catapults<1)return [false,'You need a catapult to siege this '+(pr.home_castle?'Stronghold':'Castle')];return [true,''];}
   strength(stack,l,t='Stand and Fight'){let soldier=stack.soldiers,knight=stack.knights*(t==='Ferocious Attack'?6.6:5),cat=stack.catapults*(t==='Bombard'?11:3),lead=this.leadershipValue(l);if(t==='Outflank')lead*=OUTFLANK_MULTIPLIER[this.rank(l)];if(t==='Ferocious Attack')soldier*=1.12;return(soldier+knight+cat)*lead;}
   visiting(id){let owner=this.provinces[id].owner;if(!owner||!this.lords[owner].alive)return [];return Object.keys(this.lords).filter(l=>l!==owner&&this.lords[l].alive&&this.lords[l].campaign_province===id&&COUNT(this.lords[l].campaign_army)>0&&this.friendly(owner,l));}
-  stacks(id){let pr=this.provinces[id],owner=pr.owner;if(!owner)return [];let p=this.lords[owner],a=[];if(pr.home_castle&&p.home_province===id)a.push({lord:owner,kind:'home',stack:p.home_army});if(p.campaign_province===id&&COUNT(p.campaign_army))a.push({lord:owner,kind:'campaign',stack:p.campaign_army});if((pr.home_castle||pr.secondary_castle)&&p.home_province!==id){let c={soldiers:pr.castle_garrison,...pr.castle_equipment};if(COUNT(c))a.push({lord:owner,kind:'castle',stack:c});}for(let visitor of this.visiting(id))a.push({lord:visitor,kind:'campaign',stack:this.lords[visitor].campaign_army});return a;}
+  stacks(id){let pr=this.provinces[id],owner=pr.owner;if(!owner)return [];let p=this.lords[owner],a=[];if(owner===VIKINGS&&this.viking_garrisons?.[id])a.push({lord:owner,kind:'viking_garrison',stack:{soldiers:this.viking_garrisons[id],knights:0,catapults:0}});if(pr.home_castle&&p.home_province===id)a.push({lord:owner,kind:'home',stack:p.home_army});if(p.campaign_province===id&&COUNT(p.campaign_army))a.push({lord:owner,kind:'campaign',stack:p.campaign_army});if((pr.home_castle||pr.secondary_castle)&&p.home_province!==id){let c={soldiers:pr.castle_garrison,...pr.castle_equipment};if(COUNT(c))a.push({lord:owner,kind:'castle',stack:c});}for(let visitor of this.visiting(id))a.push({lord:visitor,kind:'campaign',stack:this.lords[visitor].campaign_army});return a;}
   defenders(id){let a=EMPTY();for(let s of this.stacks(id))for(let u of U)a[u]+=s.stack[u];return a;}
   defensePower(id){return this.stacks(id).reduce((n,s)=>n+this.strength(s.stack,s.lord),0);}
   expectedOdds(l,id,t='Stand and Fight'){
@@ -234,10 +248,10 @@ export class CrownState{
   }
   casualties(l,kind,loss){let p=this.lords[l],stack=p[kind+'_army'];for(let u of U){let n=loss[u]||0;stack[u]=Math.max(0,stack[u]-n);}p.troops_lost_total+=COUNT(loss);this.event('casualties',l,null,{kind,loss});}
   attackerCasualties(l,f,complete=false){let army=this.lords[l].campaign_army,loss=EMPTY();for(let u of U)loss[u]=complete?army[u]:Math.min(army[u],pyround(army[u]*f));if(COUNT(loss))this.casualties(l,'campaign',loss);return COUNT(loss);}
-  defenderCasualties(id,f,captured=false){let owner=this.provinces[id].owner;if(!owner)return 0;let stacks=this.stacks(id);let fullHome=captured&&this.provinces[id].home_castle&&this.lords[owner].home_province===id;let losses=stacks.map(()=>EMPTY());for(let u of U){let partial=[];stacks.forEach((s,i)=>{let full=captured&&(s.kind==='castle'||s.kind==='home'||(fullHome&&s.lord===owner));if(full)losses[i][u]=s.stack[u];else if(s.stack[u])partial.push([i,s.stack[u]]);});let total=partial.reduce((x,[,q])=>x+q,0);if(!total)continue;let wanted=Math.min(total,Math.max(0,pyround(total*f))),assigned=0,remainder=[];for(let [i,q] of partial){let raw=wanted*q/total,w=Math.floor(raw);losses[i][u]=w;assigned+=w;remainder.push([raw-w,i]);}remainder.sort((a,b)=>b[0]-a[0]||a[1]-b[1]);for(let j=0;j<wanted-assigned;j++)losses[remainder[j][1]][u]++;}
-    let count=0;stacks.forEach((s,i)=>{let loss=losses[i];if(COUNT(loss)){if(s.kind==='castle'){let p=this.provinces[id];p.castle_garrison=Math.max(0,p.castle_garrison-loss.soldiers);for(let u of ['knights','catapults'])p.castle_equipment[u]=Math.max(0,p.castle_equipment[u]-loss[u]);this.lords[s.lord].troops_lost_total+=COUNT(loss);this.event('casualties',s.lord,id,{kind:'castle',loss});}else this.casualties(s.lord,s.kind,loss);count+=COUNT(loss);}});return count;
+  defenderCasualties(id,f,captured=false){let owner=this.provinces[id].owner;if(!owner)return 0;let stacks=this.stacks(id);let fullHome=captured&&this.provinces[id].home_castle&&this.lords[owner].home_province===id;let losses=stacks.map(()=>EMPTY());for(let u of U){let partial=[];stacks.forEach((s,i)=>{let full=captured&&(s.kind==='viking_garrison'||s.kind==='castle'||s.kind==='home'||(fullHome&&s.lord===owner));if(full)losses[i][u]=s.stack[u];else if(s.stack[u])partial.push([i,s.stack[u]]);});let total=partial.reduce((x,[,q])=>x+q,0);if(!total)continue;let wanted=Math.min(total,Math.max(0,pyround(total*f))),assigned=0,remainder=[];for(let [i,q] of partial){let raw=wanted*q/total,w=Math.floor(raw);losses[i][u]=w;assigned+=w;remainder.push([raw-w,i]);}remainder.sort((a,b)=>b[0]-a[0]||a[1]-b[1]);for(let j=0;j<wanted-assigned;j++)losses[remainder[j][1]][u]++;}
+    let count=0;stacks.forEach((s,i)=>{let loss=losses[i];if(COUNT(loss)){if(s.kind==='viking_garrison'){this.viking_garrisons[id]=Math.max(0,this.viking_garrisons[id]-loss.soldiers);this.lords[s.lord].troops_lost_total+=COUNT(loss);this.event('casualties',s.lord,id,{kind:'garrison',loss});}else if(s.kind==='castle'){let p=this.provinces[id];p.castle_garrison=Math.max(0,p.castle_garrison-loss.soldiers);for(let u of ['knights','catapults'])p.castle_equipment[u]=Math.max(0,p.castle_equipment[u]-loss[u]);this.lords[s.lord].troops_lost_total+=COUNT(loss);this.event('casualties',s.lord,id,{kind:'castle',loss});}else this.casualties(s.lord,s.kind,loss);count+=COUNT(loss);}});return count;
   }
-  claim(id,l){let p=this.provinces[id],old=p.owner;if(old===l)return 0;p.owner=l;let n=0;if(!old&&!p.vassals_claimed){n=p.initial_vassals;p.vassals_claimed=true;this.lords[l].campaign_army.soldiers+=n;this.lords[l].vassals_recruited_total+=n;}this.event('claim',l,id,{old_owner:old,vassals_added:n});return n;}
+  claim(id,l){let p=this.provinces[id],old=p.owner;if(old===l)return 0;p.owner=l;let n=0;if(l===VIKINGS){p.vassals_claimed=true;}else if(!old&&!p.vassals_claimed){n=p.initial_vassals;p.vassals_claimed=true;this.lords[l].campaign_army.soldiers+=n;this.lords[l].vassals_recruited_total+=n;}this.event('claim',l,id,{old_owner:old,vassals_added:n});return n;}
   checkEnd(){let home=this.lords[this.human].home_province;if(!this.lords[this.human].alive||this.provinces[home].owner!==this.human)return this.outcome='defeat';if(!Object.values(this.lords).some(lord=>lord.alive&&lord.faction==='Norman')){
       // Arnold must have his chance to defect before independence is won.
       if(this.arnoldBetrayalReason()==='last_loyalist_defeated')return this.outcome=null;
@@ -245,7 +259,13 @@ export class CrownState{
     }return this.outcome;}
   claimWar(id,l){let pr=this.provinces[id],previous=pr.owner,oldHome=Boolean(previous&&pr.home_castle&&this.lords[previous].home_province===id);pr.secondary_castle=false;pr.castle_garrison=0;pr.castle_equipment={knights:0,catapults:0};let got=this.claim(id,l);
     if(oldHome){let p=this.lords[previous];p.alive=false;p.home_army=EMPTY();p.campaign_army=EMPTY();for(let pp of Object.values(this.provinces))if(pp.owner===previous){pp.owner=null;pp.secondary_castle=false;pp.castle_garrison=0;pp.castle_equipment={knights:0,catapults:0};}this.event('lord_defeated',l,id,{defeated:previous});}
-    for(let [visitor,p] of Object.entries(this.lords))if(visitor!==l&&p.alive&&p.campaign_province===id)this.retreat(visitor);this.checkEnd();return got;
+    if(previous===VIKINGS&&l!==VIKINGS){
+      delete this.viking_garrisons[id];
+      const v=this.lords[VIKINGS],owned=this.ids.filter(k=>this.provinces[k].owner===VIKINGS);
+      if(!owned.length){v.troops_lost_total+=COUNT(v.campaign_army);v.campaign_army=EMPTY();v.alive=false;this.event('vikings_defeated',l,id);}
+      else{if(!owned.includes(v.home_province))v.home_province=owned[0];if(!owned.includes(v.campaign_province))this.retreat(VIKINGS,id);}
+    }
+    for(let [visitor,p] of Object.entries(this.lords))if(visitor!==l&&p.alive&&p.campaign_province===id)this.retreat(visitor,id);this.checkEnd();return got;
   }
   move(l,id,t='Stand and Fight',passage=true){let [ok,why]=this.legalMove(l,id);if(!ok)throw Error(why);let p=this.lords[l],old=p.campaign_province,pr=this.provinces[id],victim=pr.owner,peace=this.friendly(l,victim);this.last_battle_target=0;
     if(victim===l||(peace&&passage)){p.campaign_province=id;this.event(peace?'safe_passage':'march',l,id);return {ends_turn:false,text:(peace?'Safe passage through ':'Marched to ')+T[id][0]+'.'};}
@@ -256,7 +276,7 @@ export class CrownState{
     if(!COUNT(defenders)){if(castle&&p.campaign_army.catapults<1)throw Error('A catapult is required to attack this '+(pr.home_castle?'Stronghold':'Castle'));p.campaign_province=id;this.claimWar(id,l);this.event('unopposed_capture',l,id,{defender:victim,castle,won:true});return {ends_turn:true,win:true,text:`${T[id][0]} taken without resistance.`,betrayal:betrayal?this.penalizeAllyAttack(l,victim,id):null};}
     for(let v of this.visiting(id))this.declareWar(l,v);
     let robin=this.consumeRobin(l,victim),atk=this.strength(p.campaign_army,l,t)*this.rng.uniform(.87,1.15),df=this.defensePower(id)*this.rng.uniform(.88,1.13);if(castle)df*=Math.max(1.10,1.85-.16*p.campaign_army.catapults);if(robin)df*=.74;df=Math.max(df,castle?4:.01);let win=this.rng.random()<odds(atk,df),lost=0,enemyLost=0,text='';
-    if(win){lost=this.attackerCasualties(l,clamp(.055+.20*Math.pow(df/Math.max(1,atk),.70),.025,.52));enemyLost=this.defenderCasualties(id,clamp(.57+.12*Math.pow(atk/Math.max(1,df),.35),.38,.82),true);if(victim&&this.lords[victim].alive&&this.lords[victim].campaign_province===id)this.retreat(victim);if(castle&&p.campaign_army.catapults>0&&this.rng.random()<.18){this.casualties(l,'campaign',{soldiers:0,knights:0,catapults:1});lost++;}p.campaign_province=id;let got=this.claimWar(id,l);text=`${T[id][0]} captured!`+(lost?` Lost ${lost}.`:'')+(enemyLost?` Enemy lost ${enemyLost}.`:'')+(got?` +${got} vassals.`:'');}
+    if(win){lost=this.attackerCasualties(l,clamp(.055+.20*Math.pow(df/Math.max(1,atk),.70),.025,.52));enemyLost=this.defenderCasualties(id,clamp(.57+.12*Math.pow(atk/Math.max(1,df),.35),.38,.82),true);if(victim&&this.lords[victim].alive&&this.lords[victim].campaign_province===id)this.retreat(victim,id);if(castle&&p.campaign_army.catapults>0&&this.rng.random()<.18){this.casualties(l,'campaign',{soldiers:0,knights:0,catapults:1});lost++;}p.campaign_province=id;let got=this.claimWar(id,l);text=`${T[id][0]} captured!`+(lost?` Lost ${lost}.`:'')+(enemyLost?` Enemy lost ${enemyLost}.`:'')+(got?` +${got} vassals.`:'');}
     else{lost=this.attackerCasualties(l,clamp(.12+.28*Math.pow(df/Math.max(1,atk),.75),.08,.78));enemyLost=this.defenderCasualties(id,clamp(.16*Math.pow(atk/Math.max(1,df),.65),.08,.75));this.retreat(l);text=`Attack on ${T[id][0]} repelled.`+(lost?` Lost ${lost}.`:'')+(enemyLost?` Enemy lost ${enemyLost}.`:'');}
     this.event('battle',l,id,{defender:victim,castle,tactic:t,robin,won:win,losses:lost,defenders_lost:enemyLost});this.checkEnd();return{ends_turn:true,text,win,betrayal:betrayal?this.penalizeAllyAttack(l,victim,id):null};
   }
@@ -303,7 +323,7 @@ export class CrownState{
     return candidates[0]??null;
   }
   aiFortress(l){let p=this.lords[l];if(p.treasury<44)return null;let candidates=[];for(let id of this.ids){let pr=this.provinces[id];if(pr.owner!==l||pr.home_castle||pr.secondary_castle)continue;let en=this.neighbors[id].filter(n=>this.provinces[n].owner&&!this.friendly(l,this.provinces[n].owner)&&this.provinces[n].owner!==l);if(!en.length)continue;let armies=Object.keys(this.lords).filter(e=>e!==l&&this.lords[e].alive&&!this.friendly(l,e)&&this.neighbors[id].includes(this.lords[e].campaign_province)).length;let exp=2*en.length+3*armies+T[id][1]*.35;if(exp>=5)candidates.push([exp,id]);}candidates.sort((a,b)=>b[0]-a[0]||b[1]-a[1]);return candidates[0]?.[1]??null;}
-  aiOne(l){let p=this.lords[l];if(!p.alive)return '';let home=p.home_province,location=p.campaign_province,funds=p.treasury,danger=this.aiHomeDanger(l);let name=SHORT[l],config=this.aiProfile(l),model=this.ai_profiles?.[l]||'M3';
+  aiOne(l){if(l===VIKINGS)return this.vikingTurn();let p=this.lords[l];if(!p.alive)return '';let home=p.home_province,location=p.campaign_province,funds=p.treasury,danger=this.aiHomeDanger(l);let name=SHORT[l],config=this.aiProfile(l),model=this.ai_profiles?.[l]||'M3';
     // Restore the Norman reserve before discretionary recruitment or conquest.
     // Soldiers can be moved in when the field army is home; recruitment at
     // the Stronghold consumes the normal purchase turn and available gold.
@@ -354,7 +374,7 @@ export class CrownState{
   }
   randomEvent(){
     // Select one living lord first; use that lord's current displayed leadership.
-    const living=Object.keys(this.lords).filter(l=>this.lords[l].alive);
+    const living=Object.keys(this.lords).filter(l=>l!==VIKINGS&&this.lords[l].alive);
     if(!living.length)return '';
     const l=this.rng.choice(living),p=this.lords[l];
     if(this.rng.random()>=(RANDOM_EVENT_CHANCE[this.rank(l)]??.10))return '';
@@ -386,7 +406,49 @@ export class CrownState{
     }
     return '';
   }
-  advanceMonth(){this.turn++;if(this.month===12){this.month=1;this.year++;}else this.month++;let receipts={};for(let [l,p] of Object.entries(this.lords)){if(!p.alive)continue;let amount=this.income(l);p.treasury+=amount;p.gold_earned_total+=amount;receipts[l]=amount;this.event('monthly_tax',l,null,{received:amount,balance:p.treasury});}this.last_taxes=receipts;return receipts;}
+  advanceMonth(){this.turn++;if(this.month===12){this.month=1;this.year++;}else this.month++;let receipts={};for(let [l,p] of Object.entries(this.lords)){if(!p.alive||l===VIKINGS)continue;let amount=this.income(l);p.treasury+=amount;p.gold_earned_total+=amount;receipts[l]=amount;this.event('monthly_tax',l,null,{received:amount,balance:p.treasury});}this.last_taxes=receipts;return receipts;}
+  vikingLandingOptions(){
+    if(this.world?.kind!=='england-custom')return [];
+    const coast=this.world.vikingCoasts||{};
+    const valid=this.ids.filter(id=>coast[id]&&!this.provinces[id].home_castle&&!this.provinces[id].secondary_castle);
+    const neutral=valid.filter(id=>!this.provinces[id].owner);
+    return neutral.length?neutral:valid;
+  }
+  vikingArrivalDue(){return this.world?.kind==='england-custom'&&!this.outcome&&!this.viking_spawned&&this.turn+1>=this.viking_arrival_turn&&this.vikingLandingOptions().length>0;}
+  spawnVikings(){
+    if(!this.vikingArrivalDue())return null;
+    const id=this.viking_rng.choice(this.vikingLandingOptions()),pr=this.provinces[id],old=pr.owner;
+    this.viking_spawned=true;this.viking_landing=id;this.viking_boat=[...this.world.vikingCoasts[id].boat];this.viking_conquests=1;
+    SHORT[VIKINGS]='Vikings';this.colors[VIKINGS]=[35,76,50];
+    this.lords[VIKINGS]={faction:'Viking',home_province:id,treasury:0,home_army:EMPTY(),campaign_army:{soldiers:200,knights:0,catapults:0},campaign_province:id,alive:true,robin_uses_remaining:0,leadership_tier:'Strong',spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};
+    this.claimWar(id,VIKINGS);
+    this.ai_goals={};
+    this.event('vikings_arrived',VIKINGS,id,{old_owner:old,soldiers:200,maximum:this.viking_max_territories,player_turn:this.turn+1});
+    return id;
+  }
+  vikingSoldiers(){
+    const p=this.lords[VIKINGS];return p?.alive?p.campaign_army.soldiers+Object.values(this.viking_garrisons).reduce((a,b)=>a+b,0):0;
+  }
+  vikingTurn(){
+    const p=this.lords[VIKINGS];if(!p?.alive)return '';
+    if(this.outcome||this.viking_conquests>=this.viking_max_territories||this.territoryCount(VIKINGS)>=this.viking_max_territories||p.campaign_army.soldiers<=40||this.viking_rng.random()>=.25)return 'Vikings: Held their occupied lands.';
+    const from=p.campaign_province;
+    const targets=this.neighbors[from].filter(id=>this.provinces[id].owner!==VIKINGS&&this.legalMove(VIKINGS,id)[0]);
+    // Prefer the weakest eligible neighboring province; no siege, recruitment or allied passage.
+    targets.sort((a,b)=>this.defensePower(a)-this.defensePower(b)||a-b);
+    if(!targets.length)return 'Vikings: Held their occupied lands.';
+    const id=targets[0],r=this.move(VIKINGS,id,'Ferocious Attack',false);
+    if(r.win){
+      // Leave up to forty in the territory just departed, from surviving troops.
+      const oldGarrison=this.viking_garrisons[from]||0;
+      const leave=Math.min(Math.max(0,40-oldGarrison),Math.max(0,p.campaign_army.soldiers-1));
+      p.campaign_army.soldiers-=leave;this.viking_garrisons[from]=oldGarrison+leave;
+      this.viking_conquests++;
+      this.event('vikings_expanded',VIKINGS,id,{from_province:from,garrison:leave,territories:this.territoryCount(VIKINGS)});
+      if(this.viking_conquests>=this.viking_max_territories)this.event('vikings_limit',VIKINGS,id);
+    }
+    return 'Vikings: '+r.text;
+  }
   newWorldDiscoveryDue(){
     return this.world?.kind==='known-world'&&Boolean(this.world.atlantic)&&!this.outcome&&!this.new_world_discovered&&this.turn+1>=this.new_world_discovery_turn;
   }

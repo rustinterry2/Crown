@@ -1,8 +1,8 @@
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=atlantic-discovery-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=viking-faction-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=revolution-presentation-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=revolution-presentation-v1';
-import {CrownState,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=atlantic-discovery-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=viking-faction-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -1013,6 +1013,7 @@ function characterRecord(game,lord){
 }
 function characterDetails(game,lord){
  const p=game.lords[lord];
+ if(lord===VIKINGS&&p)return {subtitle:'Independent Norse raiders',flavor:'A fierce warband owing allegiance to no crown.',rows:[['Allegiance','Independent'],['Relationship','Enemy'],['Status',p.alive?'Occupying lands':'Defeated'],['Landing',T[game.viking_landing]?.[0]||'Unknown'],['Territories held',game.territoryCount(lord)],['Field army',p.campaign_army.soldiers+' soldiers'],['Occupation garrisons',Object.values(game.viking_garrisons).reduce((a,b)=>a+b,0)+' soldiers'],['Total soldiers',game.vikingSoldiers()],['Troops lost',p.troops_lost_total]]};
  if(!p){
    if(isOneida(game)&&(lord===ONEIDA||lord==='Robin Hood')){
      const hero=game.lords[game.human];
@@ -1280,6 +1281,10 @@ function ledgerEntry(r,chronicle=false){
     case 'build_castle':text='Built a castle at '+p+'.';break;
     case 'monthly_tax':if(r.lord!==state.human)return null;text='Received '+r.received+' gold in taxes (treasury '+r.balance+').';break;
     case 'alliance_broken':text='Broke alliance with '+SHORT[r.enemy]+'.';break;
+    case 'vikings_arrived':text='Landed at '+p+' with 200 soldiers.';break;
+    case 'vikings_expanded':text='Seized '+p+'; left '+r.garrison+' soldiers to guard '+T[r.from_province][0]+'.';break;
+    case 'vikings_limit':text='Settled in their occupied lands.';break;
+    case 'vikings_defeated':text='Drove the Vikings from the realm.';break;
     case 'new_world_discovery':text='Mariners charted an Atlantic passage from West Africa to Brazil. Armies may now voyage between these lands.';break;
     case 'arnold_betrayal':text='Betrayed the Patriot cause and joined the Loyalists, bringing '+r.territories+' '+(r.territories===1?'territory':'territories')+' with him.';break;
     case 'perpetual_union':text='Signed the Articles of Union with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' soldiers at '+p+' Headquarters.';break;
@@ -1677,7 +1682,7 @@ function showArnoldBetrayal(){
     ['text_portrait','Benedict Arnold has joined the Loyalists, bringing all territories under his command with him. His betrayal has strengthened the enemy, but the cause of independence endures.',ARNOLD,TREASON_TITLE]
   ],'__resume_orders__');
 }
-function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(isOneida()&&state.arnoldBetrayalDue()){showArnoldBetrayal();return;}if(isSeaPeople()&&state.newWorldDiscoveryDue()){showNewWorldDiscovery();return;}if(begin){let ally=state.maidenCandidate();if(ally&&isSeaPeople()){const raid=goldRaidTarget(state,ally);if(raid)state.world.goldRaid=raid;else ally=null;}else if(ally&&state.world&&!isScots()&&!isOneida()){const rescue=royalRescue(state,state.maidenCandidates(),new Rng((state.seed^0x8ad35cb1^state.turn)>>>0));if(rescue){state.world.rescue=rescue;state.lady=rescue.name;ally=rescue.ally;}else ally=null;}if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
+function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(isOneida()&&state.arnoldBetrayalDue()){showArnoldBetrayal();return;}if(isSeaPeople()&&state.newWorldDiscoveryDue()){showNewWorldDiscovery();return;}if(isScots()&&state.vikingArrivalDue()){const id=state.spawnVikings();storyBegin([['text',`The Norsemen have stormed ashore and seized the lands of ${T[id][0]}. Two hundred warriors now march beneath their banner. They swear fealty to no crown.`,null,'The Viking Invasion']],'__resume_orders__');return;}if(begin){let ally=state.maidenCandidate();if(ally&&isSeaPeople()){const raid=goldRaidTarget(state,ally);if(raid)state.world.goldRaid=raid;else ally=null;}else if(ally&&state.world&&!isScots()&&!isOneida()){const rescue=royalRescue(state,state.maidenCandidates(),new Rng((state.seed^0x8ad35cb1^state.turn)>>>0));if(rescue){state.world.rescue=rescue;state.lady=rescue.name;ally=rescue.ally;}else ally=null;}if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){mode='tournament_offer';}}render();}
 // Randomly shuffle all four ladies once per block of four new campaigns.
 // Keep unused selections across browser reloads, and avoid a repeat at the
 // boundary between blocks. In private browsing, retain the bag in memory.

@@ -257,7 +257,7 @@ export function scotsFortCenter(map){
  return best?.point||[608,196];
 }
 export const SEA_BOAT_CENTER=Object.freeze([576,652]);
-export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[USA_HELPER]:USA_HELPER_RECORD,[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
+export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[USA_HELPER]:USA_HELPER_RECORD,'Vikings':Object.freeze({short:'Vikings',asset:'viking_chieftain.webp',flavor:'An independent Norse warband that owes allegiance to no crown.'}),[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
 export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
 // Keep exactly one of each selectable leadership tier; Washington gets Excellent.
@@ -396,7 +396,33 @@ const ENGLAND_KIN=[['Henry VIII','Elizabeth I'],['Henry VIII','Mary I'],['Alfred
 export function englandRescueCompatible(human,name){
  return ENGLAND_ROSTER[human]?.gender!==ENGLAND_ROSTER[name]?.gender&&!ENGLAND_KIN.some(pair=>pair.includes(human)&&pair.includes(name));
 }
-export function prepareEngland(map,choices,selected,rng,saxon,norman,enemyRanks){return prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,'england-custom');}
+// Exterior-water flood fill excludes enclosed lakes and identifies real coast.
+export function vikingCoasts(map){
+ const {w,h,cells}=map,water=new Uint8Array(w*h),queue=[];
+ const add=i=>{if(!cells[i]&&!water[i]){water[i]=1;queue.push(i);}};
+ for(let x=0;x<w;x++){add(x);add((h-1)*w+x);}
+ for(let y=0;y<h;y++){add(y*w);add(y*w+w-1);}
+ for(let j=0;j<queue.length;j++){const i=queue[j],x=i%w,y=i/w|0;if(x>0)add(i-1);if(x<w-1)add(i+1);if(y>0)add(i-w);if(y<h-1)add(i+w);}
+ const coasts={};
+ for(let i=0;i<cells.length;i++){
+  const id=cells[i];if(!id)continue;const x=i%w,y=i/w|0;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy<0||yy>=h||!water[yy*w+xx])continue;
+   // Favor a clear offshore rectangle for the eventual longship icon.
+   const bx=x+dx*8,by=y+dy*8;
+   if(bx<8||bx>w-9||by<32||by>h-10)continue;
+   let clear=0;for(let oy=-5;oy<=5;oy++)for(let ox=-7;ox<=7;ox++)if(water[(by+oy)*w+bx+ox])clear++;
+   const score=clear-Math.hypot(bx-w/2,by-h/2)*.01;
+   if(!coasts[id]||score>coasts[id].score)coasts[id]={shore:[x*4+2,y*4+2],boat:[bx*4+2,by*4+2],score};
+  }
+ }
+ return coasts;
+}
+export function prepareEngland(map,choices,selected,rng,saxon,norman,enemyRanks){
+ const p=prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,'england-custom');
+ p.world.vikingCoasts=vikingCoasts(p.map);
+ return p;
+}
 export function prepareUSA(map,choices,selected,rng,saxon,norman,enemyRanks,difficulty='easy'){
  if(choices.length!==4||new Set(choices).size!==4||choices.some(n=>!USA_PATRIOTS.includes(n)))throw Error('Invalid Patriot choices');
  const human=choices.includes(selected)?selected:rng.choice(choices);
