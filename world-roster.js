@@ -303,14 +303,17 @@ export function choiceRanks(choices,kind){
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
 export function worldChoices(rng,kind='known-world'){
- const choices=rng.shuffle([...(kind==='england-custom'?ENGLAND_NAMES:kind==='united-states'?USA_PATRIOTS:HISTORICAL_NAMES)]).slice(0,4);
- // Sort England's random draw by fixed rank; duplicate tiers are permitted.
+ if(kind==='england-custom'){
+   // The first member of each tier in a uniformly shuffled roster is a
+   // uniformly random selection from that tier. Keep the four slots in rank order.
+   const shuffled=rng.shuffle([...ENGLAND_NAMES]);
+   return WORLD_RANKS.map(rank=>shuffled.find(name=>ENGLAND_START_RANK[name]===rank));
+ }
+ const choices=rng.shuffle([...(kind==='united-states'?USA_PATRIOTS:HISTORICAL_NAMES)]).slice(0,4);
  // Washington retains his original fixed rightmost selection slot.
  if(kind==='united-states'){
    const i=choices.indexOf('George Washington');
    if(i>=0)[choices[i],choices[3]]=[choices[3],choices[i]];
- }else if(kind==='england-custom'){
-   choices.sort((a,b)=>WORLD_RANKS.indexOf(ENGLAND_START_RANK[a])-WORLD_RANKS.indexOf(ENGLAND_START_RANK[b])||(a==='Harold Godwinson'?-1:b==='Harold Godwinson'?1:0));
  }
  return choices;
 }
