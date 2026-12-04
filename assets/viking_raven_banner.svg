@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260" viewBox="0 0 400 260">
+<rect width="400" height="260" fill="#392b23"/>
+<path d="M0 193L54 166 105 185 166 155 216 175 280 142 343 169 400 139V260H0Z" fill="#524535"/>
+<path d="M0 220L88 193 143 211 214 183 295 205 400 177V260H0Z" fill="#6d5a42"/>
+<path d="M92 18V246" stroke="#251a13" stroke-width="12"/><path d="M92 18V246" stroke="#a27a45" stroke-width="5"/><path d="M86 22L92 5 98 22Z" fill="#be9c61" stroke="#30231a" stroke-width="2"/>
+<path d="M95 37Q170 18 228 42Q287 62 331 43L318 67 339 83 321 100 339 118 315 135 331 157Q267 176 218 152Q155 128 95 152Z" fill="#a6793e" stroke="#271e18" stroke-width="5"/>
+<path d="M103 44Q166 30 225 50Q280 71 319 53L308 70 325 84 310 101 325 117 302 135 315 151Q264 163 219 143Q154 121 103 142Z" fill="#c7a367" stroke="#e0bd80" stroke-width="2"/>
+<path d="M103 55Q159 39 224 59Q273 75 310 64M103 132Q158 112 218 133Q273 151 306 142" fill="none" stroke="#876031" stroke-width="3"/>
+<!-- Stylized raven, with outstretched feathered wings and hooked beak. -->
+<path d="M207 89Q199 76 185 80L176 85 188 88 177 94 193 96 197 104
+ Q177 97 150 76L128 70 140 89 126 86 145 105 135 105 159 121 149 122 181 132 193 124
+ L189 143 207 134 222 146 218 124 232 132 264 123 253 120 279 105 267 104 285 87 272 89 284 70 263 76Q236 96 216 104L215 95Q217 87 207 89Z" fill="#241e1a" stroke="#392719" stroke-width="2" stroke-linejoin="round"/>
+<path d="M154 90L188 114M164 111L190 120M260 90L220 115M250 111L221 121" stroke="#66513a" stroke-width="2" fill="none"/>
+<circle cx="196" cy="86" r="2" fill="#e6c98b"/>
+<path d="M104 39V151" stroke="#70502b" stroke-width="4" stroke-dasharray="4 7"/>
+<path d="M83 35H102M83 147H102" stroke="#c6a467" stroke-width="5"/>
+</svg>

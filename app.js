@@ -16,6 +16,7 @@ let transferDraft={soldiers:0,knights:0,catapults:0},transferReturnMode='conques
 let message='',backMode='orders',scene='',sceneReturn='orders',sceneNotice='',sceneNoticeBack='',sceneOverlay='',story=[],storyEnd='orders',pendingMaiden=null,summary=[],reportScroll=0,flashId=0,flashVisible=false,visualOwners=null,visualHorsePos=null,visualAlive=null,guide='conquest',guideTarget=0,guideTicks=0;
 let queue=[],queueIndex=0,aiMessage='',aiRunning=false,pendingHomeAttack=null,pendingHumanFlash=0,lastSceneBefore='';let coloredMap=null,coloredMapKey='',tapActive=false;
 let arnoldOldColor=null,arnoldFlash=null,atlanticReveal=null,vikingFlash=null,vikingNoticeThrough=0;
+const VIKING_LEADER='Halfdan Ragnarsson';
 const GOLD_RAID_TITLE='Retrieve Stolen Gold',TRIAL_TITLE='Trial by Combat',UNION_TITLE='A Perpetual Union',TREASON_TITLE='Treason Revealed',DISCOVERY_TITLE='The New World',VIKING_TITLE='The Viking Invasion';
 const isPoliticalUnion=e=>e.action==='gold_raid_union'||e.action==='trial_union'||e.action==='perpetual_union';
 let noticeTitle='A Royal Message',noticePortrait=null,noticeIllustration=null,englandSelectionMask=null,horseHitTargets=[];
@@ -90,12 +91,24 @@ function assignCampaignNames(){
   document.title=options.map==='england'?'Crown — Conquer England':'Crown — '+activeIdentity.name;
 }
 function loadImage(file){return new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Failed loading '+file));im.src=A+(assetMap[file]||file);});}
+function vikingLandingClose(im){
+  const crop=document.createElement('canvas');
+  const sx=Math.round(im.width*.49),sy=Math.round(im.height*.32);
+  const sw=Math.round(im.width*.50),sh=Math.round(im.height*.66);
+  crop.width=sw;crop.height=sh;
+  const ctx=crop.getContext('2d');ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
+  return crop;
+}
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
-  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp');
+  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg');
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
   await Promise.all(all.map(async f=>{img[f]=await loadImage(f);}));
+  // Use the original landing illustration for both the full-screen scene
+  // and a close crop of the foreground warrior and his raised axe.
+  img['viking_landing_close']=vikingLandingClose(img['viking_landing.webp']);
   // Missing historical portrait assets must never prevent other campaigns from opening.
   await Promise.all([...WORLD_ASSETS,...ENGLAND_ASSETS,...USA_ASSETS].map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
   fontMetrics=await (await fetch(A+'font_metrics.json')).json();atlas=img['font_atlas.png'];hit=img['hitmask.png'];paint=img['paint_alpha.png'];
@@ -200,7 +213,7 @@ function ladyHeadshotRect(l,im,w,h){
 }
 function drawPortrait(l,[x,y,x2,y2],caption=true,headshot=false){let im=portraitPath(l);c.fillStyle='#754928';c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle='#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
   // Fit and crop like the Pyto portrait renderer.
-  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));if(originalSaxonPortrait(l))drawAmigaPortrait(im,x+14,y+12,w,h);else if(headshot&&Object.hasOwn(LADY_HEADSHOT_CROPS,l)){c.save();c.imageSmoothingEnabled=false;c.drawImage(im,...ladyHeadshotRect(l,im,w,h),x+14,y+12,w,h);c.restore();}else c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption){const label=l==='Robin Hood'?benefactor():(Object.hasOwn(LADIES,l)?l:SHORT[l]||HISTORICAL_ROSTER[l]?.short||l);boundedLine(label,(x+x2)/2,y2+5,'small',Math.min(255,x2-x+54),40,INK);}
+  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));if(originalSaxonPortrait(l))drawAmigaPortrait(im,x+14,y+12,w,h);else if(headshot&&Object.hasOwn(LADY_HEADSHOT_CROPS,l)){c.save();c.imageSmoothingEnabled=false;c.drawImage(im,...ladyHeadshotRect(l,im,w,h),x+14,y+12,w,h);c.restore();}else c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption&&l===VIKINGS){boundedLine('Halfdan',(x+x2)/2,y2+5,'small',x2-x+34,32,INK);boundedLine('Ragnarsson',(x+x2)/2,y2+35,'small',x2-x+34,32,INK);}else if(caption){const label=l==='Robin Hood'?benefactor():(Object.hasOwn(LADIES,l)?l:SHORT[l]||HISTORICAL_ROSTER[l]?.short||l);boundedLine(label,(x+x2)/2,y2+5,'small',Math.min(255,x2-x+54),40,INK);}
   if(mode!=='profile'&&state&&(state.lords[l]||l==='Robin Hood'||l===state.world?.benefactor||l===state.lady||Object.hasOwn(LADIES,l)))buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});
 }
 // The original parchment contains two different home-castle designs.
@@ -1046,7 +1059,7 @@ function characterRecord(game,lord){
 }
 function characterDetails(game,lord){
  const p=game.lords[lord];
- if(lord===VIKINGS&&p)return {subtitle:'Independent Norse raiders',flavor:'A fierce warband owing allegiance to no crown.',rows:[['Allegiance','Independent'],['Relationship','Enemy'],['Status',p.alive?'Occupying lands':'Defeated'],['Landing',T[game.viking_landing]?.[0]||'Unknown'],['Leadership',game.rank(lord)],['Territories held',game.territoryCount(lord)],['Expansion limit',game.viking_max_territories],['Field army',p.campaign_army.soldiers+' soldiers'],['Occupation garrisons',Object.values(game.viking_garrisons).reduce((a,b)=>a+b,0)+' soldiers'],['Total soldiers',game.vikingSoldiers()],['Troops lost',p.troops_lost_total]]};
+ if(lord===VIKINGS&&p)return {subtitle:'Chieftain of the Vikings',flavor:'Halfdan Ragnarsson leads a fierce Norse warband owing allegiance to no crown.',rows:[['Allegiance','Independent'],['Relationship','Enemy'],['Status',p.alive?'Occupying lands':'Defeated'],['Landing',T[game.viking_landing]?.[0]||'Unknown'],['Leadership',game.rank(lord)],['Territories held',game.territoryCount(lord)],['Expansion limit',game.viking_max_territories],['Field army',p.campaign_army.soldiers+' soldiers'],['Occupation garrisons',Object.values(game.viking_garrisons).reduce((a,b)=>a+b,0)+' soldiers'],['Total soldiers',game.vikingSoldiers()],['Troops lost',p.troops_lost_total]]};
  if(!p){
    if(isOneida(game)&&(lord===ONEIDA||lord==='Robin Hood')){
      const hero=game.lords[game.human];
@@ -1126,7 +1139,7 @@ function drawCharacterProfile(){
  c.drawImage(img['board.png'],0,0);
  c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);
  c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
- profileFit(profileLord,426,106,'name',682);
+ profileFit(profileLord===VIKINGS?VIKING_LEADER:profileLord,426,106,'name',682);
  rule(183);
  drawPortrait(profileLord,[223,210,629,675],false);
  profileFit(details.subtitle,426,694,'body',680);
@@ -1680,7 +1693,8 @@ function showVikingInvasion(){
   const landing=state.viking_rng.choice(state.vikingLandingOptions());
   storyBegin([
     ['text_top','Grave tidings arrive from the coast. Norse longships have been sighted upon the horizon. The people flee inland as the raiders draw near.','viking_warning.webp',VIKING_TITLE],
-    ['text_top',`The Norsemen have stormed ashore and seized the lands of ${T[landing][0]}. Two hundred warriors now march beneath their banner.`,'viking_landing.webp',VIKING_TITLE],
+    ['scene','viking_landing.webp'],
+    ['text_top',`The Norsemen have stormed ashore and seized the lands of ${T[landing][0]}. Two hundred warriors now march beneath their banner.`,'viking_landing_close',VIKING_TITLE],
     ['viking_reveal',landing],
     ['text_portrait','We bow to no king and swear fealty to no crown. These lands are ours by right of conquest. Let none stand in our path.',VIKINGS,VIKING_TITLE]
   ],'__resume_orders__');
@@ -1691,7 +1705,7 @@ function showVikingReveal(landing){
   if(state.spawnVikings(landing)!==landing)throw Error('Viking landing is not available');
   clearVisualState();
   const effect={oldColor,useOld:true};vikingFlash=effect;
-  alertText('The raven banner now flies upon English soil. The invaders have established their foothold.','__story__',null,null,VIKING_TITLE);
+  alertText('The raven banner now flies upon English soil. The invaders have established their foothold.','__story__',null,'viking_raven_banner.svg',VIKING_TITLE);
   let frame=0;
   const interval=setInterval(()=>{
     if(vikingFlash!==effect){clearInterval(interval);return;}
