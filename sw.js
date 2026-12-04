@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v66-sea-debt-five-scenes';
+const CACHE=PREFIX+'v67-known-world-artwork';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=sea-debt-five-scenes-v1",
+  "app.js?v=known-world-artwork-v1",
   "campaign-identity.js?v=revolution-presentation-v1",
   "world-roster.js?v=usa-fixed-ranks-v1",
   "world-geography.js?v=capital-v1",
@@ -109,7 +109,8 @@ const PATHS=[
 const PORTRAITS=['charlemagne','joan','genghis','saladin','pachacuti','shaka','kamehameha','wu','hatshepsut','nzinga','lakshmibai','liliuokalani'].map(n=>'assets/world_'+n+'.webp');
 const ENGLAND_PORTRAITS=['henry','anne','richard_lionheart','alfred','marshal','harold','richard_iii','boudica','aethelflaed','matilda','mary','elizabeth','edward_vi','saint_patrick'].map(n=>'assets/england_'+n+'.webp');
 const USA_PORTRAITS=["assets/rev_washington.webp","assets/rev_franklin.webp","assets/rev_hamilton.webp","assets/rev_lafayette.webp","assets/rev_greene.webp","assets/rev_sampson.webp","assets/rev_arnold_patriot.webp","assets/rev_arnold_loyalist.webp","assets/rev_hutchinson.webp","assets/rev_galloway.webp","assets/rev_butler.webp","assets/rev_shippen.webp","assets/rev_brant.webp","assets/usa_sacagawea.webp"];
-const URLS=[...PATHS,...PORTRAITS,...ENGLAND_PORTRAITS,...USA_PORTRAITS].map(path=>new URL(path,ROOT).href);
+const KNOWN_WORLD_ART=["assets/world_sovereign_stronghold.webp","assets/world_imperialist_stronghold.webp","assets/world_sovereign_construction.webp","assets/world_imperialist_construction.webp","assets/world_sovereign_siege.webp","assets/world_imperialist_siege.webp","assets/world_revolt.webp","assets/world_robbery.webp","assets/world_sabotage.webp","assets/world_victory_message.webp","assets/world_victory_celebration.webp","assets/world_conquest_complete.webp","assets/world_stronghold_fallen.webp","assets/world_defeat.webp","assets/world_gold_raid_night.webp","assets/world_gold_raid_fight.webp"];
+const URLS=[...PATHS,...PORTRAITS,...ENGLAND_PORTRAITS,...USA_PORTRAITS,...KNOWN_WORLD_ART].map(path=>new URL(path,ROOT).href);
 const REQUIRED=new Set(URLS);
 const HOME=new URL('index.html',ROOT).href;
 async function fillCache(){

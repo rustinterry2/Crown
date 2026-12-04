@@ -39,7 +39,26 @@ const isSeaPeople=(game=state)=>game?.world?.kind==='known-world';
 const isSeaMap=m=>m?.identityId==='known-world';
 const isScots=(game=state)=>game?.world?.kind==='england-custom';
 const CUSTOM_ENGLAND_ART=Object.freeze({"saxon_castle.png":"custom_saxon_castle.webp","norman_castle.png":"custom_norman_castle.webp","castle_under_construction.webp":"custom_castle_under_construction.webp","revolt_council.webp":"custom_revolt_council.webp","home_castle_under_attack.png":"custom_stronghold_under_attack.webp","stronghold_fallen_message.png":"custom_stronghold_fallen_message.webp","home_castle_fallen.png":"custom_fallen_castle.webp","victory_message.png":"custom_victory_message.webp","the_end.png":"custom_the_end.webp","conquest_complete.jpg":"custom_conquest_complete.webp"});
-const campaignArt=(file,game=state)=>isScots(game)&&Object.hasOwn(CUSTOM_ENGLAND_ART,file)?CUSTOM_ENGLAND_ART[file]:file;
+const KNOWN_WORLD_ART=Object.freeze({
+  'saxon_castle.png':'world_sovereign_stronghold.webp',
+  'norman_castle.png':'world_imperialist_stronghold.webp',
+  'castle_under_construction.webp':'world_sovereign_construction.webp',
+  'home_castle_under_attack.png':'world_sovereign_siege.webp',
+  'stronghold_fallen_message.png':'world_stronghold_fallen.webp',
+  'home_castle_fallen.png':'world_defeat.webp',
+  'victory_message.png':'world_victory_message.webp',
+  'the_end.png':'world_victory_celebration.webp',
+  'conquest_complete.jpg':'world_conquest_complete.webp',
+  'rescue_castle_night.png':'world_gold_raid_night.webp',
+  'maiden_swordfight.png':'world_gold_raid_fight.webp'
+});
+const KNOWN_WORLD_RANDOM_ART=Object.freeze({'A Province Revolts':'world_revolt.webp','Robbers Strike':'world_robbery.webp','Sabotage!':'world_sabotage.webp'});
+const KNOWN_WORLD_ART_FILES=Object.freeze(["world_sovereign_stronghold.webp","world_imperialist_stronghold.webp","world_sovereign_construction.webp","world_imperialist_construction.webp","world_sovereign_siege.webp","world_imperialist_siege.webp","world_revolt.webp","world_robbery.webp","world_sabotage.webp","world_victory_message.webp","world_victory_celebration.webp","world_conquest_complete.webp","world_stronghold_fallen.webp","world_defeat.webp","world_gold_raid_night.webp","world_gold_raid_fight.webp"]);
+function worldFortArt(faction,stage='stronghold'){
+  const side=faction==='Norman'?'imperialist':'sovereign';
+  return 'world_'+side+'_'+stage+'.webp';
+}
+const campaignArt=(file,game=state)=>isScots(game)&&Object.hasOwn(CUSTOM_ENGLAND_ART,file)?CUSTOM_ENGLAND_ART[file]:isSeaPeople(game)&&Object.hasOwn(KNOWN_WORLD_ART,file)?KNOWN_WORLD_ART[file]:file;
 const isScotsMap=m=>m?.identityId==='england-custom';
 const isOneida=(game=state)=>game?.world?.kind==='united-states';
 const isOneidaMap=m=>m?.identityId==='united-states';
@@ -124,7 +143,7 @@ function seaDebtCrop(im,x,y,w,h){
 }
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
   all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_invitation.webp','longbow_gathering.webp','longbow_aim.webp','longbow_bullseye.webp','sea_debt_arrival.webp','sea_debt_damage.webp','sea_debt_repair.webp','sea_debt_farewell.webp');
-  all.push(...Object.values(CUSTOM_ENGLAND_ART));
+  all.push(...Object.values(CUSTOM_ENGLAND_ART),...KNOWN_WORLD_ART_FILES);
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
@@ -1247,9 +1266,9 @@ function hasCastleSite(game){return game.ids.some(id=>validCastleSite(game,id));
 function canConfirmPurchase(){const cost=costOf();return cost>0&&cost<=state.lords[state.human].treasury&&(!wantCastle||hasCastleSite(state));}
 function drawArmy(){let p=state.lords[state.human];header('Build Army',`Treasury: ${p.treasury} gold  /  Income: ${state.income(state.human)}`);[['soldiers','Soldiers',1],['knights','Knights',8],['catapults','Catapults',15],['castle','Castle',20]].forEach(([u,label,cost],i)=>{let y=1164+i*76;text(`${label}  ${cost} g`,123,y+6,'body',INK);text(u==='castle'?+(wantCastle):quantity[u],550,y+7,'body',INK,'right');button('minus:'+u,'-',[577,y,638,y+68],'body',false,false,u==='castle'?wantCastle:quantity[u]>0);button('plus:'+u,'+',[662,y,724,y+68],'body',false,false,p.treasury-costOf()>=cost&&(u!=='castle'||(!wantCastle&&hasCastleSite(state))));});text('Field troops: '+SUMMARY(p.campaign_army),426,1460,'small',INK,'center');text('Stronghold: '+SUMMARY(p.home_army),426,1504,'small',INK,'center');let cost=costOf();text(`Total: ${cost}   Remaining: ${Math.max(0,p.treasury-cost)}`,426,1548,'small',INK,'center');button('buy','Confirm Purchase',[165,1604,687,1686],'body',false,false,canConfirmPurchase());button('back','Back',[165,1694,687,1776]);}
 function drawCastlePick(){
-  if(isScots()){
+  if(isScots()||isSeaPeople()){
     header('Place Thy Castle','Tap owned land without fortifications');
-    const im=img[campaignArt('castle_under_construction.webp')];
+    const im=img[isSeaPeople()?worldFortArt(state.lords[state.human].faction,'construction'):campaignArt('castle_under_construction.webp')];
     drawFittedIllustration(im,485,1175,770,1508);
     profileFit(selectedCastle?T[selectedCastle][0]:'None selected',277,1215,'name',385);
     boundedLines(['Castle cost: 20 gold','Includes a 10 soldier garrison'],277,1290,1478,385,'small',12);
@@ -1344,6 +1363,10 @@ function drawBattle(){
   if(ally){
     drawPortrait(owner,[550,1175,735,1299]);
     ['Your army',ours,'Defenders',theirs].forEach((line,i)=>boundedLine(line,305,1176+i*44,'small',420,43));
+  }else if(isSeaPeople()&&(pr.home_castle||pr.secondary_castle)){
+    // Show the intact defending fort before the battle, with army totals beside it.
+    drawFittedIllustration(img[worldFortArt(state.lords[owner]?.faction)],490,1170,765,1330);
+    boundedLines(['Your army: '+ours,'Defenders: '+theirs],280,1178,1328,365,'small',10);
   }else boundedLines(['Your army: '+ours,'Defenders: '+theirs],426,1183,1325,700,'small',12);
   const shift=ally?13:0;
   [['Stand and Fight',88,1347],['Ferocious Attack',438,1347],['Outflank',88,1441],['Bombard',438,1441]].forEach(([t,x,y])=>button('tactic:'+t,t,[x,y+shift,x+326,y+86+shift],'small',t===tactic));
@@ -1519,6 +1542,10 @@ function drawEnglandSideNotice(value,im){
   drawFittedIllustration(im,485,1170,770,1607);
   drawNoticeText(value,278,1170,1607,380,betrayalTextLayout(value,380,437));
 }
+function drawWorldSideNotice(value,im){
+  drawFittedIllustration(im,449,1170,776,1607);
+  drawNoticeText(value,258,1170,1607,338,betrayalTextLayout(value,338,437));
+}
 function rescueIllustrationLayout(value,im){
   // Prefer readable body text; shrink the illustration to make room rather
   // than overlaying the words. Preserve the original image aspect ratio.
@@ -1577,7 +1604,11 @@ function showRandomEvent(event){
 }
 function drawRandomEvent(){
   header(randomEventTitle,reportMonth);
-  const im=img[campaignArt(isOneida()?(randomEventTitle==='A Province Revolts'?'union_congress.webp':'treason_dispatch.webp'):'revolt_council.webp')];
+  const im=img[isSeaPeople()?KNOWN_WORLD_RANDOM_ART[randomEventTitle]:campaignArt(isOneida()?(randomEventTitle==='A Province Revolts'?'union_congress.webp':'treason_dispatch.webp'):'revolt_council.webp')];
+  if(isSeaPeople()){
+    drawWorldSideNotice(message,im);
+    button('random_event_ok','Continue',[165,1626,687,1716]);return;
+  }
   if(isScots()&&['A Province Revolts','Robbers Strike','Sabotage!'].includes(randomEventTitle)){
     drawEnglandSideNotice(message,im);
     button('random_event_ok','Continue',[165,1626,687,1716]);
@@ -1592,7 +1623,9 @@ function drawNotice(){
   header(noticeTitle,status());
   if(noticeIllustration&&img[noticeIllustration]){
     const im=img[noticeIllustration];
-    if(isScots()&&['custom_victory_message.webp','custom_conquest_complete.webp','custom_stronghold_fallen_message.webp'].includes(noticeIllustration)){
+    if(isSeaPeople()&&['world_victory_message.webp','world_conquest_complete.webp','world_stronghold_fallen.webp'].includes(noticeIllustration)){
+      drawWorldSideNotice(message,im);
+    }else if(isScots()&&['custom_victory_message.webp','custom_conquest_complete.webp','custom_stronghold_fallen_message.webp'].includes(noticeIllustration)){
       drawEnglandSideNotice(message,im);
     }else{
       const r=rescueIllustrationLayout(message,im);
@@ -1769,6 +1802,15 @@ function showEnding(){
     }else if(state.outcome==='defeat'){
       storyBegin([['text_top','Your headquarters has fallen. The forces of the Crown prevail, and the cause of independence has been defeated.','rev_defeat.webp','The Revolution Defeated'],['scene','rev_defeat.webp']],'setup');
     }
+    return;
+  }
+  if(isSeaPeople()){
+    if(state.outcome==='victory')storyBegin([
+      ['text_top','The last Imperialist ruler has fallen! The Known World stands united beneath thy banner.','victory_message.png','Victory'],
+      ['scene','the_end.png'],
+      ['text_top','Thy conquest is complete. A new reign begins.','conquest_complete.jpg','Conquest Complete']
+    ],'setup');
+    else if(state.outcome==='defeat')sceneShow('home_castle_fallen.png','__new_campaign__','','','The End');
     return;
   }
   if(state.outcome==='victory'){
@@ -1983,7 +2025,7 @@ function nextAiStep(){
 }
 function resumeAi(){mode='ai_phase';render();setTimeout(nextAiStep,260);}
 function afterHomeIntro(){let e=pendingHomeAttack;if(isOneida()){alertText(`${SHORT[e.attacker]} has reached ${T[e.target][0]}. Your headquarters is under attack! Defend the fort against the invader.`,'__home_flash__',e.attacker);return;}alertText(`${SHORT[e.attacker]} has reached ${T[e.target][0]}. Thy Stronghold is under attack! Man the walls and beat back the invader.`,'__home_flash__',e.attacker);}
-function afterHomeFlash(){mode='ai_phase';render();showFlash(pendingHomeAttack.target,()=>{if(pendingHomeAttack.won)alertText(isOneida()?'Your soldiers have held the headquarters. The invading forces have been repelled.':'Thy men have held the Stronghold. The invader is thrown back from thy gates.','__home_resume__');else alertText(isOneida()?'Your headquarters has fallen. With its loss, your cause of independence is ended.':'Thy Stronghold has fallen. With its loss, thy cause in England is ended.','__home_defeat__',null,isOneida()?'rev_defeat.webp':'stronghold_fallen_message.png');});}
+function afterHomeFlash(){mode='ai_phase';render();showFlash(pendingHomeAttack.target,()=>{if(pendingHomeAttack.won)alertText(isOneida()?'Your soldiers have held the headquarters. The invading forces have been repelled.':'Thy men have held the Stronghold. The invader is thrown back from thy gates.','__home_resume__');else alertText(isOneida()?'Your headquarters has fallen. With its loss, your cause of independence is ended.':isSeaPeople()?'Thy Stronghold has fallen. With its loss, thy cause in the Known World is ended.':'Thy Stronghold has fallen. With its loss, thy cause in England is ended.','__home_defeat__',null,isOneida()?'rev_defeat.webp':'stronghold_fallen_message.png');});}
 function provinceAt(x,y){if(y<120||y>950||x<15||x>838)return 0;if(mapInfo?.type==='random'){let lx=Math.floor(x/4),ly=Math.floor(y/4);return mapInfo.cells[ly*mapInfo.w+lx]||0;}return englandSelectionMask?.[Math.floor(y)*W+Math.floor(x)]||0;}
 function isSherwood(x,y){
   const [fx,fy]=sherwoodCenter();
@@ -2380,7 +2422,7 @@ function humanAttack(id,tactic,passage,showSiege){
   if(before.owners[id]){holdVisualState(before);pendingHumanFlash=id;}else{clearVisualState();pendingHumanFlash=0;}
   attackingAlly=false;pendingTarget=null;selected=0;
   const scene=Boolean(pr.home_castle||(castle&&showSiege)); // Empty secondary castles retain the quick capture path.
-  const art=isOneida()?(scene?'rev_siege.webp':before.owners[id]&&showSiege?'rev_battlefield.webp':null):scene?((fac==='Norman'||(!fac&&!SAXON.includes(id)))?'norman_castle.png':'saxon_castle.png'):null;
+  const art=isSeaPeople()?(scene?worldFortArt(fac||'Norman','siege'):null):isOneida()?(scene?'rev_siege.webp':before.owners[id]&&showSiege?'rev_battlefield.webp':null):scene?((fac==='Norman'||(!fac&&!SAXON.includes(id)))?'norman_castle.png':'saxon_castle.png'):null;
   finishTurn(r.text,Boolean(art)||Boolean(r.betrayal));
   if(r.betrayal){
     const b=r.betrayal;
