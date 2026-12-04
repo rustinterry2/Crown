@@ -2,7 +2,7 @@ import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=revolution-presentation-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=revolution-presentation-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=viking-invasion-story-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=viking-integration-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -1046,7 +1046,7 @@ function characterRecord(game,lord){
 }
 function characterDetails(game,lord){
  const p=game.lords[lord];
- if(lord===VIKINGS&&p)return {subtitle:'Independent Norse raiders',flavor:'A fierce warband owing allegiance to no crown.',rows:[['Allegiance','Independent'],['Relationship','Enemy'],['Status',p.alive?'Occupying lands':'Defeated'],['Landing',T[game.viking_landing]?.[0]||'Unknown'],['Territories held',game.territoryCount(lord)],['Field army',p.campaign_army.soldiers+' soldiers'],['Occupation garrisons',Object.values(game.viking_garrisons).reduce((a,b)=>a+b,0)+' soldiers'],['Total soldiers',game.vikingSoldiers()],['Troops lost',p.troops_lost_total]]};
+ if(lord===VIKINGS&&p)return {subtitle:'Independent Norse raiders',flavor:'A fierce warband owing allegiance to no crown.',rows:[['Allegiance','Independent'],['Relationship','Enemy'],['Status',p.alive?'Occupying lands':'Defeated'],['Landing',T[game.viking_landing]?.[0]||'Unknown'],['Leadership',game.rank(lord)],['Territories held',game.territoryCount(lord)],['Expansion limit',game.viking_max_territories],['Field army',p.campaign_army.soldiers+' soldiers'],['Occupation garrisons',Object.values(game.viking_garrisons).reduce((a,b)=>a+b,0)+' soldiers'],['Total soldiers',game.vikingSoldiers()],['Troops lost',p.troops_lost_total]]};
  if(!p){
    if(isOneida(game)&&(lord===ONEIDA||lord==='Robin Hood')){
      const hero=game.lords[game.human];
@@ -1165,6 +1165,14 @@ function drawRead(){
   if(selected===-1){
     profileFit(isOneida()?'Oneida Longhouse':isScots()?'Scottish Fort':isSeaPeople()?'The Sea People':'Sherwood Forest',426,1210,'name',700);
     boundedLines([isOneida()?'The Oneida welcome allies at their longhouse.':isScots()?'The Scots dwell in their northern fort.':isSeaPeople()?'Their ship awaits in the Indian Ocean.':'Robin Hood dwells beneath the trees.',isOneida()?'Seek aid in your next enemy battle.':'Seek aid in thy next enemy battle.',aidStatus()],426,1310,1600,670,'small',10);
+  }else if(selected&&state.provinces[selected]?.owner===VIKINGS){
+    const id=selected,local=state.defenders(id).soldiers,garrison=state.viking_garrisons[id]||0,field=state.lords[VIKINGS].campaign_province===id?state.lords[VIKINGS].campaign_army.soldiers:0;
+    profileFit(T[id][0],426,1194,'name',710);rule(1280);
+    [['Owner','Vikings'],['Allegiance','Independent'],['Defenders',local+' soldiers'],['Garrison',garrison+' soldiers'],['Field army',field+' soldiers']].forEach(([k,v],i)=>{
+      boundedLine(k,115,1305+i*54,'small',200,48,LIGHT,'left');boundedLine(v,515,1305+i*54,'small',190,48,INK,'right');
+    });
+    drawPortrait(VIKINGS,[550,1304,740,1545]);
+    boundedLine('No castle or stronghold',310,1580,'small',400,40,LIGHT);
   }else if(selected&&T[selected]){
     const id=selected,pr=state.provinces[id],owner=pr.owner,portrait=owner&&state.lords[owner].home_province===id&&!(options.map==='england'&&NORMANS.includes(owner));
     profileFit(T[id][0],426,1194,'name',710);rule(1280);
@@ -1699,7 +1707,7 @@ function showVikingUpdates(){
   const steps=events.map(e=>e.action==='vikings_expanded'
     ?['text_portrait',`The Norse warband has marched beyond its coastal foothold and seized ${T[e.province][0]}.`,VIKINGS,VIKING_TITLE]
     :e.action==='vikings_limit'
-      ?['text','The Vikings have fortified their occupied lands and appear content with their conquests.',null,VIKING_TITLE]
+      ?['text','The Vikings have settled in their occupied lands and appear content with their conquests.',null,VIKING_TITLE]
       :['text','The raven banner has fallen. The surviving Norsemen flee to their longships, and their threat to England is ended.',null,VIKING_TITLE]);
   storyBegin(steps,'__resume_report__');
   return true;
@@ -2075,6 +2083,10 @@ function handleClick(x,y){if(arnoldFlash||atlanticReveal||vikingFlash)return;if(
   let key=lowerContinueKey(x,y)||buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
   if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile')return;
+  // The longship is a historical marker, not a movement or assistance target.
+  if(mode==='read'&&isScots()&&state.viking_spawned&&state.viking_boat&&Math.abs(x-state.viking_boat[0])<=25&&Math.abs(y-state.viking_boat[1])<=19){
+    profileLord=VIKINGS;profileReturnMode='read';mode='profile';render();return;
+  }
   const artworkTarget=castleHitAt(x,y)||horseHitAt(x,y);
   const forestTap=!artworkTarget&&isSherwood(x,y);
   const id=artworkTarget||(!forestTap&&provinceAt(x,y));
