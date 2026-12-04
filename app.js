@@ -1060,7 +1060,7 @@ function characterRecord(game,lord){
 }
 function characterDetails(game,lord){
  const p=game.lords[lord];
- if(lord===VIKINGS&&p)return {subtitle:'Chieftain of the Vikings',flavor:'Halfdan Ragnarsson leads a fierce Norse warband owing allegiance to no crown.',rows:[['Allegiance','Independent'],['Relationship','Enemy'],['Status',p.alive?'Occupying lands':game.viking_departed?'Departed':'Defeated'],['Landing',T[game.viking_landing]?.[0]||'Unknown'],['Leadership',game.rank(lord)],['Territories held',game.territoryCount(lord)],['Expansion limit',game.viking_max_territories],['Field army',p.campaign_army.soldiers+' soldiers'],['Occupation garrisons',Object.values(game.viking_garrisons).reduce((a,b)=>a+b,0)+' soldiers'],['Total soldiers',game.vikingSoldiers()],['Troops lost',p.troops_lost_total]]};
+ if(lord===VIKINGS&&p)return {subtitle:'Chieftain of the Vikings',flavor:'Halfdan Ragnarsson leads a fierce Norse warband owing allegiance to no crown.',rows:[['Allegiance','Independent'],['Relationship','Enemy'],['Status',p.alive?'Occupying lands':game.viking_departed?'Departed':'Defeated'],['Landing',T[game.viking_landing]?.[0]||'Unknown'],['Leadership',game.rank(lord)],['Territories held',game.territoryCount(lord)],['Field army',p.campaign_army.soldiers+' soldiers'],['Occupation garrisons',Object.values(game.viking_garrisons).reduce((a,b)=>a+b,0)+' soldiers'],['Total soldiers',game.vikingSoldiers()],['Troops lost',p.troops_lost_total]]};
  if(!p){
    if(isOneida(game)&&(lord===ONEIDA||lord==='Robin Hood')){
      const hero=game.lords[game.human];
@@ -1338,7 +1338,7 @@ function ledgerEntry(r,chronicle=false){
     case 'alliance_broken':text='Broke alliance with '+SHORT[r.enemy]+'.';break;
     case 'vikings_arrived':text='Landed at '+p+' with 200 soldiers.';break;
     case 'vikings_expanded':text='Seized '+p+'; left '+r.garrison+' soldiers to guard '+T[r.from_province][0]+'.';break;
-    case 'vikings_limit':text='Settled in their occupied lands.';break;
+    case 'vikings_limit':return null; // Keep the conquest cap secret.
     case 'vikings_departed':text='Fled England after the crown was won, abandoning '+r.territories+' '+(r.territories===1?'territory':'territories')+'.';break;
     case 'vikings_defeated':text='Drove the Vikings from the realm.';break;
     case 'new_world_discovery':text='Mariners charted an Atlantic passage from West Africa to Brazil. Armies may now voyage between these lands.';break;
@@ -1724,14 +1724,12 @@ function showVikingReveal(landing){
 }
 function showVikingUpdates(){
   if(!isScots()||!state.viking_spawned)return false;
-  const events=state.ledger.filter(e=>e.id>vikingNoticeThrough&&['vikings_expanded','vikings_limit','vikings_defeated'].includes(e.action));
+  const events=state.ledger.filter(e=>e.id>vikingNoticeThrough&&['vikings_expanded','vikings_defeated'].includes(e.action));
   if(!events.length)return false;
   vikingNoticeThrough=events[events.length-1].id;
   const steps=events.map(e=>e.action==='vikings_expanded'
     ?['text_portrait',`The Norse warband has marched beyond its coastal foothold and seized ${T[e.province][0]}.`,VIKINGS,VIKING_TITLE]
-    :e.action==='vikings_limit'
-      ?['text','The Vikings have settled in their occupied lands and appear content with their conquests.',null,VIKING_TITLE]
-      :['text','The raven banner has fallen. The surviving Norsemen flee to their longships, and their threat to England is ended.',null,VIKING_TITLE]);
+    :['text','The raven banner has fallen. The surviving Norsemen flee to their longships, and their threat to England is ended.',null,VIKING_TITLE]);
   storyBegin(steps,'__resume_report__');
   return true;
 }
