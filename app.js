@@ -1556,7 +1556,7 @@ function showRandomEvent(event){
 function drawRandomEvent(){
   header(randomEventTitle,reportMonth);
   const im=img[campaignArt(isOneida()?(randomEventTitle==='A Province Revolts'?'union_congress.webp':'treason_dispatch.webp'):'revolt_council.webp')];
-  if(isScots()&&['A Province Revolts','Robbers Strike'].includes(randomEventTitle)){
+  if(isScots()&&['A Province Revolts','Robbers Strike','Sabotage!'].includes(randomEventTitle)){
     drawEnglandSideNotice(message,im);
     button('random_event_ok','Continue',[165,1626,687,1716]);
     return;
