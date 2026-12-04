@@ -1570,7 +1570,7 @@ function drawNotice(){
   header(noticeTitle,status());
   if(noticeIllustration&&img[noticeIllustration]){
     const im=img[noticeIllustration];
-    if(isScots()&&['custom_victory_message.webp','custom_conquest_complete.webp'].includes(noticeIllustration)){
+    if(isScots()&&['custom_victory_message.webp','custom_conquest_complete.webp','custom_stronghold_fallen_message.webp'].includes(noticeIllustration)){
       drawEnglandSideNotice(message,im);
     }else{
       const r=rescueIllustrationLayout(message,im);
