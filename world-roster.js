@@ -271,7 +271,16 @@ export function choiceRanks(choices,kind){
 }
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
-export function worldChoices(rng,kind='known-world'){return rng.shuffle([...(kind==='england-custom'?ENGLAND_NAMES:kind==='united-states'?USA_PATRIOTS:HISTORICAL_NAMES)]).slice(0,4);}
+export function worldChoices(rng,kind='known-world'){
+ const choices=rng.shuffle([...(kind==='england-custom'?ENGLAND_NAMES:kind==='united-states'?USA_PATRIOTS:HISTORICAL_NAMES)]).slice(0,4);
+ // Keep the existing randomly selected names and assigned ranks, but display
+ // the four slots in increasing leadership order.
+ if(kind==='united-states'){
+   const i=choices.indexOf('George Washington');
+   if(i>=0)[choices[i],choices[3]]=[choices[3],choices[i]];
+ }
+ return choices;
+}
 function cloneMap(map){return {...map,cells:[...map.cells],neighbors:Object.fromEntries(Object.entries(map.neighbors).map(([k,v])=>[k,[...v]])),castles:Object.fromEntries(Object.entries(map.castles).map(([k,v])=>[k,[...v]])),horses:Object.fromEntries(Object.entries(map.horses).map(([k,v])=>[k,[...v]])),forest:[...map.forest]};}
 // Reverse the same normalized land bounds used by the Known World atlas.
 function projection(map){
