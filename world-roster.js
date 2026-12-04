@@ -274,15 +274,29 @@ export const SEA_BOAT_CENTER=Object.freeze([576,652]);
 export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[USA_HELPER]:USA_HELPER_RECORD,'Vikings':Object.freeze({short:'Vikings',asset:'viking_chieftain.webp',flavor:'An independent Norse warband that owes allegiance to no crown.'}),[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
 export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
-// Keep exactly one of each selectable leadership tier; Washington gets Excellent and Harold gets Average.
+// Custom England uses immutable character-specific starting tiers; other campaigns retain slot-based tiers.
+export const ENGLAND_START_RANK=Object.freeze({
+  "Richard III": "Average",
+  "Mary I": "Average",
+  "Harold Godwinson": "Average",
+  "Saint Patrick": "Average",
+  "Anne Boleyn": "Fair",
+  "Henry VIII": "Fair",
+  "Edward VI": "Fair",
+  "Elizabeth I": "Strong",
+  "Alfred the Great": "Strong",
+  "Empress Matilda": "Strong",
+  "Boudica": "Strong",
+  "Richard the Lionheart": "Excellent",
+  "Aethelflaed": "Excellent",
+  "William Marshal": "Excellent"
+});
 export function choiceRanks(choices,kind){
+ if(kind==='england-custom')return Object.fromEntries(choices.map(n=>[n,ENGLAND_START_RANK[n]]));
  const ranks=[...WORLD_RANKS];
  if(kind==='united-states'){
    const i=choices.indexOf('George Washington');
    if(i>=0)[ranks[i],ranks[3]]=[ranks[3],ranks[i]];
- }else if(kind==='england-custom'){
-   const i=choices.indexOf('Harold Godwinson');
-   if(i>=0)[ranks[i],ranks[0]]=[ranks[0],ranks[i]];
  }
  return Object.fromEntries(choices.map((n,i)=>[n,ranks[i]]));
 }
@@ -290,14 +304,13 @@ export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
 export function worldChoices(rng,kind='known-world'){
  const choices=rng.shuffle([...(kind==='england-custom'?ENGLAND_NAMES:kind==='united-states'?USA_PATRIOTS:HISTORICAL_NAMES)]).slice(0,4);
- // Keep the existing randomly selected names and assigned ranks, but display
- // the four slots in increasing leadership order.
+ // Sort England's random draw by fixed rank; duplicate tiers are permitted.
+ // Washington retains his original fixed rightmost selection slot.
  if(kind==='united-states'){
    const i=choices.indexOf('George Washington');
    if(i>=0)[choices[i],choices[3]]=[choices[3],choices[i]];
  }else if(kind==='england-custom'){
-   const i=choices.indexOf('Harold Godwinson');
-   if(i>=0)[choices[i],choices[0]]=[choices[0],choices[i]];
+   choices.sort((a,b)=>WORLD_RANKS.indexOf(ENGLAND_START_RANK[a])-WORLD_RANKS.indexOf(ENGLAND_START_RANK[b])||(a==='Harold Godwinson'?-1:b==='Harold Godwinson'?1:0));
  }
  return choices;
 }
@@ -480,7 +493,8 @@ function prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,kind
  const benefactor=american?rng.choice(unused.filter(n=>rescueCandidates.some(other=>other!==n))):SCOTS;
  const rescuePool=rescueCandidates.filter(n=>n!==benefactor);
  const ranks=choiceRanks(choices,kind);
- const eRanks=rng.shuffle([...enemyRanks]).slice(0,3);enemies.forEach((n,i)=>ranks[n]=eRanks[i]);
+ const eRanks=rng.shuffle([...enemyRanks]).slice(0,3);
+ enemies.forEach((n,i)=>ranks[n]=kind==='england-custom'?ENGLAND_START_RANK[n]:eRanks[i]);
  const homes=[...saxon,...norman],shuffled=rng.shuffle([...homes]);
  const permutation=Object.fromEntries(shuffled.map((id,i)=>[id,homes[i]]));
  const mapped=relabelHomes(map,permutation);

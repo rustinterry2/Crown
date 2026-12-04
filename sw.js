@@ -1,17 +1,17 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v57-england-roster-14';
+const CACHE=PREFIX+'v58-england-endgame-layout';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=england-roster-14-v1",
+  "app.js?v=england-endgame-layout-v1",
   "campaign-identity.js?v=revolution-presentation-v1",
-  "world-roster.js?v=england-roster-14-v1",
+  "world-roster.js?v=england-endgame-layout-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=revolution-presentation-v1",
   "random-map.js?v=realm-sizes-v2",
-  "engine.js?v=viking-difficulty-armies-v1",
+  "engine.js?v=final-territory-v1",
   "manifest.webmanifest",
   "pwa.js",
   "icon-180.png",

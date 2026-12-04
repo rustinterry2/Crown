@@ -1,8 +1,8 @@
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=england-roster-14-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=england-endgame-layout-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=revolution-presentation-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=revolution-presentation-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=viking-difficulty-armies-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=final-territory-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -103,6 +103,16 @@ function vikingLandingClose(im){
   ctx.drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
   return crop;
 }
+// Crop the existing warning painting to the longships and open sea.
+function vikingWarningClose(im){
+  const crop=document.createElement('canvas');
+  const sx=Math.round(im.width*.52),sy=Math.round(im.height*.10);
+  const sw=im.width-sx,sh=Math.round(im.height*.53);
+  crop.width=sw;crop.height=sh;
+  const ctx=crop.getContext('2d');ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
+  return crop;
+}
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
   all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_invitation.webp','longbow_gathering.webp','longbow_aim.webp','longbow_bullseye.webp');
   all.push(...Object.values(CUSTOM_ENGLAND_ART));
@@ -113,6 +123,7 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   // Use the original landing illustration for both the full-screen scene
   // and a close crop of the foreground warrior and his raised axe.
   img['viking_landing_close']=vikingLandingClose(img['viking_landing.webp']);
+  img['viking_warning_close']=vikingWarningClose(img['viking_warning.webp']);
   // Missing historical portrait assets must never prevent other campaigns from opening.
   await Promise.all([...WORLD_ASSETS,...ENGLAND_ASSETS,...USA_ASSETS].map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
   fontMetrics=await (await fetch(A+'font_metrics.json')).json();atlas=img['font_atlas.png'];hit=img['hitmask.png'];paint=img['paint_alpha.png'];
@@ -1214,7 +1225,18 @@ function hasCastleSite(game){return game.ids.some(id=>validCastleSite(game,id));
 function canConfirmPurchase(){const cost=costOf();return cost>0&&cost<=state.lords[state.human].treasury&&(!wantCastle||hasCastleSite(state));}
 function drawArmy(){let p=state.lords[state.human];header('Build Army',`Treasury: ${p.treasury} gold  /  Income: ${state.income(state.human)}`);[['soldiers','Soldiers',1],['knights','Knights',8],['catapults','Catapults',15],['castle','Castle',20]].forEach(([u,label,cost],i)=>{let y=1164+i*76;text(`${label}  ${cost} g`,123,y+6,'body',INK);text(u==='castle'?+(wantCastle):quantity[u],550,y+7,'body',INK,'right');button('minus:'+u,'-',[577,y,638,y+68],'body',false,false,u==='castle'?wantCastle:quantity[u]>0);button('plus:'+u,'+',[662,y,724,y+68],'body',false,false,p.treasury-costOf()>=cost&&(u!=='castle'||(!wantCastle&&hasCastleSite(state))));});text('Field troops: '+SUMMARY(p.campaign_army),426,1460,'small',INK,'center');text('Stronghold: '+SUMMARY(p.home_army),426,1504,'small',INK,'center');let cost=costOf();text(`Total: ${cost}   Remaining: ${Math.max(0,p.treasury-cost)}`,426,1548,'small',INK,'center');button('buy','Confirm Purchase',[165,1604,687,1686],'body',false,false,canConfirmPurchase());button('back','Back',[165,1694,687,1776]);}
 function drawCastlePick(){
-  // Keep the territory map unobstructed; show the construction art above the purchase text.
+  if(isScots()){
+    header('Place Thy Castle','Tap owned land without fortifications');
+    const im=img[campaignArt('castle_under_construction.webp')];
+    drawFittedIllustration(im,485,1175,770,1508);
+    profileFit(selectedCastle?T[selectedCastle][0]:'None selected',277,1215,'name',385);
+    boundedLines(['Castle cost: 20 gold','Includes a 10 soldier garrison'],277,1290,1478,385,'small',12);
+    boundedLine('This purchase ends your turn',426,1530,'small',680,54);
+    button('build_confirm','Confirm Purchase',[165,1598,687,1680],'body',false,false,canConfirmPurchase()&&validCastleSite(state,selectedCastle));
+    button('back','Cancel',[165,1688,687,1770]);
+    return;
+  }
+  // Other maps retain the original construction layout.
   const im=img[campaignArt(isOneida()?'rev_fort.webp':'castle_under_construction.webp')];
   const scale=Math.min(320/im.width,208/im.height),w=isScots()?Math.round(im.width*scale):320,h=isScots()?Math.round(im.height*scale):208;
   c.save();c.imageSmoothingEnabled=false;c.drawImage(im,(W-w)/2,995+(208-h)/2,w,h);c.restore();
@@ -1463,6 +1485,18 @@ function drawNoticeText(value,x,top,bottom,areaWidth,layout=noticeLayout(value,a
   layout.rows.forEach((line,i)=>text(line,0,i*layout.step,layout.style,LIGHT,'center'));
   c.restore();
 }
+// Aspect-preserving illustration in a reserved rectangle, never over text.
+function drawFittedIllustration(im,x1,y1,x2,y2){
+  const scale=Math.min((x2-x1)/im.width,(y2-y1)/im.height);
+  const w=Math.round(im.width*scale),h=Math.round(im.height*scale);
+  c.save();c.imageSmoothingEnabled=false;
+  c.drawImage(im,Math.round((x1+x2-w)/2),Math.round((y1+y2-h)/2),w,h);
+  c.restore();
+}
+function drawEnglandSideNotice(value,im){
+  drawFittedIllustration(im,485,1170,770,1607);
+  drawNoticeText(value,278,1170,1607,380,betrayalTextLayout(value,380,437));
+}
 function rescueIllustrationLayout(value,im){
   // Prefer readable body text; shrink the illustration to make room rather
   // than overlaying the words. Preserve the original image aspect ratio.
@@ -1522,6 +1556,11 @@ function showRandomEvent(event){
 function drawRandomEvent(){
   header(randomEventTitle,reportMonth);
   const im=img[campaignArt(isOneida()?(randomEventTitle==='A Province Revolts'?'union_congress.webp':'treason_dispatch.webp'):'revolt_council.webp')];
+  if(isScots()&&['A Province Revolts','Robbers Strike'].includes(randomEventTitle)){
+    drawEnglandSideNotice(message,im);
+    button('random_event_ok','Continue',[165,1626,687,1716]);
+    return;
+  }
   const scale=isScots()?Math.min(320/im.width,218/im.height):320/im.width,w=Math.round(im.width*scale),h=Math.round(im.height*scale);
   c.save();c.imageSmoothingEnabled=false;c.drawImage(im,(W-w)/2,1168,w,h);c.restore();
   drawNoticeText(message,426,1168+h+12,1610,650);
@@ -1530,10 +1569,15 @@ function drawRandomEvent(){
 function drawNotice(){
   header(noticeTitle,status());
   if(noticeIllustration&&img[noticeIllustration]){
-    const im=img[noticeIllustration],r=rescueIllustrationLayout(message,im);
-    c.save();c.imageSmoothingEnabled=false;
-    c.drawImage(im,r.x,r.y,r.w,r.h);c.restore();
-    drawNoticeText(message,426,r.textTop,r.textBottom,650);
+    const im=img[noticeIllustration];
+    if(isScots()&&['custom_victory_message.webp','custom_conquest_complete.webp'].includes(noticeIllustration)){
+      drawEnglandSideNotice(message,im);
+    }else{
+      const r=rescueIllustrationLayout(message,im);
+      c.save();c.imageSmoothingEnabled=false;
+      c.drawImage(im,r.x,r.y,r.w,r.h);c.restore();
+      drawNoticeText(message,426,r.textTop,r.textBottom,650);
+    }
   }else if(noticePortrait&&(rescueDetails(noticePortrait)||([GOLD_RAID_TITLE,TRIAL_TITLE,UNION_TITLE].includes(noticeTitle)&&state.lords[noticePortrait]))){
     // The lady's portrait and text use disjoint columns. The portrait is
     // centered vertically in the available area and remains tappable.
@@ -1711,7 +1755,7 @@ function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false
 function showVikingInvasion(){
   const landing=state.viking_rng.choice(state.vikingLandingOptions());
   storyBegin([
-    ['text_top','Grave tidings arrive from the coast. Norse longships have been sighted upon the horizon. The people flee inland as the raiders draw near.','viking_warning.webp',VIKING_TITLE],
+    ['text_top','Grave tidings arrive from the coast. Norse longships have been sighted upon the horizon. The people flee inland as the raiders draw near.','viking_warning_close',VIKING_TITLE],
     ['scene','viking_landing.webp'],
     ['text_top',`The Norsemen have stormed ashore and seized the lands of ${T[landing][0]}. ${state.vikingStartingSoldiers()} warriors now march beneath their banner.`,'viking_landing_close',VIKING_TITLE],
     ['viking_reveal',landing],

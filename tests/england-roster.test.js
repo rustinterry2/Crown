@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import {ENGLAND_ROSTER,ENGLAND_NAMES,ENGLAND_ASSETS,HISTORICAL_NAMES,USA_ROSTER,worldChoices,choiceRanks,englandRescueCompatible} from '../world-roster.js';
+import {ENGLAND_START_RANK,ENGLAND_ROSTER,ENGLAND_NAMES,ENGLAND_ASSETS,HISTORICAL_NAMES,USA_ROSTER,worldChoices,choiceRanks,englandRescueCompatible} from '../world-roster.js';
 
 test('custom England has fourteen unique portraits and isolated characters',()=>{
   assert.equal(ENGLAND_NAMES.length,14);
@@ -23,4 +23,16 @@ test('custom England has fourteen unique portraits and isolated characters',()=>
   assert.equal(englandRescueCompatible('Edward VI','Mary I'),false);
   assert.equal(englandRescueCompatible('Edward VI','Elizabeth I'),false);
   assert.equal(choiceRanks(['Saint Patrick','Edward VI','Harold Godwinson','Henry VIII'],'england-custom')['Harold Godwinson'],'Average');
+});
+
+
+test('every custom England character has the requested fixed starting tier',()=>{
+  const expected={"Richard III":"Average","Mary I":"Average","Harold Godwinson":"Average","Saint Patrick":"Average","Anne Boleyn":"Fair","Henry VIII":"Fair","Edward VI":"Fair","Elizabeth I":"Strong","Alfred the Great":"Strong","Empress Matilda":"Strong","Boudica":"Strong","Richard the Lionheart":"Excellent","Aethelflaed":"Excellent","William Marshal":"Excellent"};
+  assert.deepEqual(ENGLAND_START_RANK,expected);
+  assert.deepEqual(choiceRanks(ENGLAND_NAMES,'england-custom'),expected);
+  for(let i=0;i<14;i++){
+    const choices=worldChoices({shuffle:n=>[...n.slice(i),...n.slice(0,i)]},'england-custom');
+    assert.equal(new Set(choices).size,4);
+    for(const n of choices)assert.equal(choiceRanks(choices,'england-custom')[n],expected[n]);
+  }
 });

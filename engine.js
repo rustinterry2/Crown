@@ -325,7 +325,89 @@ export class CrownState{
     return candidates[0]??null;
   }
   aiFortress(l){let p=this.lords[l];if(p.treasury<44)return null;let candidates=[];for(let id of this.ids){let pr=this.provinces[id];if(pr.owner!==l||pr.home_castle||pr.secondary_castle)continue;let en=this.neighbors[id].filter(n=>this.provinces[n].owner&&!this.friendly(l,this.provinces[n].owner)&&this.provinces[n].owner!==l);if(!en.length)continue;let armies=Object.keys(this.lords).filter(e=>e!==l&&this.lords[e].alive&&!this.friendly(l,e)&&this.neighbors[id].includes(this.lords[e].campaign_province)).length;let exp=2*en.length+3*armies+T[id][1]*.35;if(exp>=5)candidates.push([exp,id]);}candidates.sort((a,b)=>b[0]-a[0]||b[1]-a[1]);return candidates[0]?.[1]??null;}
-  aiOne(l){if(l===VIKINGS)return this.vikingTurn();let p=this.lords[l];if(!p.alive)return '';let home=p.home_province,location=p.campaign_province,funds=p.treasury,danger=this.aiHomeDanger(l);let name=SHORT[l],config=this.aiProfile(l),model=this.ai_profiles?.[l]||'M3';
+  // Endgame priority: ignore Viking land when counting the final opposing
+  // territory. Same-faction rivals do not count as opposing territory.
+  aiFinalTarget(l){
+    const faction=this.lords[l].faction;
+    const land=this.ids.filter(id=>this.provinces[id].owner!==VIKINGS);
+    if(land.some(id=>!this.provinces[id].owner))return null;
+    const enemy=land.filter(id=>this.lords[this.provinces[id].owner]?.faction!==faction);
+    return enemy.length===1?enemy[0]:null;
+  }
+  // March through friendly or owned land without using a combat turn.
+  // Never teleport across hostile or Viking territory.
+  aiFinalRoute(l,target,from=this.lords[l].campaign_province){
+    const queue=[[from,[]]],seen=new Set([from]);
+    for(let i=0;i<queue.length;i++){
+      const [id,path]=queue[i];
+      if(this.neighbors[id].includes(target))return path;
+      for(const n of this.neighbors[id]){
+        if(seen.has(n)||n===target)continue;
+        const owner=this.provinces[n].owner;
+        if(owner!==l&&!this.friendly(l,owner))continue;
+        seen.add(n);queue.push([n,[...path,n]]);
+      }
+    }
+    return null;
+  }
+  aiFinalPush(l){
+    const target=this.aiFinalTarget(l);
+    if(target===null)return null;
+    const p=this.lords[l],home=p.home_province,pr=this.provinces[target],castle=pr.home_castle||pr.secondary_castle;
+    const name=SHORT[l],floor=this.aiFloor(l,target),reserve=p.faction==='Norman'?20:7;
+    // A disconnected rival/Viking blockade must be resolved by normal
+    // strategy rather than allowing illegal passage or an impossible siege.
+    let route=this.aiFinalRoute(l,target);
+    const homeRoute=this.aiFinalRoute(l,target,home);
+    if(route===null&&homeRoute===null)return null;
+    const atHome=()=>p.campaign_province===home;
+    const transferAvailable=()=>{
+      if(!atHome())return;
+      const units={soldiers:Math.max(0,p.home_army.soldiers-reserve),knights:p.home_army.knights,catapults:p.home_army.catapults};
+      if(COUNT(units))this.transfer(l,units);
+    };
+    const ready=()=>projectedOdds(this,l,target,p.campaign_army)>=floor;
+    const returnHome=()=>{
+      if(atHome())return;
+      if(p.campaign_army.soldiers+p.campaign_army.knights>0)this.move(l,home);
+      else this.retreat(l);
+    };
+    transferAvailable();
+    if((route===null||!ready())&&homeRoute!==null){
+      returnHome();transferAvailable();route=homeRoute;
+    }
+    if(route!==null&&ready()){
+      for(const id of route)this.move(l,id);
+      if(!this.legalMove(l,target)[0])return null;
+      const [tactic]=this.aiTactic(l,target);
+      delete this.ai_goals[l];
+      const result=this.move(l,target,tactic,false);
+      return name+': '+result.text;
+    }
+    // Recruit at the stronghold this turn. On the next turn the new troops
+    // transfer into the field army before the endgame readiness check.
+    if(!atHome())returnHome();
+    if(homeRoute===null)return name+': Regrouped for the final assault.';
+    this.ai_goals[l]=target;
+    const budget=Math.max(0,p.treasury),units=EMPTY();
+    if(!budget)return name+': Saved gold for the final assault.';
+    if(castle&&!p.campaign_army.catapults){
+      if(budget<PRICES.catapults)return name+': Saved gold for a final siege engine.';
+      units.catapults=1;
+    }
+    // Buy only enough troops to reach the normal attack-odds threshold,
+    // or spend available gold on progress toward it. Preserve the garrison.
+    const remaining=budget-units.catapults*PRICES.catapults;
+    const deficit=Math.max(0,reserve-p.home_army.soldiers);
+    const projected=n=>add(p.campaign_army,{soldiers:Math.max(0,n-deficit),knights:0,catapults:units.catapults});
+    let lo=0,hi=remaining;
+    while(lo<hi){const mid=Math.floor((lo+hi)/2);if(projectedOdds(this,l,target,projected(mid))>=floor)hi=mid;else lo=mid+1;}
+    units.soldiers=lo;
+    if(!COUNT(units))return name+': Saved gold for the final assault.';
+    this.purchase(l,units);
+    return name+': Recruited for the final assault on '+T[target][0]+'.';
+  }
+  aiOne(l){if(l===VIKINGS)return this.vikingTurn();let p=this.lords[l];if(!p.alive)return '';const finalPush=this.aiFinalPush(l);if(finalPush!==null)return finalPush;let home=p.home_province,location=p.campaign_province,funds=p.treasury,danger=this.aiHomeDanger(l);let name=SHORT[l],config=this.aiProfile(l),model=this.ai_profiles?.[l]||'M3';
     // Restore the Norman reserve before discretionary recruitment or conquest.
     // Soldiers can be moved in when the field army is home; recruitment at
     // the Stronghold consumes the normal purchase turn and available gold.
