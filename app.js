@@ -1612,14 +1612,14 @@ function storyNext(){if(!story.length){if(storyEnd==='orders'){enterOrders(false
 function showArnoldTerritoryFlash(showNotice){
   const oldColor=arnoldOldColor;arnoldOldColor=null;
   if(!oldColor){showNotice();return;}
-  // Three old/new color cycles at 180 ms per state (1.08 seconds).
+  // Six old/new color cycles at 180 ms per state (2.16 seconds).
   // Only Arnold's territories change; input is locked while the effect plays.
   const effect={oldColor,useOld:true};arnoldFlash=effect;
   showNotice();
   let frame=0;
   const interval=setInterval(()=>{
     if(arnoldFlash!==effect){clearInterval(interval);return;}
-    if(++frame>=6){clearInterval(interval);arnoldFlash=null;render();return;}
+    if(++frame>=12){clearInterval(interval);arnoldFlash=null;render();return;}
     effect.useOld=frame%2===0;render();
   },180);
 }
