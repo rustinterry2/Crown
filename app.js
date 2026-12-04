@@ -741,8 +741,15 @@ function renderMapGallery(){
     if(y+h<=v.top||y>=v.bottom)return;
     const key='gallery_map:'+map.id;
     buttonFrame([x,y,x+cw,y+h],false,true,pressedKey===key);
-    drawGalleryCoast(map,x+20,y+20,cw-40,h-90);
-    fit(map.name,x+cw/2,y+h-63,'small',cw-12);
+    if(map.id==='united-states'){
+      // Reserve a second caption line rather than truncating the campaign name.
+      drawGalleryCoast(map,x+20,y+20,cw-40,h-126);
+      fit('American',x+cw/2,y+h-99,'small',cw-12);
+      fit('Revolution',x+cw/2,y+h-63,'small',cw-12);
+    }else{
+      drawGalleryCoast(map,x+20,y+20,cw-40,h-90);
+      fit(map.name,x+cw/2,y+h-63,'small',cw-12);
+    }
     buttons.push({key,rect:[x,Math.max(y,v.top),x+cw,Math.min(y+h,v.bottom)]});
   });
   c.restore();
