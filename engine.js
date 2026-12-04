@@ -137,7 +137,7 @@ function reinforcement(g,l,config,danger){
 export class CrownState{
   constructor({seed,difficulty='easy',humanChoice=null,neighbors=ENGLAND,ladyChoice=null,world=null}={}){
     this.seed=seed??((Date.now()^Math.random()*4294967296)>>>0);
-    this.rng=new Rng(this.seed);this.difficulty=difficulty;this.normanStyle='balanced';this.neighbors=neighbors;this.ids=Object.keys(neighbors).map(Number);
+    this.rng=new Rng(this.seed);this.difficulty=difficulty;this.normanStyle='balanced';this.neighbors=Object.fromEntries(Object.entries(neighbors).map(([id,ns])=>[id,[...ns]]));this.ids=Object.keys(neighbors).map(Number);
     // Separate seeded draw so adding a maiden does not change existing game RNG.
     this.world=world;
     this.lady=world?null:Object.hasOwn(LADIES,ladyChoice)?ladyChoice:new Rng((this.seed^0x6ce5a921)>>>0).choice(Object.keys(LADIES));
@@ -146,6 +146,7 @@ export class CrownState{
     let sax=world?[...SAXON]:this.rng.shuffle([...SAXON]);const others=world?[...world.allies]:this.rng.sample(SAXONS.filter(x=>x!==this.human),2);
     let normans=world?[...world.enemies]:this.rng.sample(NORMANS,3);
     const revolution=world?.kind==='united-states';
+    if(world?.kind==='known-world'&&world.atlantic){this.new_world_discovery_turn=8+Math.floor(new Rng((this.seed^0x9f381ca7)>>>0).random()*2);this.new_world_discovered=false;}
     // Player turn numbering starts at one; this.turn counts completed months.
     // A separate seeded stream leaves combat and existing events untouched.
     if(revolution){this.arnold_betrayal_turn=6+Math.floor(new Rng((this.seed^0xb37a91d5)>>>0).random()*4);this.arnold_betrayal_done=false;}
@@ -386,6 +387,20 @@ export class CrownState{
     return '';
   }
   advanceMonth(){this.turn++;if(this.month===12){this.month=1;this.year++;}else this.month++;let receipts={};for(let [l,p] of Object.entries(this.lords)){if(!p.alive)continue;let amount=this.income(l);p.treasury+=amount;p.gold_earned_total+=amount;receipts[l]=amount;this.event('monthly_tax',l,null,{received:amount,balance:p.treasury});}this.last_taxes=receipts;return receipts;}
+  newWorldDiscoveryDue(){
+    return this.world?.kind==='known-world'&&Boolean(this.world.atlantic)&&!this.outcome&&!this.new_world_discovered&&this.turn+1>=this.new_world_discovery_turn;
+  }
+  discoverNewWorld(){
+    if(!this.newWorldDiscoveryDue())return false;
+    const [a,b]=this.world.atlantic.ids;
+    if(!this.neighbors[a]||!this.neighbors[b]||a===b)throw Error('Invalid Atlantic passage');
+    if(!this.neighbors[a].includes(b))this.neighbors[a].push(b);
+    if(!this.neighbors[b].includes(a))this.neighbors[b].push(a);
+    this.neighbors[a].sort((x,y)=>x-y);this.neighbors[b].sort((x,y)=>x-y);
+    this.new_world_discovered=true;this.ai_goals={};
+    this.event('new_world_discovery',null,null,{from_province:a,to_province:b,player_turn:this.turn+1});
+    return true;
+  }
   arnoldBetrayalReason(){
     const name='Benedict Arnold',a=this.lords[name],human=this.lords[this.human];
     if(this.world?.kind!=='united-states'||this.outcome||this.arnold_betrayal_done||this.human===name||!a?.alive||a.faction!=='Saxon'||this.provinces[a.home_province]?.owner!==name||!human?.alive||this.provinces[human.home_province]?.owner!==this.human)return null;

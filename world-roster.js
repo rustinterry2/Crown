@@ -317,6 +317,33 @@ function forestNear(map,name,proj,homes){
  }
  return best||map.forest;
 }
+// Resolve the Atlantic passage from the actual east-facing Brazilian and
+// west-facing African coast cells, after the territory IDs are reassigned.
+export function atlanticPassage(map){
+ const proj=projection(map),af=[],br=[],{w,h,cells}=map;
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+   const id=cells[y*w+x];if(!id)continue;
+   const [gx,gy]=proj.toGeo(x,y);
+   if(gx>=88&&gx<=115&&gy>=138&&gy<=158&&!cells[y*w+x-1])af.push({id,x,y,gx,gy});
+   if(gx>=60&&gx<88&&gy>=150&&gy<=178&&!cells[y*w+x+1])br.push({id,x,y,gx,gy});
+ }
+ let best=null;
+ for(const a of af)for(const b of br){
+   if(a.id===b.id||map.neighbors[a.id].includes(b.id)||a.x-b.x<5)continue;
+   const dx=b.x-a.x,dy=b.y-a.y,n=Math.max(Math.abs(dx),Math.abs(dy))*2;
+   let clear=true;
+   for(let i=1;i<n;i++){
+     const x=Math.floor(a.x+.5+dx*i/n),y=Math.floor(a.y+.5+dy*i/n);
+     if((x===a.x&&y===a.y)||(x===b.x&&y===b.y))continue;
+     if(cells[y*w+x]){clear=false;break;}
+   }
+   if(!clear)continue;
+   const score=Math.hypot(a.gx-94,a.gy-148)+Math.hypot(b.gx-77,b.gy-162)+.15*Math.hypot(a.gx-b.gx,a.gy-b.gy);
+   if(!best||score<best.score)best={score,ids:[a.id,b.id],points:[[a.x*4+2,a.y*4+2],[b.x*4+2,b.y*4+2]]};
+ }
+ if(!best)throw Error('Could not locate an unobstructed Atlantic passage');
+ return {ids:best.ids,points:best.points};
+}
 export function prepareWorld(map,choices,selected,rng,minimumAssignment,saxon,norman,enemyRanks){
  if(choices.length!==4||new Set(choices).size!==4||choices.some(n=>!HISTORICAL_ROSTER[n]))throw Error('Invalid Known World choices');
  const human=choices.includes(selected)?selected:rng.choice(choices);
@@ -334,7 +361,8 @@ export function prepareWorld(map,choices,selected,rng,minimumAssignment,saxon,no
  mapped.boat=[...SEA_BOAT_CENTER];
  delete mapped.forest;
  const homeGeo=Object.fromEntries(homes.map(id=>[id,proj.toGeo(mapped.castles[id][0]/proj.scale,mapped.castles[id][1]/proj.scale)]));
- return {map:mapped,world:{kind:'known-world',human,allies,enemies,ranks,benefactor,homeGeo,forest:'Indian Ocean',shorts:Object.fromEntries(active.map(n=>[n,HISTORICAL_ROSTER[n].short]))}};
+ const atlantic=atlanticPassage(mapped);
+ return {map:mapped,world:{kind:'known-world',human,allies,enemies,ranks,benefactor,homeGeo,atlantic,forest:'Indian Ocean',shorts:Object.fromEntries(active.map(n=>[n,HISTORICAL_ROSTER[n].short]))}};
 }
 // Pair eligible allied houses and an unused opposite-gender character with
 // the closest living hostile stronghold. Geography influences the pairing,

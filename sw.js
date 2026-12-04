@@ -1,17 +1,17 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v42-longer-arnold-flash';
+const CACHE=PREFIX+'v43-atlantic-discovery';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=longer-arnold-flash-v1",
+  "app.js?v=atlantic-discovery-v1",
   "campaign-identity.js?v=revolution-presentation-v1",
-  "world-roster.js?v=greene-arnold-flash-v1",
+  "world-roster.js?v=atlantic-discovery-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=revolution-presentation-v1",
   "random-map.js?v=realm-sizes-v2",
-  "engine.js?v=adaptive-arnold-v1",
+  "engine.js?v=atlantic-discovery-v1",
   "manifest.webmanifest",
   "pwa.js",
   "icon-180.png",
@@ -50,6 +50,8 @@ const PATHS=[
   "assets/union_hall.webp",
   "assets/union_congress.webp",
   "assets/union_articles.webp",
+  "assets/discovery_charts.webp",
+  "assets/discovery_voyage.webp",
   "assets/treason_dispatch.webp",
   "assets/treason_meeting.webp",
   "assets/rev_battlefield.webp",
