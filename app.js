@@ -17,7 +17,7 @@ let message='',backMode='orders',scene='',sceneReturn='orders',sceneNotice='',sc
 let queue=[],queueIndex=0,aiMessage='',aiRunning=false,pendingHomeAttack=null,pendingHumanFlash=0,lastSceneBefore='';let coloredMap=null,coloredMapKey='',tapActive=false;
 let arnoldOldColor=null,arnoldFlash=null,atlanticReveal=null,vikingFlash=null,vikingNoticeThrough=0;
 const VIKING_LEADER='Halfdan Ragnarsson';
-const LONGBOW_TITLE='The Tournament of the Longbow';
+const LONGBOW_TITLE='The Tournament of the Longbow',SEA_DEBT_TITLE='A Debt of Honor';
 const GOLD_RAID_TITLE='Retrieve Stolen Gold',TRIAL_TITLE='Trial by Combat',UNION_TITLE='A Perpetual Union',TREASON_TITLE='Treason Revealed',DISCOVERY_TITLE='The New World',VIKING_TITLE='The Viking Invasion';
 const isPoliticalUnion=e=>e.action==='gold_raid_union'||e.action==='trial_union'||e.action==='perpetual_union';
 let noticeTitle='A Royal Message',noticePortrait=null,noticeIllustration=null,englandSelectionMask=null,horseHitTargets=[];
@@ -114,7 +114,7 @@ function vikingWarningClose(im){
   return crop;
 }
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
-  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_invitation.webp','longbow_gathering.webp','longbow_aim.webp','longbow_bullseye.webp');
+  all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_invitation.webp','longbow_gathering.webp','longbow_aim.webp','longbow_bullseye.webp','sea_debt_arrival.webp','sea_debt_damage.webp','sea_debt_repair.webp','sea_debt_farewell.webp');
   all.push(...Object.values(CUSTOM_ENGLAND_ART));
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
@@ -1591,6 +1591,16 @@ function drawNotice(){
   button('notice_ok','Continue',[165,1626,687,1708],'body',false,false,!atlanticReveal&&!vikingFlash);
 }
 function drawInvitation(maiden){
+  if(!maiden&&isSeaPeople()){
+    header(SEA_DEBT_TITLE,status());
+    const im=img['sea_debt_arrival.webp'];
+    const scale=Math.min(320/im.width,174/im.height);
+    const iw=Math.round(im.width*scale),ih=Math.round(im.height*scale);
+    c.save();c.imageSmoothingEnabled=false;c.drawImage(im,Math.round((W-iw)/2),1176,iw,ih);c.restore();
+    drawNoticeText('The Sea People come before thee. A great tempest has ravaged our fleet. Far from home, we seek timber and craftsmen to repair our ships. Wilt thou grant us aid?',426,1176+ih+10,1526,680);
+    button('tournament_yes','Grant Thy Aid',[112,1538,740,1626]);
+    button('tournament_no','Refuse Their Request',[112,1634,740,1722]);return;
+  }
   if(!maiden&&isScots()){
     header(LONGBOW_TITLE,status());
     const herald=img['longbow_invitation.webp'];
@@ -2249,6 +2259,18 @@ function action(k){
   if(k==='betrayal_ok'&&mode==='betrayal'){const art=pendingBetrayalSiege;pendingBetrayalSiege=null;if(art)sceneShow(art,'__resume_ai__');else resumeAi();return;}
   if(k==='random_event_ok'&&mode==='random_event'){selected=0;randomEventTitle='';finishReport();return;}
   if(k==='report_ok'){if(state.outcome)showEnding();else enterOrders(true);return;}
+  if(k==='tournament_yes'&&isSeaPeople()){
+    state.tournament_pending=false;state.tournament_held=true;const rank=state.changeRank(state.human,1);
+    storyBegin([
+      ['text_top','The tempest has left their ships battered and their sails in tatters. Thy timber, provisions and skilled craftsmen are dispatched to the shore.','sea_debt_damage.webp',SEA_DEBT_TITLE],
+      ['scene','sea_debt_repair.webp'],
+      ['text_top',`The Sea People depart with ships restored. Thy kindness shall be remembered wherever we sail. Word of thy generosity spreads. Thy leadership is now ${rank}.`,'sea_debt_farewell.webp',SEA_DEBT_TITLE]
+    ]);return;
+  }
+  if(k==='tournament_no'&&isSeaPeople()){
+    state.tournament_pending=false;state.tournament_held=true;const rank=state.changeRank(state.human,-1);
+    alertText(`The Sea People depart without aid. Word of thy refusal spreads throughout the realm. Thy leadership is now ${rank}.`,'orders',null,null,SEA_DEBT_TITLE);return;
+  }
   if(k==='tournament_yes'&&isScots()){
     state.tournament_pending=false;state.tournament_held=true;const rank=state.changeRank(state.human,1);
     storyBegin([
