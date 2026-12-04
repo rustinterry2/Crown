@@ -2,7 +2,7 @@ import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=revolution-presentation-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=revolution-presentation-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=viking-victory-departure-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=viking-difficulty-armies-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
@@ -1336,7 +1336,7 @@ function ledgerEntry(r,chronicle=false){
     case 'build_castle':text='Built a castle at '+p+'.';break;
     case 'monthly_tax':if(r.lord!==state.human)return null;text='Received '+r.received+' gold in taxes (treasury '+r.balance+').';break;
     case 'alliance_broken':text='Broke alliance with '+SHORT[r.enemy]+'.';break;
-    case 'vikings_arrived':text='Landed at '+p+' with 200 soldiers.';break;
+    case 'vikings_arrived':text='Landed at '+p+' with '+r.soldiers+' soldiers.';break;
     case 'vikings_expanded':text='Seized '+p+'; left '+r.garrison+' soldiers to guard '+T[r.from_province][0]+'.';break;
     case 'vikings_limit':return null; // Keep the conquest cap secret.
     case 'vikings_departed':text='Fled England after the crown was won, abandoning '+r.territories+' '+(r.territories===1?'territory':'territories')+'.';break;
@@ -1708,7 +1708,7 @@ function showVikingInvasion(){
   storyBegin([
     ['text_top','Grave tidings arrive from the coast. Norse longships have been sighted upon the horizon. The people flee inland as the raiders draw near.','viking_warning.webp',VIKING_TITLE],
     ['scene','viking_landing.webp'],
-    ['text_top',`The Norsemen have stormed ashore and seized the lands of ${T[landing][0]}. Two hundred warriors now march beneath their banner.`,'viking_landing_close',VIKING_TITLE],
+    ['text_top',`The Norsemen have stormed ashore and seized the lands of ${T[landing][0]}. ${state.vikingStartingSoldiers()} warriors now march beneath their banner.`,'viking_landing_close',VIKING_TITLE],
     ['viking_reveal',landing],
     ['text_portrait','We bow to no king and swear fealty to no crown. These lands are ours by right of conquest. Let none stand in our path.',VIKINGS,VIKING_TITLE]
   ],'__resume_orders__');
