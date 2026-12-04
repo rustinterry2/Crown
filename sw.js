@@ -1,17 +1,17 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v62-fallen-stronghold-side-art';
+const CACHE=PREFIX+'v63-lone-human-assault';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=fallen-stronghold-side-art-v1",
+  "app.js?v=lone-human-assault-v1",
   "campaign-identity.js?v=revolution-presentation-v1",
   "world-roster.js?v=england-one-per-rank-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=revolution-presentation-v1",
   "random-map.js?v=realm-sizes-v2",
-  "engine.js?v=final-territory-v1",
+  "engine.js?v=lone-human-assault-v1",
   "manifest.webmanifest",
   "pwa.js",
   "icon-180.png",

@@ -2,7 +2,7 @@ import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=revolution-presentation-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=revolution-presentation-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=final-territory-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=lone-human-assault-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};

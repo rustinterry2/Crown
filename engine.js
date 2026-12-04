@@ -350,8 +350,18 @@ export class CrownState{
     }
     return null;
   }
+  // A lone human stronghold is an all-out assault: no odds gate, even
+  // if neutral land remains. Existing alliances and Viking rules still apply.
+  aiLoneHumanTarget(l){
+    const h=this.human;
+    if(l===h||l===VIKINGS||!this.lords[h]?.alive||!this.lords[l]?.alive||this.friendly(l,h))return null;
+    if(Object.keys(this.lords).some(n=>n!==h&&n!==VIKINGS&&this.lords[n].alive&&this.friendly(h,n)))return null;
+    const owned=this.ids.filter(id=>this.provinces[id].owner===h);
+    return owned.length===1?owned[0]:null;
+  }
   aiFinalPush(l){
-    const target=this.aiFinalTarget(l);
+    const lone=this.aiLoneHumanTarget(l),forced=lone!==null;
+    const target=lone??this.aiFinalTarget(l);
     if(target===null)return null;
     const p=this.lords[l],home=p.home_province,pr=this.provinces[target],castle=pr.home_castle||pr.secondary_castle;
     const name=SHORT[l],floor=this.aiFloor(l,target),reserve=p.faction==='Norman'?20:7;
@@ -366,7 +376,9 @@ export class CrownState{
       const units={soldiers:Math.max(0,p.home_army.soldiers-reserve),knights:p.home_army.knights,catapults:p.home_army.catapults};
       if(COUNT(units))this.transfer(l,units);
     };
-    const ready=()=>projectedOdds(this,l,target,p.campaign_army)>=floor;
+    const ready=()=>forced
+      ?p.campaign_army.soldiers+p.campaign_army.knights>0&&(!castle||p.campaign_army.catapults>0)
+      :projectedOdds(this,l,target,p.campaign_army)>=floor;
     const returnHome=()=>{
       if(atHome())return;
       if(p.campaign_army.soldiers+p.campaign_army.knights>0)this.move(l,home);
@@ -394,6 +406,17 @@ export class CrownState{
     if(castle&&!p.campaign_army.catapults){
       if(budget<PRICES.catapults)return name+': Saved gold for a final siege engine.';
       units.catapults=1;
+    }
+    if(forced){
+      // Never wait for better odds. Buy the missing siege engine and,
+      // only if necessary, enough infantry to field a legally movable army.
+      const remaining=budget-units.catapults*PRICES.catapults;
+      if(!p.campaign_army.soldiers&&!p.campaign_army.knights){
+        units.soldiers=Math.min(remaining,Math.max(0,reserve-p.home_army.soldiers)+1);
+      }
+      if(!COUNT(units))return name+': Saved gold for the final assault.';
+      this.purchase(l,units);
+      return name+': Recruited for the final assault on '+T[target][0]+'.';
     }
     // Buy only enough troops to reach the normal attack-odds threshold,
     // or spend available gold on progress toward it. Preserve the garrison.
