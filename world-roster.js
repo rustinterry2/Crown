@@ -274,7 +274,7 @@ export const SEA_BOAT_CENTER=Object.freeze([576,652]);
 export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[USA_HELPER]:USA_HELPER_RECORD,'Vikings':Object.freeze({short:'Vikings',asset:'viking_chieftain.webp',flavor:'An independent Norse warband that owes allegiance to no crown.'}),[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
 export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
-// Custom England uses immutable character-specific starting tiers; other campaigns retain slot-based tiers.
+// Custom England and American Revolution Patriots have character-specific starting tiers.
 export const ENGLAND_START_RANK=Object.freeze({
   "Richard III": "Average",
   "Mary I": "Average",
@@ -291,31 +291,29 @@ export const ENGLAND_START_RANK=Object.freeze({
   "Aethelflaed": "Excellent",
   "William Marshal": "Excellent"
 });
+export const USA_START_RANK=Object.freeze({
+  "Deborah Sampson": "Average",
+  "Nathanael Greene": "Fair",
+  "James Armistead Lafayette": "Fair",
+  "Alexander Hamilton": "Strong",
+  "Benjamin Franklin": "Strong",
+  "George Washington": "Excellent"
+});
 export function choiceRanks(choices,kind){
- if(kind==='england-custom')return Object.fromEntries(choices.map(n=>[n,ENGLAND_START_RANK[n]]));
- const ranks=[...WORLD_RANKS];
- if(kind==='united-states'){
-   const i=choices.indexOf('George Washington');
-   if(i>=0)[ranks[i],ranks[3]]=[ranks[3],ranks[i]];
- }
- return Object.fromEntries(choices.map((n,i)=>[n,ranks[i]]));
+ const fixed=kind==='england-custom'?ENGLAND_START_RANK:kind==='united-states'?USA_START_RANK:null;
+ if(fixed)return Object.fromEntries(choices.map(n=>[n,fixed[n]]));
+ return Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
 }
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
 export function worldChoices(rng,kind='known-world'){
- if(kind==='england-custom'){
-   // The first member of each tier in a uniformly shuffled roster is a
-   // uniformly random selection from that tier. Keep the four slots in rank order.
-   const shuffled=rng.shuffle([...ENGLAND_NAMES]);
-   return WORLD_RANKS.map(rank=>shuffled.find(name=>ENGLAND_START_RANK[name]===rank));
+ if(kind==='england-custom'||kind==='united-states'){
+   // Draw one uniformly random member of each fixed tier in rank order.
+   const england=kind==='england-custom',fixed=england?ENGLAND_START_RANK:USA_START_RANK;
+   const shuffled=rng.shuffle([...(england?ENGLAND_NAMES:USA_PATRIOTS)]);
+   return WORLD_RANKS.map(rank=>shuffled.find(name=>fixed[name]===rank));
  }
- const choices=rng.shuffle([...(kind==='united-states'?USA_PATRIOTS:HISTORICAL_NAMES)]).slice(0,4);
- // Washington retains his original fixed rightmost selection slot.
- if(kind==='united-states'){
-   const i=choices.indexOf('George Washington');
-   if(i>=0)[choices[i],choices[3]]=[choices[3],choices[i]];
- }
- return choices;
+ return rng.shuffle([...HISTORICAL_NAMES]).slice(0,4);
 }
 function cloneMap(map){return {...map,cells:[...map.cells],neighbors:Object.fromEntries(Object.entries(map.neighbors).map(([k,v])=>[k,[...v]])),castles:Object.fromEntries(Object.entries(map.castles).map(([k,v])=>[k,[...v]])),horses:Object.fromEntries(Object.entries(map.horses).map(([k,v])=>[k,[...v]])),forest:[...map.forest]};}
 // Reverse the same normalized land bounds used by the Known World atlas.

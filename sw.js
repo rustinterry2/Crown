@@ -1,13 +1,13 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v63-lone-human-assault';
+const CACHE=PREFIX+'v64-usa-fixed-ranks';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=lone-human-assault-v1",
+  "app.js?v=usa-fixed-ranks-v1",
   "campaign-identity.js?v=revolution-presentation-v1",
-  "world-roster.js?v=england-one-per-rank-v1",
+  "world-roster.js?v=usa-fixed-ranks-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=revolution-presentation-v1",
   "random-map.js?v=realm-sizes-v2",
