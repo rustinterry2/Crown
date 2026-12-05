@@ -145,6 +145,21 @@ function seaDebtCrop(im,x,y,w,h){
   ctx.drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
   return crop;
 }
+// Convert the approved map into a transparent parchment-style foreground.
+function pacificParchment(im){
+  const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;
+  const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0);
+  const pixels=ctx.getImageData(0,0,cv.width,cv.height),d=pixels.data;
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],g=d[i+1],b=d[i+2];
+    const land=r>110&&r-b>14&&g-b>10;
+    const alpha=land?clamp((r-65)/130):Math.max(clamp((r-22)/195),clamp((55-b)/45));
+    const ink=land?[215,197,148]:[74,48,30];
+    d[i]=ink[0];d[i+1]=ink[1];d[i+2]=ink[2];d[i+3]=Math.round(alpha*255);
+  }
+  ctx.putImageData(pixels,0,0);return cv;
+}
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
   all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_invitation.webp','longbow_gathering.webp','longbow_aim.webp','longbow_bullseye.webp','sea_debt_arrival.webp','sea_debt_damage.webp','sea_debt_repair.webp','sea_debt_farewell.webp');
   all.push(...Object.values(CUSTOM_ENGLAND_ART),...KNOWN_WORLD_ART_FILES);
@@ -153,6 +168,7 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
   await Promise.all(all.map(async f=>{img[f]=await loadImage(f);}));
   img.pacificMap=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Pacific map failed to load'));im.src=PACIFIC_IMAGE;});
+  img.pacificParchment=pacificParchment(img.pacificMap);
   // Use the original landing illustration for both the full-screen scene
   // and a close crop of the foreground warrior and his raised axe.
   img['viking_landing_close']=vikingLandingClose(img['viking_landing.webp']);
@@ -470,9 +486,19 @@ function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.ma
   let canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;let x=canvas.getContext('2d');
   if(isPacificMap(mapInfo)){
     x.drawImage(img['board.png'],0,0);x.drawImage(img['board.png'],0,970,W,840,0,104,W,850);
-    const [ox,oy,mw,mh]=PACIFIC_RECT;x.drawImage(img.pacificMap,ox,oy,mw,mh);
-    const data=x.getImageData(ox,oy,mw,mh),d=data.data,px=mapInfo.cells,pw=mapInfo.w;
-    for(let y=0;y<mh;y++)for(let xx=0;xx<mw;xx++){const id=px[Math.floor((oy+y)/4)*pw+Math.floor((ox+xx)/4)],owner=state.provinces[id]?.owner,cl=palette[owner];if(!cl)continue;const j=(y*mw+xx)*4;if(d[j]>55||d[j+1]>100||d[j+2]<d[j]+25)continue;for(let z=0;z<3;z++)d[j+z]=Math.round(.43*d[j+z]+.57*cl[z]);}x.putImageData(data,ox,oy);
+    const [ox,oy,mw,mh]=PACIFIC_RECT;
+    // Ocean is the existing parchment; only owned territory receives a light
+    // faction tint. Keep the original territory mask and dark foreground intact.
+    const px=mapInfo.cells,pw=mapInfo.w,ph=mapInfo.h;
+    x.save();x.beginPath();x.rect(ox,oy,mw,mh);x.clip();x.globalAlpha=.48;
+    for(let yy=0;yy<ph;yy++){
+      let xx=0;
+      while(xx<pw){const id=px[yy*pw+xx],start=xx++;while(xx<pw&&px[yy*pw+xx]===id)xx++;
+        const owner=state.provinces[id]?.owner,cl=owner&&palette[owner];
+        if(cl){x.fillStyle=color(cl);x.fillRect(start*4,yy*4,(xx-start)*4,4);}
+      }
+    }
+    x.restore();x.drawImage(img.pacificParchment,ox,oy,mw,mh);
     for(const id of state.ids){const p=state.provinces[id];if(p.home_castle||p.secondary_castle){const [cx,cy]=mapInfo.castles[id];drawMapCastle(x,id,cx,cy,p.home_castle);}}
   }else if(mapInfo?.type==='random'){
     x.drawImage(img['board.png'],0,0);
@@ -929,7 +955,7 @@ function renderUploadPreview(){
  if(uploadPreview){
   const m=uploadPreview,palette=['#b49b6b','#c9b47b','#aeb382','#c3a27b','#b9bc8e','#d3bc91'];
   // A neutral preview of the actual territory grid; faction colors are assigned in game.
-  if(isPacificMap(m)){const im=img.pacificMap,s=Math.min(712/im.width,790/im.height);c.drawImage(im,(W-im.width*s)/2,300+(740-im.height*s)/2,im.width*s,im.height*s);}else{
+  if(isPacificMap(m)){const im=img.pacificParchment,s=Math.min(712/im.width,790/im.height);c.drawImage(im,(W-im.width*s)/2,300+(740-im.height*s)/2,im.width*s,im.height*s);}else{
   c.save();c.translate(0,100);for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){
    const i=y*m.w+x,id=m.cells[i];if(!id)continue;
    const edge=m.cells[i-1]!==id||m.cells[i+1]!==id||m.cells[i-m.w]!==id||m.cells[i+m.w]!==id;
