@@ -326,7 +326,10 @@ export function preparePacific(map,choices,selected,rng){
  const allies=rng.shuffle(choices.filter(n=>n!==human)).slice(0,2);
  const enemies=rng.shuffle(Object.keys(PACIFIC_ROSTER).filter(n=>!choices.includes(n))).slice(0,3);
  const active=[human,...allies,...enemies];
- return {map,world:{kind:'pacific-islands',human,allies,enemies,ranks:choiceRanks(active,'pacific-islands'),forest:'',shorts:Object.fromEntries(active.map(n=>[n,PACIFIC_ROSTER[n].short]))}};
+ const homeByName=Object.fromEntries(Object.entries(map.territoryNames).map(([id,place])=>[place.name,Number(id)]));
+ const homes=Object.fromEntries(active.map(n=>[n,homeByName[PACIFIC_ROSTER[n].origin]]));
+ if(active.some(n=>!map.neighbors[homes[n]])||new Set(Object.values(homes)).size!==active.length)throw Error('Invalid Pacific historical homes');
+ return {map,world:{kind:'pacific-islands',human,allies,enemies,homes,ranks:choiceRanks(active,'pacific-islands'),forest:'',shorts:Object.fromEntries(active.map(n=>[n,PACIFIC_ROSTER[n].short]))}};
 }
 function cloneMap(map){return {...map,cells:[...map.cells],neighbors:Object.fromEntries(Object.entries(map.neighbors).map(([k,v])=>[k,[...v]])),castles:Object.fromEntries(Object.entries(map.castles).map(([k,v])=>[k,[...v]])),horses:Object.fromEntries(Object.entries(map.horses).map(([k,v])=>[k,[...v]])),forest:[...map.forest]};}
 // Reverse the same normalized land bounds used by the Known World atlas.

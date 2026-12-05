@@ -1,9 +1,9 @@
 import {pacificMap,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=duchy-v1';
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-roster-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-icons-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=pacific-duchy-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-roster-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-icons-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 // The Pacific palette is scoped to active gameplay, including its notices and dossiers.
@@ -385,10 +385,84 @@ function drawRevolutionFort(ctx,x,y,home){
  p(-4,3,8,11,'#39271c');p(-2,4,4,10,'#765030');
  p(-w/2-2,12,w+4,3,'#39271c');ctx.restore();
 }
+// Pacific-only map sprites: small, hard-edged, low-palette pixels, with no island backgrounds.
+const PACIFIC_SPRITE_INK='#42291c';
+function drawPacificFort(ctx,x,y,home,rival){
+ ctx.save();ctx.translate(Math.round(x),Math.round(y));
+ const p=(x,y,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(x,y,w,h);};
+ const ink=PACIFIC_SPRITE_INK,wood=rival?'#a54e35':'#a97640',light=rival?'#d17553':'#d9ab70';
+ const roof=(cx,top,half)=>{for(let i=0;i<=half;i+=2){const w=2*i+4;p(cx-w/2,top+i,w,2,ink);if(i>=2)p(cx-w/2+2,top+i,w-4,2,i%4?'#e8b974':'#f2ca8a');}
+ p(cx-half-2,top+half+2,half*2+4,3,ink);};
+ if(home){
+   p(-13,-1,26,16,ink);p(-11,1,22,12,wood);p(-10,1,3,12,light);p(7,1,3,12,light);
+   roof(0,-17,14);p(-4,5,8,9,ink);p(-16,14,32,2,ink);
+   if(rival){p(-3,-21,6,18,ink);p(-2,-20,4,16,'#bb5940');p(-1,-18,2,2,ink);p(-2,-14,4,2,ink);p(-15,2,4,11,'#a54e35');p(11,2,4,11,'#a54e35');}
+   else{p(-2,-20,4,5,ink);p(-1,-19,2,3,'#e8b974');}
+ }else{
+   p(-9,-3,18,13,ink);p(-7,-1,14,9,wood);roof(0,-14,8);
+   p(-15,2,30,13,ink);
+   for(let xx=-13;xx<13;xx+=4){p(xx,0,3,13,wood);p(xx,2,2,9,light);}
+   p(-3,7,6,8,ink);p(-15,13,30,2,ink);
+ }
+ ctx.restore();
+}
+const PACIFIC_CANOE=(()=>{
+ const a=Array.from({length:25},()=>Array(32).fill('.'));
+ const put=(x,y,v)=>{if(a[y]&&x>=0&&x<32)a[y][x]=v;};
+ // Two sails, two staggered hulls, and the cross-deck, drawn on the horse's pixel grid.
+ for(const [left,right,top,base] of [[2,15,1,17],[16,25,3,17]]){
+   for(let y=top;y<=base;y++){const lo=right-Math.round((right-left)*(y-top)/(base-top));
+     for(let x=lo;x<=right;x++)put(x,y,(x===lo||x===right||y===base)?'o':'s');}
+   for(let y=base;y<=20;y++)put(right,y,'o');
+ }
+ for(let x=5;x<=26;x++)put(x,19,'o');
+ for(let x=3;x<=29;x++){put(x,21,'o');put(x,22,'s');}
+ put(2,20,'o');put(30,19,'o');put(30,20,'s');put(29,21,'s');
+ for(let x=5;x<=28;x++)put(x,23,'o');
+ for(let x=1;x<=30;x++){put(x,22,'o');if(x>1&&x<30)put(x,23,'s');}
+ for(let x=4;x<=28;x++)put(x,24,'o');
+ return a.map(r=>r.join(''));
+})();
+const PACIFIC_UNIT_COLORS={human:['#142853','#164ce0'],ally:['#263e55','#4989c2'],rival:['#552422','#c74338']};
+function pacificSide(l){return l===state.human?'human':state.lords[l]?.faction==='Norman'?'rival':'ally';}
+function pacificCastlePosition(id){return pacificLandAnchors?.[id]||mapInfo.castles[id];}
+let pacificLandAnchors=null,pacificLandRaster=null;
+// Classify only the original map's land pixels; retain the original outlines, labels and routes.
+function getPacificLandRaster(){
+ if(pacificLandRaster)return pacificLandRaster;
+ const [ox,oy,mw,mh]=PACIFIC_RECT,cv=document.createElement('canvas');cv.width=mw;cv.height=mh;
+ const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img.pacificMap,0,0,mw,mh);
+ const raw=ctx.getImageData(0,0,mw,mh).data,ids=new Uint8Array(mw*mh),best={},anchors={};
+ for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
+   const j=y*mw+x,k=j*4,r=raw[k],g=raw[k+1],b=raw[k+2];
+   if(!(r>110&&r-b>14&&g-b>10))continue;
+   const id=mapInfo.cells[Math.floor((y+oy)/4)*mapInfo.w+Math.floor((x+ox)/4)];
+   if(!id||!mapInfo.castles[id])continue;
+   ids[j]=id;
+   const [ax,ay]=mapInfo.castles[id],d=(x+ox-ax)**2+(y+oy-ay)**2;
+   // Prefer an interior pixel, rather than an isolated antialiased coastline pixel.
+   const interior=x>0&&x<mw-1&&y>0&&y<mh-1&&[-4,4,-mw*4,mw*4].every(delta=>{const z=k+delta;return raw[z]>110&&raw[z]-raw[z+2]>14&&raw[z+1]-raw[z+2]>10;});
+   const score=d+(interior?0:36);
+   if(best[id]===undefined||score<best[id]){best[id]=score;anchors[id]=[x+ox,y+oy];}
+ }
+ pacificLandAnchors=anchors;pacificLandRaster={ids,mw,mh};return pacificLandRaster;
+}
+function drawPacificLand(ctx){
+ const [ox,oy,mw,mh]=PACIFIC_RECT,{ids}=getPacificLandRaster();
+ const cv=document.createElement('canvas');cv.width=mw;cv.height=mh;
+ const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(img.pacificCoolMap,0,0,mw,mh);
+ const pixels=x.getImageData(0,0,mw,mh),d=pixels.data;
+ for(let j=0;j<ids.length;j++){
+   const p=state.provinces[ids[j]];if(!p?.home_castle||!p.owner)continue;
+   const side=pacificSide(p.owner),rgb=side==='rival'?[184,57,54]:side==='human'?[24,73,201]:[49,111,181],k=j*4;
+   for(let c=0;c<3;c++)d[k+c]=rgb[c];d[k+3]=255;
+ }
+ x.putImageData(pixels,0,0);ctx.drawImage(cv,ox,oy);
+}
 function drawMapCastle(ctx,id,x,y,home,scaleFactor=mapInfo?.artScale||1,revolution=isOneidaMap(mapInfo)){
  if(scaleFactor!==1){ctx.save();ctx.translate(x,y);ctx.scale(scaleFactor,scaleFactor);drawMapCastle(ctx,id,0,0,home,1,revolution);ctx.restore();return;}
  if(revolution){drawRevolutionFort(ctx,x,y,home);return;}
- if(isPacificMap(mapInfo)){if(home)fallbackHomeCastle(ctx,x,y,SAXON.includes(id));else genericCastle(ctx,x,y);return;}
+ if(isPacificMap(mapInfo)){drawPacificFort(ctx,x,y,home,pacificSide(state.provinces[id].owner)==='rival');return;}
   if(!home){genericCastle(ctx,x,y);return;}
   // Architectural identity follows the original home territory, not its
   // current owner (including Saxon lords who turn Norman on harder settings).
@@ -401,12 +475,14 @@ function drawMapCastle(ctx,id,x,y,home,scaleFactor=mapInfo?.artScale||1,revoluti
 const HORSE_B = ["................................","....#..#........................","....#####.......................",".....#####......................","....#######.....................","...##.######....................","..##########....................",".####..######...................",".###...######...................",".......#######.....#####........",".......####################.....",".......#####################....",".......##################.###...",".......##################..##...","........################...##...","........################...##...","........#######....#####...##...",".......###.##.......#####...##..",".......##..##........#####...#..",".......#....#........#..##......","......##....#........#...#......","......##....#.......##...#......","......#....##.......#....##.....","....###...###......##...###.....",".....#.....##......#....##......"];
 const artScale=()=>mapInfo?.artScale||1;
 const HORSE_SCALE=1.6,HORSE_HALF_W=26,HORSE_HALF_H=20;
-function horse(x,y,isHuman=false){
+function horse(x,y,isHuman=false,lord=null){
   c.save();c.translate(Math.round(x-25.6*artScale()),Math.round(y-20*artScale()));c.scale(artScale(),artScale());
+  const pacific=isPacificMap(mapInfo),rows=pacific?PACIFIC_CANOE:HORSE_B,colors=pacific?PACIFIC_UNIT_COLORS[pacificSide(lord)]:null;
   c.fillStyle=isHuman?'#14110f':'#505050';
-  for(let py=0;py<HORSE_B.length;py++){
-    const row=HORSE_B[py];
-    for(let px=0;px<row.length;px++)if(row[px]==='#'){
+  for(let py=0;py<rows.length;py++){
+    const row=rows[py];
+    for(let px=0;px<row.length;px++)if(row[px]!=='.'){
+      if(pacific)c.fillStyle=colors[row[px]==='o'?0:1];
       const x0=Math.round(px*HORSE_SCALE),y0=Math.round(py*HORSE_SCALE);
       c.fillRect(x0,y0,Math.round((px+1)*HORSE_SCALE)-x0,Math.round((py+1)*HORSE_SCALE)-y0);
     }
@@ -510,7 +586,7 @@ function mapDisplayColors(){
   if(vikingFlash?.useOld)return {...state.colors,[VIKINGS]:vikingFlash.oldColor};
   return arnoldFlash?.useOld?{...state.colors,[ARNOLD]:arnoldFlash.oldColor}:state.colors;
 }
-function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.map(id=>state.provinces[id].owner),castleIds=state.ids.filter(id=>state.provinces[id].secondary_castle),key=JSON.stringify([owners,castleIds,mapInfo?.seed??null,palette]);if(key===coloredMapKey&&coloredMap)return coloredMap;
+function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.map(id=>state.provinces[id].owner),castleIds=state.ids.filter(id=>state.provinces[id].secondary_castle),key=JSON.stringify([owners,castleIds,state.ids.filter(id=>state.provinces[id].home_castle),mapInfo?.seed??null,palette]);if(key===coloredMapKey&&coloredMap)return coloredMap;
   let canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;let x=canvas.getContext('2d');
   if(isPacificMap(mapInfo)){
     x.drawImage(img.pacificBoard,0,0);x.drawImage(img.pacificBoard,0,970,W,840,0,104,W,850);
@@ -526,8 +602,8 @@ function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.ma
         if(cl){x.fillStyle=color(cl);x.fillRect(start*4,yy*4,(xx-start)*4,4);}
       }
     }
-    x.restore();x.drawImage(img.pacificCoolMap,ox,oy,mw,mh);
-    for(const id of state.ids){const p=state.provinces[id];if(p.home_castle||p.secondary_castle){const [cx,cy]=mapInfo.castles[id];drawMapCastle(x,id,cx,cy,p.home_castle);}}
+    x.restore();drawPacificLand(x);
+    for(const id of state.ids){const p=state.provinces[id];if(p.home_castle||p.secondary_castle){const [cx,cy]=pacificCastlePosition(id);drawMapCastle(x,id,cx,cy,p.home_castle);}}
   }else if(mapInfo?.type==='random'){
     x.drawImage(img['board.png'],0,0);
     // Reuse the complete unmarked lower parchment, including its organic edges.
@@ -588,7 +664,7 @@ function castleHitAt(x,y){
   for(const id of state.ids){
     const pr=state.provinces[id];if(!pr.home_castle&&!pr.secondary_castle)continue;
     const random=mapInfo?.type==='random';
-    const [cx,cy]=random?mapInfo.castles[id]:CASTLE_POS[id];
+    const [cx,cy]=isPacificMap(mapInfo)?pacificCastlePosition(id):random?mapInfo.castles[id]:CASTLE_POS[id];
     const r=!random&&CASTLES.includes(id)?originalCastleRect(id):[cx-20*artScale(),cy-18*artScale(),cx+20*artScale(),cy+24*artScale()];
     if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]){
       const d=(x-cx)**2+(y-cy)**2;if(d<best){best=d;closest=id;}
@@ -601,7 +677,7 @@ function horseHitAt(x,y){
   for(let i=horseHitTargets.length-1;i>=0;i--){
     const h=horseHitTargets[i],px=Math.floor((x-Math.round(h.x-25.6*artScale()))/(HORSE_SCALE*artScale())),
       py=Math.floor((y-Math.round(h.y-20*artScale()))/(HORSE_SCALE*artScale()));
-    if(HORSE_B[py]?.[px]==='#')return h.id;
+    if(isPacificMap(mapInfo)?/[os]/.test(PACIFIC_CANOE[py]?.[px]||''):HORSE_B[py]?.[px]==='#')return h.id;
   }
   return 0;
 }
@@ -639,7 +715,7 @@ function horseRect(x,y){return [x-HORSE_HALF_W*artScale(),y-HORSE_HALF_H*artScal
 function overlap(a,b){return Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));}
 function castleExclusionRects(){
   return state.ids.filter(id=>state.provinces[id].home_castle||state.provinces[id].secondary_castle).map(id=>{
-    const [x,y]=mapInfo?.type==='random'?mapInfo.castles[id]:CASTLE_POS[id];
+    const [x,y]=isPacificMap(mapInfo)?pacificCastlePosition(id):mapInfo?.type==='random'?mapInfo.castles[id]:CASTLE_POS[id];
     if(mapInfo?.type==='random'){const s=artScale();return state.provinces[id].home_castle?[x-18*s,y-18*s,x+18*s,y+20*s]:[x-16*s,y-12*s,x+16*s,y+20*s];}
     if(CASTLES.includes(id))return originalCastleRect(id);
     return [x-20,y-18,x+20,y+24];
@@ -781,7 +857,7 @@ function renderMap(){
     const spreads=horseOffsets(group.length);
     group.forEach(({l,pt},i)=>{
       const p=placeHorse(id,pt,spreads[i],castleRects,placed);
-      if(p){placed.push(p.box);horseHitTargets.push({id,x:p.x,y:p.y});horse(p.x,p.y,l===state.human);}
+      if(p){placed.push(p.box);horseHitTargets.push({id,x:p.x,y:p.y});horse(p.x,p.y,l===state.human,l);}
     });
   }
   const boatRect=isScotsMap(mapInfo)&&state.viking_spawned&&state.viking_boat?[state.viking_boat[0]-26,state.viking_boat[1]-20,state.viking_boat[0]+26,state.viking_boat[1]+20]:null;

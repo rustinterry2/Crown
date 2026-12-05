@@ -1,18 +1,18 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v75-pacific-waist-crops';
+const CACHE=PREFIX+'v76-pacific-icons';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=pacific-blue-theme-v1",
-  "app.js?v=pacific-waist-crops-v1",
+  "app.js?v=pacific-icons-v1",
   "pacific-map.js?v=duchy-v1",
   "campaign-identity.js?v=pacific-duchy-v1",
-  "world-roster.js?v=pacific-roster-v1",
+  "world-roster.js?v=pacific-icons-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=gallery-order-v1",
   "random-map.js?v=realm-sizes-v2",
-  "engine.js?v=pacific-roster-v1",
+  "engine.js?v=pacific-icons-v1",
   "manifest.webmanifest",
   "pwa.js",
   "icon-180.png",
