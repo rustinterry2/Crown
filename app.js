@@ -6,6 +6,16 @@ import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
 import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-duchy-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
+// The Pacific palette is scoped to active gameplay, including its notices and dossiers.
+const PACIFIC_UI=Object.freeze({"#432018":"#263f54","#663021":"#476075","#d3ab73":"#b9cbd8","#a46a38":"#829bad","#8b4f26":"#58758d","#c6a77c":"#c1cdd4","#b88b56":"#96b0c3","#c19562":"#9cb7ca","#582c18":"#39576e","#a98b65":"#8b9eab","#d6b98c":"#d7e2e8","#80512d":"#6c899e","#efcc99":"#eef5f8","#b39770":"#9bafbd","#754928":"#526e85","#e4bb81":"#dce6ec","#61391f":"#3e5b71","#4c2a18":"#40576b","#b68b59":"#b2c3d0","#704326":"#5c7b92","#5e3513":"#394e60","#c79a5e":"#a5bbcb","#22160f":"#253e51","#ebc58b":"#d2e1eb","#4b2919":"#345064","#4b2c1c":"#344f64","#d7ab72":"#b2c6d4","#f2d5a5":"#e4eef3","#805338":"#6a859a"});
+const pacificThemeActive=()=>Boolean(state?.mechanicsOnly)&&!['splash','setup','map_gallery','upload_preview'].includes(mode);
+const uiColor=value=>pacificThemeActive()?(PACIFIC_UI[value]||value):value;
+let appliedPacificTheme=false;
+function syncCampaignTheme(){
+  const active=pacificThemeActive();if(active===appliedPacificTheme)return;
+  appliedPacificTheme=active;document.documentElement.classList.toggle('pacific-campaign',active);
+  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=active?'#38566e':'#51301d';
+}
 const img={}, buttons=[];let fontMetrics,atlas,hit,paint,baseData,hitData,paintData,assetMap={};
 let profileLord=null,profileReturnMode=null,visualDossiers=null,visualStatus=null;
 let secondGuideStarted=false;
@@ -146,7 +156,7 @@ function seaDebtCrop(im,x,y,w,h){
   return crop;
 }
 // Convert the approved map into a transparent parchment-style foreground.
-function pacificParchment(im){
+function pacificParchment(im,cool=false){
   const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;
   const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0);
   const pixels=ctx.getImageData(0,0,cv.width,cv.height),d=pixels.data;
@@ -155,9 +165,24 @@ function pacificParchment(im){
     const r=d[i],g=d[i+1],b=d[i+2];
     const land=r>110&&r-b>14&&g-b>10;
     const alpha=land?clamp((r-65)/130):Math.max(clamp((r-22)/195),clamp((55-b)/45));
-    const ink=land?[215,197,148]:[74,48,30];
+    const ink=cool?(land?[191,207,219]:[46,71,90]):(land?[215,197,148]:[74,48,30]);
     d[i]=ink[0];d[i+1]=ink[1];d[i+2]=ink[2];d[i+3]=Math.round(alpha*255);
   }
+  ctx.putImageData(pixels,0,0);return cv;
+}
+// Recolor the existing board without changing its torn edges, texture or geometry.
+function pacificBoard(im){
+  const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;
+  const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0);
+  const pixels=ctx.getImageData(0,0,cv.width,cv.height),d=pixels.data;
+  // Tonal anchors: dark edge, slate-blue surround, pale blue-gray paper.
+  const ramp=[[0,[15,27,39]],[48,[47,72,93]],[82,[68,96,119]],[127,[139,163,181]],[184,[213,225,233]],[205,[230,238,243]],[255,[251,253,255]]];
+  const lut=Array.from({length:256},(_,v)=>{
+    let i=1;while(i<ramp.length-1&&v>ramp[i][0])i++;
+    const [lo,a]=ramp[i-1],[hi,b]=ramp[i],t=(v-lo)/(hi-lo);
+    return a.map((q,j)=>Math.round(q+(b[j]-q)*t));
+  });
+  for(let i=0;i<d.length;i+=4){const y=Math.round(.299*d[i]+.587*d[i+1]+.114*d[i+2]);const rgb=lut[y];d[i]=rgb[0];d[i+1]=rgb[1];d[i+2]=rgb[2];}
   ctx.putImageData(pixels,0,0);return cv;
 }
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
@@ -169,6 +194,8 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   await Promise.all(all.map(async f=>{img[f]=await loadImage(f);}));
   img.pacificMap=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Pacific map failed to load'));im.src=PACIFIC_IMAGE;});
   img.pacificParchment=pacificParchment(img.pacificMap);
+  img.pacificCoolMap=pacificParchment(img.pacificMap,true);
+  img.pacificBoard=pacificBoard(img['board.png']);
   // Use the original landing illustration for both the full-screen scene
   // and a close crop of the foreground warrior and his raised axe.
   img['viking_landing_close']=vikingLandingClose(img['viking_landing.webp']);
@@ -195,7 +222,7 @@ const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='repo
   let canvas=document.createElement('canvas');canvas.width=tw;canvas.height=th;let x=canvas.getContext('2d',{willReadFrequently:true});x.drawImage(atlas,sx,sy,tw,th,0,0,tw,th);let data=x.getImageData(0,0,tw,th);let rgb=(ink.match(/[a-f\d]{2}/gi)||[]).map(v=>parseInt(v,16));if(rgb.length!==3)rgb=[67,32,24];for(let i=0;i<data.data.length;i+=4){let alpha=data.data[i];data.data[i]=rgb[0];data.data[i+1]=rgb[1];data.data[i+2]=rgb[2];data.data[i+3]=alpha;}x.putImageData(data,0,0);glyphCache.set(key,canvas);
 }return {canvas:glyphCache.get(key),adv:style==='report'?Math.round(adv*.93):adv};}
 function width(text,style='body'){return [...displayCopy(text)].reduce((n,ch)=>n+glyph(style,ch,INK).adv,0);}
-function text(str,x,y,style='body',ink=INK,align='left'){str=displayCopy(str);let off=align==='center'?width(str,style)/2:align==='right'?width(str,style):0;for(let ch of str){let g=glyph(style,ch,ink);if(ch!==' ')c.drawImage(g.canvas,Math.round(x-off),Math.round(y));off-=g.adv;}}
+function text(str,x,y,style='body',ink=INK,align='left'){ink=uiColor(ink);str=displayCopy(str);let off=align==='center'?width(str,style)/2:align==='right'?width(str,style):0;for(let ch of str){let g=glyph(style,ch,ink);if(ch!==' ')c.drawImage(g.canvas,Math.round(x-off),Math.round(y));off-=g.adv;}}
 function fit(str,x,y,style='small',max=660){let s=displayCopy(str);while(width(s,style)>max&&s.length>8)s=s.slice(0,-5)+'...';text(s,x,y,style,INK,'center');}
 function wrap(str,style='body',max=610){let lines=[],current='';for(let word of displayCopy(str).split(' ')){let candidate=(current+' '+word).trim();if(width(candidate,style)>max&&current){lines.push(current);current=word;}else current=candidate;}if(current)lines.push(current);return lines;}
 function lines(items,start=1250,step=72,style='body'){let y=start;for(let line of items){let fragments=wrap(line,style,615);for(let frag of fragments){text(frag,W/2,y,style,LIGHT,'center');y+=step;} } }
@@ -222,14 +249,14 @@ function aidStatus(){
  const p=state.lords[state.human],name=state.world?HISTORICAL_ROSTER[benefactor()].short:'Robin';
  return name+': '+p.robin_uses_remaining+' uses left'+(state.robin_pending?' - Aid pledged':'');
 }
-function rule(y){c.strokeStyle='#a46a38';c.lineWidth=2;c.beginPath();c.moveTo(117,y);c.lineTo(735,y);c.stroke();c.fillStyle='#8b4f26';c.beginPath();c.moveTo(426,y-8);c.lineTo(435,y);c.lineTo(426,y+8);c.lineTo(418,y);c.fill();}
+function rule(y){c.strokeStyle=uiColor('#a46a38');c.lineWidth=2;c.beginPath();c.moveTo(117,y);c.lineTo(735,y);c.stroke();c.fillStyle=uiColor('#8b4f26');c.beginPath();c.moveTo(426,y-8);c.lineTo(435,y);c.lineTo(426,y+8);c.lineTo(418,y);c.fill();}
 function buttonFrame(rect,active=false,enabled=true,pressed=false,monochrome=false){
   const [x,y,x2,y2]=rect;
-  c.fillStyle=monochrome?(!enabled?'#aaaaaa':pressed?'#181818':active?'#2b2b2b':'#242424'):(!enabled?'#c6a77c':pressed?'#b88b56':active?'#c19562':'#d3ab73');c.fillRect(x,y,x2-x,y2-y);
-  c.lineWidth=4;c.strokeStyle=monochrome?(enabled?'#0c0c0c':'#777777'):(enabled?'#582c18':'#a98b65');c.strokeRect(x+1,y+1,x2-x-2,y2-y-2);
-  c.lineWidth=3;c.strokeStyle=monochrome?(!enabled?'#c4c4c4':pressed?'#141414':'#3b3b3b'):(!enabled?'#d6b98c':pressed?'#80512d':'#efcc99');
+  c.fillStyle=monochrome?(!enabled?'#aaaaaa':pressed?'#181818':active?'#2b2b2b':'#242424'):(!enabled?uiColor('#c6a77c'):pressed?uiColor('#b88b56'):active?uiColor('#c19562'):uiColor('#d3ab73'));c.fillRect(x,y,x2-x,y2-y);
+  c.lineWidth=4;c.strokeStyle=monochrome?(enabled?'#0c0c0c':'#777777'):(enabled?uiColor('#582c18'):uiColor('#a98b65'));c.strokeRect(x+1,y+1,x2-x-2,y2-y-2);
+  c.lineWidth=3;c.strokeStyle=monochrome?(!enabled?'#c4c4c4':pressed?'#141414':'#3b3b3b'):(!enabled?uiColor('#d6b98c'):pressed?uiColor('#80512d'):uiColor('#efcc99'));
   c.beginPath();c.moveTo(x+7,y2-7);c.lineTo(x+7,y+7);c.lineTo(x2-7,y+7);c.stroke();
-  c.strokeStyle=monochrome?(!enabled?'#888888':pressed?'#3b3b3b':'#141414'):(!enabled?'#b39770':pressed?'#efcc99':'#80512d');
+  c.strokeStyle=monochrome?(!enabled?'#888888':pressed?'#3b3b3b':'#141414'):(!enabled?uiColor('#b39770'):pressed?uiColor('#efcc99'):uiColor('#80512d'));
   c.beginPath();c.moveTo(x+7,y2-7);c.lineTo(x2-7,y2-7);c.lineTo(x2-7,y+7);c.stroke();
 }
 function button(key,label,rect,style='body',active=false,monochrome=false,enabled=true){
@@ -278,7 +305,7 @@ function ladyHeadshotRect(l,im,w,h){
   const sh=Math.min(im.height*crop.height,im.width/aspect),sw=sh*aspect;
   return [Math.max(0,Math.min(im.width-sw,im.width*crop.cx-sw/2)),Math.max(0,Math.min(im.height-sh,im.height*crop.top)),sw,sh];
 }
-function drawPortrait(l,[x,y,x2,y2],caption=true,headshot=false){if(isPacific()){c.fillStyle='#d3ab73';c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#754928';c.lineWidth=3;c.strokeRect(x,y,x2-x,y2-y);boundedLine(SHORT[l]||l,(x+x2)/2,y+Math.max(0,(y2-y-44)/2),'small',x2-x-12,44,INK);if(mode!=='profile'&&state?.lords[l])buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});return;}let im=portraitPath(l);c.fillStyle='#754928';c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle='#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
+function drawPortrait(l,[x,y,x2,y2],caption=true,headshot=false){if(isPacific()){c.fillStyle=uiColor('#d3ab73');c.fillRect(x,y,x2-x,y2-y);c.strokeStyle=uiColor('#754928');c.lineWidth=3;c.strokeRect(x,y,x2-x,y2-y);boundedLine(SHORT[l]||l,(x+x2)/2,y+Math.max(0,(y2-y-44)/2),'small',x2-x-12,44,INK);if(mode!=='profile'&&state?.lords[l])buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});return;}let im=portraitPath(l);c.fillStyle=uiColor('#754928');c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle='#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
   // Fit and crop like the Pyto portrait renderer.
   let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));if(originalSaxonPortrait(l))drawAmigaPortrait(im,x+14,y+12,w,h);else if(headshot&&Object.hasOwn(LADY_HEADSHOT_CROPS,l)){c.save();c.imageSmoothingEnabled=false;c.drawImage(im,...ladyHeadshotRect(l,im,w,h),x+14,y+12,w,h);c.restore();}else c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption&&l===VIKINGS){boundedLine('Halfdan',(x+x2)/2,y2+5,'small',x2-x+34,32,INK);boundedLine('Ragnarsson',(x+x2)/2,y2+35,'small',x2-x+34,32,INK);}else if(caption){const label=l==='Robin Hood'?benefactor():(Object.hasOwn(LADIES,l)?l:SHORT[l]||HISTORICAL_ROSTER[l]?.short||l);boundedLine(label,(x+x2)/2,y2+5,'small',Math.min(255,x2-x+54),40,INK);}
   if(mode!=='profile'&&state&&(state.lords[l]||l==='Robin Hood'||l===state.world?.benefactor||l===state.lady||Object.hasOwn(LADIES,l)))buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});
@@ -327,17 +354,17 @@ function buildHomeCastleSprites(){
   homeCastleSprites.norman=extractCastleSprite([205,771,265,830])||extractCastleSprite([650,462,711,522]);
 }
 function genericCastle(ctx,x,y){
-  ctx.fillStyle='#c79a5e';ctx.fillRect(x-13,y-3,26,20);ctx.strokeStyle='#22160f';ctx.strokeRect(x-13,y-3,26,20);
-  for(let t of [-10,0,10]){ctx.fillStyle='#ebc58b';ctx.fillRect(x+t-3,y-9,7,10);}
-  ctx.fillStyle='#4b2919';ctx.fillRect(x-3,y+7,6,10);
+  ctx.fillStyle=uiColor('#c79a5e');ctx.fillRect(x-13,y-3,26,20);ctx.strokeStyle=uiColor('#22160f');ctx.strokeRect(x-13,y-3,26,20);
+  for(let t of [-10,0,10]){ctx.fillStyle=uiColor('#ebc58b');ctx.fillRect(x+t-3,y-9,7,10);}
+  ctx.fillStyle=uiColor('#4b2919');ctx.fillRect(x-3,y+7,6,10);
 }
 function fallbackHomeCastle(ctx,x,y,saxon){
   // Distinct pixel-art silhouettes remain available if a future board asset
   // no longer contains an extractable castle.
-  ctx.save();ctx.translate(x,y);ctx.fillStyle='#4b2c1c';ctx.fillRect(-17,14,34,3);
-  const tower=(tx,ty,w,h)=>{ctx.fillStyle='#4b2c1c';ctx.fillRect(tx,ty,w,h);ctx.fillStyle='#d7ab72';ctx.fillRect(tx+2,ty+2,w-4,h-3);ctx.fillStyle='#f2d5a5';ctx.fillRect(tx+2,ty+2,3,h-3);ctx.fillStyle='#805338';ctx.fillRect(tx+w-4,ty+3,2,h-4);ctx.fillStyle='#4b2c1c';ctx.fillRect(tx+Math.floor(w/2),ty+6,2,5);};
+  ctx.save();ctx.translate(x,y);ctx.fillStyle=uiColor('#4b2c1c');ctx.fillRect(-17,14,34,3);
+  const tower=(tx,ty,w,h)=>{ctx.fillStyle=uiColor('#4b2c1c');ctx.fillRect(tx,ty,w,h);ctx.fillStyle=uiColor('#d7ab72');ctx.fillRect(tx+2,ty+2,w-4,h-3);ctx.fillStyle=uiColor('#f2d5a5');ctx.fillRect(tx+2,ty+2,3,h-3);ctx.fillStyle=uiColor('#805338');ctx.fillRect(tx+w-4,ty+3,2,h-4);ctx.fillStyle=uiColor('#4b2c1c');ctx.fillRect(tx+Math.floor(w/2),ty+6,2,5);};
   if(saxon){tower(-12,-17,12,32);tower(-17,1,8,14);tower(1,-2,13,17);}
-  else{tower(-16,-10,10,25);tower(5,-16,11,31);tower(-7,-5,13,20);ctx.fillStyle='#4b2c1c';ctx.fillRect(-2,7,5,8);}
+  else{tower(-16,-10,10,25);tower(5,-16,11,31);tower(-7,-5,13,20);ctx.fillStyle=uiColor('#4b2c1c');ctx.fillRect(-2,7,5,8);}
   ctx.restore();
 }
 function drawRevolutionFort(ctx,x,y,home){
@@ -485,7 +512,7 @@ function mapDisplayColors(){
 function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.map(id=>state.provinces[id].owner),castleIds=state.ids.filter(id=>state.provinces[id].secondary_castle),key=JSON.stringify([owners,castleIds,mapInfo?.seed??null,palette]);if(key===coloredMapKey&&coloredMap)return coloredMap;
   let canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;let x=canvas.getContext('2d');
   if(isPacificMap(mapInfo)){
-    x.drawImage(img['board.png'],0,0);x.drawImage(img['board.png'],0,970,W,840,0,104,W,850);
+    x.drawImage(img.pacificBoard,0,0);x.drawImage(img.pacificBoard,0,970,W,840,0,104,W,850);
     const [ox,oy,mw,mh]=PACIFIC_RECT;
     // Ocean is the existing parchment; only owned territory receives a light
     // faction tint. Keep the original territory mask and dark foreground intact.
@@ -498,7 +525,7 @@ function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.ma
         if(cl){x.fillStyle=color(cl);x.fillRect(start*4,yy*4,(xx-start)*4,4);}
       }
     }
-    x.restore();x.drawImage(img.pacificParchment,ox,oy,mw,mh);
+    x.restore();x.drawImage(img.pacificCoolMap,ox,oy,mw,mh);
     for(const id of state.ids){const p=state.provinces[id];if(p.home_castle||p.secondary_castle){const [cx,cy]=mapInfo.castles[id];drawMapCastle(x,id,cx,cy,p.home_castle);}}
   }else if(mapInfo?.type==='random'){
     x.drawImage(img['board.png'],0,0);
@@ -1243,9 +1270,9 @@ function profileFit(value,x,y,style,max,ink=INK,align='center'){
 function drawCharacterProfile(){
  const details=visualDossiers?.[profileLord]||characterDetails(state,profileLord);
  if(!details)return;
- c.drawImage(img['board.png'],0,0);
- c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);
- c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
+ c.drawImage(pacificThemeActive()?img.pacificBoard:img['board.png'],0,0);
+ c.fillStyle=uiColor('#e4bb81');c.fillRect(49,80,754,1692);
+ c.strokeStyle=uiColor('#61391f');c.lineWidth=9;c.strokeRect(49,80,754,1692);
  profileFit(profileLord===VIKINGS?VIKING_LEADER:profileLord,426,106,'name',682);
  rule(183);
  drawPortrait(profileLord,[223,210,629,675],false);
@@ -1369,7 +1396,7 @@ function transferArrow(key,rect,dir,enabled){
   // Draw arrows directly; the original bitmap font has no arrow glyphs.
   const cx=(x+x2)/2+(pressed?2:0),cy=(y+y2)/2+(pressed?4:0);
   c.save();c.translate(cx,cy);c.scale(dir,1);
-  c.fillStyle=enabled?INK:'#a98b65';c.beginPath();
+  c.fillStyle=enabled?uiColor(INK):uiColor('#a98b65');c.beginPath();
   c.moveTo(-17,-5);c.lineTo(2,-5);c.lineTo(2,-13);c.lineTo(18,0);
   c.lineTo(2,13);c.lineTo(2,5);c.lineTo(-17,5);c.closePath();c.fill();c.restore();
 }
@@ -1438,7 +1465,7 @@ function drawPassage(){
   button('back','Cancel',[165,1680,687,1762]);
 }
 function lordForLog(line){const match=String(line).match(/^([A-Za-z]+):/);return match?Object.keys(state.lords).find(l=>SHORT[l]===match[1]):null;}
-function lordSquare(l,x,y,size=18){const rgb=state.colors[l];if(!rgb)return;c.fillStyle=color(rgb);c.fillRect(x,y,size,size);c.strokeStyle='#4c2a18';c.lineWidth=2;c.strokeRect(x,y,size,size);}
+function lordSquare(l,x,y,size=18){const rgb=state.colors[l];if(!rgb)return;c.fillStyle=color(rgb);c.fillRect(x,y,size,size);c.strokeStyle=uiColor('#4c2a18');c.lineWidth=2;c.strokeRect(x,y,size,size);}
 // The ledger is the source of truth for both reports and campaign history.
 const unitList=units=>U.filter(u=>(units?.[u]||0)>0).map(u=>units[u]+' '+u).join(', ');
 function ledgerEntry(r,chronicle=false){
@@ -1542,8 +1569,8 @@ function drawReport(){
   c.restore();
   if(max>0){
     const x=v.right-13,trackTop=v.top+8,trackHeight=viewHeight-16,thumb=Math.max(35,trackHeight*viewHeight/layout.height);
-    c.fillStyle='#b68b59';c.fillRect(x,trackTop,7,trackHeight);
-    c.fillStyle='#704326';c.fillRect(x-2,trackTop+(trackHeight-thumb)*reportScroll/max,11,thumb);
+    c.fillStyle=uiColor('#b68b59');c.fillRect(x,trackTop,7,trackHeight);
+    c.fillStyle=uiColor('#704326');c.fillRect(x-2,trackTop+(trackHeight-thumb)*reportScroll/max,11,thumb);
   }
   button('report_ok','Continue',[165,1664,687,1746]);
 }
@@ -1854,8 +1881,8 @@ function secondGuideTap(key){
  // Confirm finishes the tutorial; any unrelated button dismisses it for this turn.
  guide='off';
 }
-function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle='#5e3513';c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
-function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(scene==='oneida_audience'&&isOneida())drawOneidaAudience();else if(scene==='scots_audience'&&isScots())drawScotsAudience();else if(scene==='sea_people_audience'&&isSeaPeople())drawSeaPeopleAudience();else if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
+function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle=uiColor('#5e3513');c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
+function render(){if(!fontMetrics)return;syncCampaignTheme();startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(scene==='oneida_audience'&&isOneida())drawOneidaAudience();else if(scene==='scots_audience'&&isScots())drawScotsAudience();else if(scene==='sea_people_audience'&&isSeaPeople())drawSeaPeopleAudience();else if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null,title='A Royal Message'){noticeTitle=title;message=s;backMode=back;noticePortrait=isPacific()||options.map==='england'&&face==='Robin Hood'?null:face;noticeIllustration=isPacific()?null:campaignArt(illustration);mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=campaignArt(file);sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
