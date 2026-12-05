@@ -453,13 +453,13 @@ function drawPacificLand(ctx){
  const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(img.pacificCoolMap,0,0,mw,mh);
  const pixels=x.getImageData(0,0,mw,mh),d=pixels.data;
  for(let j=0;j<ids.length;j++){
-   const p=state.provinces[ids[j]];if(!p?.home_castle||!p.owner)continue;
+   const p=state.provinces[ids[j]];if(!p?.owner)continue;
    const side=pacificSide(p.owner),rgb=side==='rival'?[184,57,54]:side==='human'?[24,73,201]:[49,111,181],k=j*4;
    for(let c=0;c<3;c++)d[k+c]=rgb[c];d[k+3]=255;
  }
  x.putImageData(pixels,0,0);ctx.drawImage(cv,ox,oy);
 }
-function drawMapCastle(ctx,id,x,y,home,scaleFactor=mapInfo?.artScale||1,revolution=isOneidaMap(mapInfo)){
+function drawMapCastle(ctx,id,x,y,home,scaleFactor=mapIconScale(),revolution=isOneidaMap(mapInfo)){
  if(scaleFactor!==1){ctx.save();ctx.translate(x,y);ctx.scale(scaleFactor,scaleFactor);drawMapCastle(ctx,id,0,0,home,1,revolution);ctx.restore();return;}
  if(revolution){drawRevolutionFort(ctx,x,y,home);return;}
  if(isPacificMap(mapInfo)){drawPacificFort(ctx,x,y,home,pacificSide(state.provinces[id].owner)==='rival');return;}
@@ -474,9 +474,11 @@ function drawMapCastle(ctx,id,x,y,home,scaleFactor=mapInfo?.artScale||1,revoluti
 // 32x25 pixel-art silhouette rendered at 80% of its previous 64x50 size.
 const HORSE_B = ["................................","....#..#........................","....#####.......................",".....#####......................","....#######.....................","...##.######....................","..##########....................",".####..######...................",".###...######...................",".......#######.....#####........",".......####################.....",".......#####################....",".......##################.###...",".......##################..##...","........################...##...","........################...##...","........#######....#####...##...",".......###.##.......#####...##..",".......##..##........#####...#..",".......#....#........#..##......","......##....#........#...#......","......##....#.......##...#......","......#....##.......#....##.....","....###...###......##...###.....",".....#.....##......#....##......"];
 const artScale=()=>mapInfo?.artScale||1;
+// Enlarge only the Pacific gameplay icons, not the island art or other maps.
+const mapIconScale=()=>artScale()*(isPacificMap(mapInfo)?4/3:1);
 const HORSE_SCALE=1.6,HORSE_HALF_W=26,HORSE_HALF_H=20;
 function horse(x,y,isHuman=false,lord=null){
-  c.save();c.translate(Math.round(x-25.6*artScale()),Math.round(y-20*artScale()));c.scale(artScale(),artScale());
+  c.save();c.translate(Math.round(x-25.6*mapIconScale()),Math.round(y-20*mapIconScale()));c.scale(mapIconScale(),mapIconScale());
   const pacific=isPacificMap(mapInfo),rows=pacific?PACIFIC_CANOE:HORSE_B,colors=pacific?PACIFIC_UNIT_COLORS[pacificSide(lord)]:null;
   c.fillStyle=isHuman?'#14110f':'#505050';
   for(let py=0;py<rows.length;py++){
@@ -665,7 +667,7 @@ function castleHitAt(x,y){
     const pr=state.provinces[id];if(!pr.home_castle&&!pr.secondary_castle)continue;
     const random=mapInfo?.type==='random';
     const [cx,cy]=isPacificMap(mapInfo)?pacificCastlePosition(id):random?mapInfo.castles[id]:CASTLE_POS[id];
-    const r=!random&&CASTLES.includes(id)?originalCastleRect(id):[cx-20*artScale(),cy-18*artScale(),cx+20*artScale(),cy+24*artScale()];
+    const r=isPacificMap(mapInfo)?pacificFortRect(cx,cy,pr.home_castle):!random&&CASTLES.includes(id)?originalCastleRect(id):[cx-20*artScale(),cy-18*artScale(),cx+20*artScale(),cy+24*artScale()];
     if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]){
       const d=(x-cx)**2+(y-cy)**2;if(d<best){best=d;closest=id;}
     }
@@ -675,8 +677,10 @@ function castleHitAt(x,y){
 function horseHitAt(x,y){
   // Reverse draw order: the topmost visible horse wins if sprites overlap.
   for(let i=horseHitTargets.length-1;i>=0;i--){
-    const h=horseHitTargets[i],px=Math.floor((x-Math.round(h.x-25.6*artScale()))/(HORSE_SCALE*artScale())),
-      py=Math.floor((y-Math.round(h.y-20*artScale()))/(HORSE_SCALE*artScale()));
+    const h=horseHitTargets[i],s=mapIconScale(),lx=(x-Math.round(h.x-25.6*s))/s,ly=(y-Math.round(h.y-20*s))/s;
+    // Pacific sprites use rounded source-pixel edges; use the same edges for taps.
+    const pixel=(v,n)=>Array.from({length:n},(_,i)=>i).find(i=>v>=Math.round(i*HORSE_SCALE)&&v<Math.round((i+1)*HORSE_SCALE));
+    const px=isPacificMap(mapInfo)?pixel(lx,32):Math.floor(lx/HORSE_SCALE),py=isPacificMap(mapInfo)?pixel(ly,25):Math.floor(ly/HORSE_SCALE);
     if(isPacificMap(mapInfo)?/[os]/.test(PACIFIC_CANOE[py]?.[px]||''):HORSE_B[py]?.[px]==='#')return h.id;
   }
   return 0;
@@ -711,11 +715,13 @@ function horseOffsets(n){
   if(n===3)return [[-24,-16],[24,-16],[0,19]];
   return Array.from({length:n},(_,i)=>[(i%3-1)*30,(Math.floor(i/3)-.5)*28]);
 }
-function horseRect(x,y){return [x-HORSE_HALF_W*artScale(),y-HORSE_HALF_H*artScale(),x+HORSE_HALF_W*artScale(),y+HORSE_HALF_H*artScale()];}
+function horseRect(x,y){const s=mapIconScale();return [x-HORSE_HALF_W*s,y-HORSE_HALF_H*s,x+HORSE_HALF_W*s,y+HORSE_HALF_H*s];}
+function pacificFortRect(x,y,home){const s=mapIconScale();return home?[x-17*s,y-22*s,x+17*s,y+17*s]:[x-16*s,y-15*s,x+16*s,y+16*s];}
 function overlap(a,b){return Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));}
 function castleExclusionRects(){
   return state.ids.filter(id=>state.provinces[id].home_castle||state.provinces[id].secondary_castle).map(id=>{
     const [x,y]=isPacificMap(mapInfo)?pacificCastlePosition(id):mapInfo?.type==='random'?mapInfo.castles[id]:CASTLE_POS[id];
+    if(isPacificMap(mapInfo))return pacificFortRect(x,y,state.provinces[id].home_castle);
     if(mapInfo?.type==='random'){const s=artScale();return state.provinces[id].home_castle?[x-18*s,y-18*s,x+18*s,y+20*s]:[x-16*s,y-12*s,x+16*s,y+20*s];}
     if(CASTLES.includes(id))return originalCastleRect(id);
     return [x-20,y-18,x+20,y+24];
@@ -730,7 +736,7 @@ function placeHorse(id,pt,offset,castles,placed){
     if(box[0]<40||box[2]>812||box[1]<140||box[3]>930||castles.some(b=>overlap(box,b))||((isScotsMap(mapInfo)||isOneidaMap(mapInfo))&&overlap(box,forest)))return;
     const center=provinceAt(x,y)===id;
     const samples=[[-20,-15],[20,-15],[-20,15],[20,15],[-20,0],[20,0],[0,-15],[0,15]];
-    const outside=samples.reduce((n,[sx,sy])=>n+(provinceAt(x+sx*artScale(),y+sy*artScale())!==id),0);
+    const outside=samples.reduce((n,[sx,sy])=>n+(provinceAt(x+sx*mapIconScale(),y+sy*mapIconScale())!==id),0);
     const horseOverlap=placed.reduce((n,b)=>n+overlap(box,b),0);
     const score=(center?0:25000)+outside*220+horseOverlap*6+overlap(box,forest)*3+Math.hypot(x-tx,y-ty)*5+Math.hypot(x-ax,y-ay)*2;
     if(!best||score<best.score)best={x,y,box,score,center};
