@@ -136,12 +136,12 @@ function reinforcement(g,l,config,danger){
 }
 
 export class CrownState{
-  constructor({seed,difficulty='easy',humanChoice=null,neighbors=ENGLAND,ladyChoice=null,world=null}={}){
+  constructor({seed,difficulty='easy',humanChoice=null,neighbors=ENGLAND,ladyChoice=null,world=null,mechanicsOnly=false}={}){
     this.seed=seed??((Date.now()^Math.random()*4294967296)>>>0);
     this.rng=new Rng(this.seed);this.difficulty=difficulty;this.normanStyle='balanced';this.neighbors=Object.fromEntries(Object.entries(neighbors).map(([id,ns])=>[id,[...ns]]));this.ids=Object.keys(neighbors).map(Number);
     // Separate seeded draw so adding a maiden does not change existing game RNG.
-    this.world=world;
-    this.lady=world?null:Object.hasOwn(LADIES,ladyChoice)?ladyChoice:new Rng((this.seed^0x6ce5a921)>>>0).choice(Object.keys(LADIES));
+    this.world=world;this.mechanicsOnly=mechanicsOnly;
+    this.lady=world||mechanicsOnly?null:Object.hasOwn(LADIES,ladyChoice)?ladyChoice:new Rng((this.seed^0x6ce5a921)>>>0).choice(Object.keys(LADIES));
     this.human=world?world.human:humanChoice||this.rng.choice(SAXONS);
     if(world)Object.assign(SHORT,world.shorts);
     let sax=world?[...SAXON]:this.rng.shuffle([...SAXON]);const others=world?[...world.allies]:this.rng.sample(SAXONS.filter(x=>x!==this.human),2);
@@ -166,14 +166,14 @@ export class CrownState{
     this.provinces={};this.lords={};this.ledger=[];this.turn=0;this.month=10;this.year=revolution?1776:world?1:1199;
     for(let pid of this.ids){let lord=assignments[pid]||null,home=Boolean(lord);
       this.provinces[pid]={owner:lord,initial_vassals:T[pid][2],vassals_claimed:home||T[pid][2]===0,home_castle:home,secondary_castle:false,castle_garrison:0,castle_equipment:{knights:0,catapults:0}};
-      if(lord) this.lords[lord]={faction:(revolution?!normans.includes(lord):SAXON.includes(pid))?'Saxon':'Norman',home_province:pid,treasury:11,home_army:{soldiers:20,knights:0,catapults:0},campaign_army:EMPTY(),campaign_province:pid,alive:true,robin_uses_remaining:3,leadership_tier:world?world.ranks[lord]:START_RANK[lord],spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};
+      if(lord) this.lords[lord]={faction:(revolution?!normans.includes(lord):SAXON.includes(pid))?'Saxon':'Norman',home_province:pid,treasury:11,home_army:{soldiers:20,knights:0,catapults:0},campaign_army:EMPTY(),campaign_province:pid,alive:true,robin_uses_remaining:mechanicsOnly?0:3,leadership_tier:world?world.ranks[lord]:START_RANK[lord],spouse:null,spouse_ally:null,gold_earned_total:0,gold_spent_total:0,vassals_recruited_total:0,troops_lost_total:0};
     }
     this.convertedLords=revolution?[]:this.rng.sample(others,{easy:0,medium:1,hard:2}[difficulty]);
     this.convertedLords.forEach(n=>this.lords[n].faction='Norman');
     // Reserve policy follows current faction, including converted Saxons.
     for(const p of Object.values(this.lords))if(p.faction==='Norman')p.home_army.soldiers+=20;
     this.norman_home_ids=CASTLES.filter(p=>this.lords[assignments[p]].faction==='Norman');
-    this.maiden_rescue_done=difficulty==='hard';this.robin_pending=false;this.tournament_pending=false;this.tournament_held=false;this.outcome=null;this.last_result='';this.last_taxes={};this.last_battle_target=0;this.hostilities=[];this.ai_goals={};this.norman_rivalry_emerged=false;
+    this.maiden_rescue_done=mechanicsOnly||difficulty==='hard';this.robin_pending=false;this.tournament_pending=false;this.tournament_held=mechanicsOnly;this.outcome=null;this.last_result='';this.last_taxes={};this.last_battle_target=0;this.hostilities=[];this.ai_goals={};this.norman_rivalry_emerged=false;
     this.colors={[this.human]:[132,172,255]};
     if(revolution){
       const blue=[[84,91,191],[33,39,140],[61,127,162]],red=[[227,157,100],[216,67,83],[126,43,51],[179,67,111]];
@@ -195,6 +195,7 @@ export class CrownState{
   income(l){return this.ids.filter(id=>this.provinces[id].owner===l).reduce((n,id)=>n+T[id][1],0);}
   territoryCount(l){return this.ids.filter(id=>this.provinces[id].owner===l).length;}
   maidenCandidates(){
+    if(this.mechanicsOnly)return [];
     if(this.turn<MAIDEN_MIN_TURN||this.maiden_rescue_done||this.lords[this.human].spouse)return [];
     const candidates=Object.keys(this.lords).filter(l=>l!==this.human&&!(this.world?.kind==='united-states'&&l==='Benedict Arnold')&&this.lords[l].alive&&this.lords[l].faction==='Saxon'&&this.friendly(this.human,l)&&this.territoryCount(l)===2);
     candidates.sort((a,b)=>this.lords[a].treasury-this.lords[b].treasury||a.localeCompare(b));
@@ -233,9 +234,9 @@ export class CrownState{
     if(p.campaign_province!==p.home_province){let pr=this.provinces[p.campaign_province];pr.castle_garrison=r.soldiers;pr.castle_equipment={knights:r.knights,catapults:r.catapults};}
     this.event('transfer',l,p.campaign_province,{direction,units:{...moved},fortification:this.provinces[p.campaign_province].home_castle?'Stronghold':'Castle'});
   }
-  useRobin(){let p=this.lords[this.human];if(this.robin_pending)throw Error('Robin is already pledged');if(p.robin_uses_remaining<=0)throw Error('Robin cannot help again');this.robin_pending=true;this.event('robin_pledged',this.human);}
+  useRobin(){if(this.mechanicsOnly)throw Error('Assistance is disabled in this campaign');let p=this.lords[this.human];if(this.robin_pending)throw Error('Robin is already pledged');if(p.robin_uses_remaining<=0)throw Error('Robin cannot help again');this.robin_pending=true;this.event('robin_pledged',this.human);}
   consumeRobin(a,b){if(a!==this.human||!this.robin_pending||!b)return false;let p=this.lords[a];this.robin_pending=false;if(p.robin_uses_remaining<1)return false;p.robin_uses_remaining--;this.event('robin_aid',a);return true;}
-  legalMove(l,id){let p=this.lords[l],from=p.campaign_province;if(!this.provinces[id])return [false,'Choose a territory'];if(id===from)return [false,'The army is already there'];if(!this.neighbors[from].includes(id)&&!(id===p.home_province&&this.provinces[id].owner===l))return [false,'Move into a bordering province'];if(p.campaign_army.soldiers+p.campaign_army.knights===0)return [false,'Transfer soldiers or knights before marching'];let owner=this.provinces[id].owner,pr=this.provinces[id];if(l===VIKINGS&&owner!==l&&(pr.home_castle||pr.secondary_castle||this.viking_conquests>=this.viking_max_territories||this.territoryCount(l)>=this.viking_max_territories))return [false,'The Vikings cannot expand there'];if(owner!==l&&!this.friendly(l,owner)&&(pr.home_castle||pr.secondary_castle)&&p.campaign_army.catapults<1)return [false,'You need a catapult to siege this '+(pr.home_castle?'Stronghold':'Castle')];return [true,''];}
+  legalMove(l,id){let p=this.lords[l],from=p.campaign_province;if(!this.provinces[id])return [false,'Choose a territory'];if(id===from)return [false,'The army is already there'];if(!this.neighbors[from].includes(id)&&!(!this.mechanicsOnly&&id===p.home_province&&this.provinces[id].owner===l))return [false,'Move into a bordering province'];if(p.campaign_army.soldiers+p.campaign_army.knights===0)return [false,'Transfer soldiers or knights before marching'];let owner=this.provinces[id].owner,pr=this.provinces[id];if(l===VIKINGS&&owner!==l&&(pr.home_castle||pr.secondary_castle||this.viking_conquests>=this.viking_max_territories||this.territoryCount(l)>=this.viking_max_territories))return [false,'The Vikings cannot expand there'];if(owner!==l&&!this.friendly(l,owner)&&(pr.home_castle||pr.secondary_castle)&&p.campaign_army.catapults<1)return [false,'You need a catapult to siege this '+(pr.home_castle?'Stronghold':'Castle')];return [true,''];}
   strength(stack,l,t='Stand and Fight'){let soldier=stack.soldiers,knight=stack.knights*(t==='Ferocious Attack'?6.6:5),cat=stack.catapults*(t==='Bombard'?11:3),lead=this.leadershipValue(l);if(t==='Outflank')lead*=OUTFLANK_MULTIPLIER[this.rank(l)];if(t==='Ferocious Attack')soldier*=1.12;return(soldier+knight+cat)*lead;}
   visiting(id){let owner=this.provinces[id].owner;if(!owner||!this.lords[owner].alive)return [];return Object.keys(this.lords).filter(l=>l!==owner&&this.lords[l].alive&&this.lords[l].campaign_province===id&&COUNT(this.lords[l].campaign_army)>0&&this.friendly(owner,l));}
   stacks(id){let pr=this.provinces[id],owner=pr.owner;if(!owner)return [];let p=this.lords[owner],a=[];if(owner===VIKINGS&&this.viking_garrisons?.[id])a.push({lord:owner,kind:'viking_garrison',stack:{soldiers:this.viking_garrisons[id],knights:0,catapults:0}});if(pr.home_castle&&p.home_province===id)a.push({lord:owner,kind:'home',stack:p.home_army});if(p.campaign_province===id&&COUNT(p.campaign_army))a.push({lord:owner,kind:'campaign',stack:p.campaign_army});if((pr.home_castle||pr.secondary_castle)&&p.home_province!==id){let c={soldiers:pr.castle_garrison,...pr.castle_equipment};if(COUNT(c))a.push({lord:owner,kind:'castle',stack:c});}for(let visitor of this.visiting(id))a.push({lord:visitor,kind:'campaign',stack:this.lords[visitor].campaign_army});return a;}
@@ -480,6 +481,7 @@ export class CrownState{
     return `${name}: Guarded ${T[p.campaign_province][0]}.`;
   }
   randomEvent(){
+    if(this.mechanicsOnly)return '';
     // Select one living lord first; use that lord's current displayed leadership.
     const living=Object.keys(this.lords).filter(l=>l!==VIKINGS&&this.lords[l].alive);
     if(!living.length)return '';
@@ -634,7 +636,7 @@ export class CrownState{
     }
     return true;
   }
-  possiblyRivalry(){if(this.norman_rivalry_emerged||this.turn<8)return '';let remain=this.ids.filter(id=>{let o=this.provinces[id].owner;return o&&this.lords[o].faction==='Saxon';}).length;if(remain>2||this.rng.random()>=.12)return '';let n=Object.keys(this.lords).filter(l=>this.lords[l].alive&&this.lords[l].faction==='Norman');if(n.length<2)return '';let [a,b]=this.rng.sample(n,2);this.norman_rivalry_emerged=true;this.declareWar(a,b);return `${SHORT[a]} and ${SHORT[b]} became bitter Norman rivals.`;}
+  possiblyRivalry(){if(this.mechanicsOnly)return '';if(this.norman_rivalry_emerged||this.turn<8)return '';let remain=this.ids.filter(id=>{let o=this.provinces[id].owner;return o&&this.lords[o].faction==='Saxon';}).length;if(remain>2||this.rng.random()>=.12)return '';let n=Object.keys(this.lords).filter(l=>this.lords[l].alive&&this.lords[l].faction==='Norman');if(n.length<2)return '';let [a,b]=this.rng.sample(n,2);this.norman_rivalry_emerged=true;this.declareWar(a,b);return `${SHORT[a]} and ${SHORT[b]} became bitter Norman rivals.`;}
   maidenUnion(ally){
     let l=this.human,p=this.lords[l],friend=this.lords[ally];
     const republic=this.world?.kind==='united-states';

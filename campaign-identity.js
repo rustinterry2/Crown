@@ -4,6 +4,7 @@ function config(name,land,friend,foe,forest,pool=null,bounds=null){return {name,
 function normalizePool(pool,bounds){const [x0,y0,x1,y1]=bounds;return pool.map(([name,x,y,label,region])=>({name,x:(x-x0)/(x1-x0),y:(y-y0)/(y1-y0),label:label||name,region}));}
 function fantasyPool(names){return names.map((name,i)=>({name,x:((i%5)+.5)/5,y:(Math.floor(i/5)+.5)/8,label:name.length>10?name.slice(0,8)+'.':name}));}
 const configs={
+  'pacific-islands':config('Pacific Islands','the Pacific Islands','Allied','Rival','',null,null),
   "england": {
     "name": "England",
     "land": "England",
@@ -1626,6 +1627,7 @@ function minimumAssignment(cost){
  const ans=Array(n);for(let j=1;j<=m;j++)if(p[j])ans[p[j]-1]=j-1;return ans;
 }
 function territoryNames(map,cfg){
+ if(map?.identityId==='pacific-islands')return map.territoryNames;
  if(!map||!cfg.pool)return {};
  if(cfg===configs['known-world'])return worldTerritoryNames(map,minimumAssignment);
  const stats=new Map();let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
