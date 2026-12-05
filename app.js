@@ -947,7 +947,6 @@ function renderUploadPreview(){
  }
  if(!uploadBusy&&uploadLand){MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,s.name,[122+i*206,1320,318+i*206,1410],'small',uploadSize===i));}
  if(!uploadBusy&&uploadLand)button('upload_regenerate','Regenerate Territories',[122,1420,730,1510]);
- if(!uploadBusy)button('upload_another','Upload Another Map',[122,1520,730,1610]);
  button('upload_back','Back',[122,1620,730,1710]);
 }
 
@@ -2361,7 +2360,7 @@ function action(k){
     }
     return;
   }
-  if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='map_gallery';}else if(k==='upload_another')openMapPicker();else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';if(isWorldSetup())resetWorldChoices();else{worldSetupChoices=[];if(HISTORICAL_ROSTER[options.character])options.character=null;}mode='setup';}return;}
+  if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='map_gallery';}else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';if(isWorldSetup())resetWorldChoices();else{worldSetupChoices=[];if(HISTORICAL_ROSTER[options.character])options.character=null;}mode='setup';}return;}
   if(k==='notice_ok'){let back=backMode;if(back==='__story__')storyNext();else if(back==='__home_flash__')afterHomeFlash();else if(back==='__home_resume__'){pendingHomeAttack=null;resumeAi();}else if(back==='__home_defeat__'){pendingHomeAttack=null;finishReport();}else{mode=back;if(back==='move'){if(message==='Move into a bordering province')showBorderHint();else if(message.startsWith('Transfer soldiers or knights before marching'))showCorrectiveGuide('help_troops');else if(message.startsWith('You need a catapult to siege this '))showCorrectiveGuide('help_catapult');}}return;}
   if(k==='history_newer'){historyScroll=Math.max(0,historyScroll-1);return;}if(k==='history_older'){historyScroll++;return;}
   if(k==='betrayal_ok'&&mode==='betrayal'){const art=pendingBetrayalSiege;pendingBetrayalSiege=null;if(art)sceneShow(art,'__resume_ai__');else resumeAi();return;}
@@ -2578,7 +2577,7 @@ gameCanvas.addEventListener('pointerup',ev=>{
   if(key&&key!==buttonAt(x,y)){pressedKey=null;render();return;}
   tapActive=true;
   // File picker must run synchronously inside the user gesture on iOS.
-  const immediate=key==='gallery_upload'||key==='upload_another';
+  const immediate=key==='gallery_upload';
   const execute=()=>{pressedKey=null;try{handleClick(x,y);}finally{render();setTimeout(()=>tapActive=false,45);}};
   if(immediate||!key)execute();else setTimeout(execute,Math.max(0,85-(Date.now()-pressedAt)));
 });

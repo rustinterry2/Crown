@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v70-gallery-order';
+const CACHE=PREFIX+'v71-gallery-upload-only';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=no-longpress-callout-v1",
-  "app.js?v=gallery-order-v1",
+  "app.js?v=gallery-upload-only-v1",
   "pacific-map.js?v=duchy-v1",
   "campaign-identity.js?v=pacific-duchy-v1",
   "world-roster.js?v=usa-fixed-ranks-v1",
