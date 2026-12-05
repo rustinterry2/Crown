@@ -1,9 +1,9 @@
 import {pacificMap,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=duchy-v1';
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=usa-fixed-ranks-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-roster-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=pacific-duchy-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-duchy-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-roster-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 // The Pacific palette is scoped to active gameplay, including its notices and dossiers.
@@ -38,7 +38,7 @@ const homeCastleSprites={};
 let uploadLand=null,uploadPreview=null,acceptedUpload=null,uploadError='',uploadBusy=false,uploadTicket=0,uploadSize=1;
 let galleryScroll=0,galleryDrag=null;
 let uploadMapId='random',activeIdentity=campaignConfig('england'),worldSetupChoices=[];
-const isWorldSetup=()=>options.map==='upload'&&['known-world','england-custom','united-states'].includes(acceptedUpload?.identityId);
+const isWorldSetup=()=>options.map==='upload'&&['known-world','england-custom','united-states','pacific-islands'].includes(acceptedUpload?.identityId);
 const isHistoricalEngland=()=>options.map==='upload'&&acceptedUpload?.identityId==='england-custom';
 const isHistoricalUSA=()=>options.map==='upload'&&acceptedUpload?.identityId==='united-states';
 const resetWorldChoices=()=>{worldSetupChoices=worldChoices(new Rng((Math.random()*4294967296)>>>0),acceptedUpload?.identityId);options.character=null;};
@@ -110,7 +110,7 @@ function revolutionCopy(value){
 function displayCopy(value){if(['setup','splash','map_gallery','upload_preview'].includes(mode)){
   return (mode==='setup'&&isHistoricalUSA()||mode==='upload_preview'&&isOneidaMap(uploadPreview))?revolutionCopy(value):String(value);
  }
- let s=campaignText(value,activeIdentity);if(!state?.world)return s;
+ let s=campaignText(value,activeIdentity);if(!state?.world||state.mechanicsOnly)return s;
  const name=state.world.benefactor,short=HISTORICAL_ROSTER[name].short;
  if(state.world.kind==='united-states')return revolutionCopy(s.replace(/\bPatriot lords\b/gi,'Patriots').replace(/\bLoyalist lords\b/gi,'Loyalists').replace(/\bPatriot lord\b/gi,'Patriot').replace(/\bLoyalist lord\b/gi,'Loyalist').replace(/\bSovereigns\b/g,'Patriots').replace(/\bImperialists\b/g,'Loyalists').replace(/\bMy lord\b/gi,'My leader').replace(/\bThy lord\b/gi,'Thy leader').replace(/\bRobin Hood\b/g,name).replace(/\bRobin\b/g,short));
  if(state.world.kind==='england-custom')s=s.replace(/\bRoyalist lords\b/gi,'Royalists').replace(/\bUsurper lords\b/gi,'Usurpers').replace(/\bRoyalist lord\b/gi,'Royalist').replace(/\bUsurper lord\b/gi,'Usurper').replace(/\bSovereigns\b/g,'Royalists').replace(/\bImperialists\b/g,'Usurpers');
@@ -204,7 +204,7 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   img['sea_debt_man_close']=seaDebtCrop(img['sea_debt_damage.webp'],.23,.17,.30,.34);
   img['sea_debt_woman_close']=seaDebtCrop(img['sea_debt_farewell.webp'],.58,.075,.42,.48);
   // Missing historical portrait assets must never prevent other campaigns from opening.
-  await Promise.all([...WORLD_ASSETS,...ENGLAND_ASSETS,...USA_ASSETS].map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
+  await Promise.all([...WORLD_ASSETS,...ENGLAND_ASSETS,...USA_ASSETS,...PACIFIC_ASSETS].map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
   fontMetrics=await (await fetch(A+'font_metrics.json')).json();atlas=img['font_atlas.png'];hit=img['hitmask.png'];paint=img['paint_alpha.png'];
   const temp=document.createElement('canvas');temp.width=W;temp.height=H;let ctx=temp.getContext('2d',{willReadFrequently:true});ctx.drawImage(img['board.png'],0,0);baseData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(hit,0,0);hitData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(paint,0,0);paintData=ctx.getImageData(0,0,W,H);englandSelectionMask=buildEnglandSelectionMask(hitData.data);buildHomeCastleSprites();}
 const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='report'?'small':style,metric=fontMetrics[source];
@@ -246,6 +246,7 @@ function boundedLines(items,x,top,bottom,maxWidth,style='small',gap=4,ink=LIGHT)
  for(const row of best.rows){c.save();c.translate(x,y);c.scale(best.scale,best.scale);text(row,0,0,style,ink,'center');c.restore();y+=tile*best.scale+gap;}
 }
 function aidStatus(){
+ if(isPacific())return '';
  const p=state.lords[state.human],name=state.world?HISTORICAL_ROSTER[benefactor()].short:'Robin';
  return name+': '+p.robin_uses_remaining+' uses left'+(state.robin_pending?' - Aid pledged':'');
 }
@@ -305,9 +306,9 @@ function ladyHeadshotRect(l,im,w,h){
   const sh=Math.min(im.height*crop.height,im.width/aspect),sw=sh*aspect;
   return [Math.max(0,Math.min(im.width-sw,im.width*crop.cx-sw/2)),Math.max(0,Math.min(im.height-sh,im.height*crop.top)),sw,sh];
 }
-function drawPortrait(l,[x,y,x2,y2],caption=true,headshot=false){if(isPacific()){c.fillStyle=uiColor('#d3ab73');c.fillRect(x,y,x2-x,y2-y);c.strokeStyle=uiColor('#754928');c.lineWidth=3;c.strokeRect(x,y,x2-x,y2-y);boundedLine(SHORT[l]||l,(x+x2)/2,y+Math.max(0,(y2-y-44)/2),'small',x2-x-12,44,INK);if(mode!=='profile'&&state?.lords[l])buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});return;}let im=portraitPath(l);c.fillStyle=uiColor('#754928');c.fillRect(x,y,x2-x,y2-y);c.strokeStyle='#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle='#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
+function drawPortrait(l,[x,y,x2,y2],caption=true,headshot=false){let im=portraitPath(l);c.fillStyle=uiColor('#754928');c.fillRect(x,y,x2-x,y2-y);c.strokeStyle=isPacific()?'#344f64':'#3c2012';c.lineWidth=5;c.strokeRect(x,y,x2-x,y2-y);c.fillStyle=isPacific()?'#d7e2e8':'#dfb880';c.fillRect(x+8,y+8,x2-x-16,y2-y-16);let w=x2-x-28,h=y2-y-28;
   // Fit and crop like the Pyto portrait renderer.
-  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));if(originalSaxonPortrait(l))drawAmigaPortrait(im,x+14,y+12,w,h);else if(headshot&&Object.hasOwn(LADY_HEADSHOT_CROPS,l)){c.save();c.imageSmoothingEnabled=false;c.drawImage(im,...ladyHeadshotRect(l,im,w,h),x+14,y+12,w,h);c.restore();}else c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle='#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption&&l===VIKINGS){boundedLine('Halfdan',(x+x2)/2,y2+5,'small',x2-x+34,32,INK);boundedLine('Ragnarsson',(x+x2)/2,y2+35,'small',x2-x+34,32,INK);}else if(caption){const label=l==='Robin Hood'?benefactor():(Object.hasOwn(LADIES,l)?l:SHORT[l]||HISTORICAL_ROSTER[l]?.short||l);boundedLine(label,(x+x2)/2,y2+5,'small',Math.min(255,x2-x+54),40,INK);}
+  let ratio=Math.max(w/im.width,h/im.height),sw=w/ratio,sh=h/ratio,sx=(im.width-sw)/2,sy=Math.max(0,Math.min(im.height-sh,(im.height-sh)*.24));if(originalSaxonPortrait(l))drawAmigaPortrait(im,x+14,y+12,w,h);else if(headshot&&Object.hasOwn(LADY_HEADSHOT_CROPS,l)){c.save();c.imageSmoothingEnabled=false;c.drawImage(im,...ladyHeadshotRect(l,im,w,h),x+14,y+12,w,h);c.restore();}else c.drawImage(im,sx,sy,sw,sh,x+14,y+12,w,h);c.lineWidth=3;c.strokeStyle=isPacific()?'#526e85':'#5b301b';c.strokeRect(x+12,y+10,w+4,h+4);if(caption&&l===VIKINGS){boundedLine('Halfdan',(x+x2)/2,y2+5,'small',x2-x+34,32,INK);boundedLine('Ragnarsson',(x+x2)/2,y2+35,'small',x2-x+34,32,INK);}else if(caption){const label=l==='Robin Hood'?benefactor():(Object.hasOwn(LADIES,l)?l:SHORT[l]||HISTORICAL_ROSTER[l]?.short||l);boundedLine(label,(x+x2)/2,y2+5,'small',Math.min(255,x2-x+54),40,INK);}
   if(mode!=='profile'&&state&&(state.lords[l]||l==='Robin Hood'||l===state.world?.benefactor||l===state.lady||Object.hasOwn(LADIES,l)))buttons.push({key:'profile:'+l,rect:[x,y,x2,y2]});
 }
 // The original parchment contains two different home-castle designs.
@@ -1106,9 +1107,9 @@ function renderSetup(){
   profileFit(world?'Choose Thy '+setupIdentity().friend:'Choose Thy '+setupIdentity().friend+' Lord',426,98,'name',720);
   const lords=world?worldSetupChoices:['Wolfric the Wild','Geoffrey Longsword','Cedric of Rotherwood','Wilfred of Ivanhoe'];
   lords.forEach((l,i)=>{
-    const x=65+188*i,y=183,im=isPacificSetup()?null:portraitPath(l),w=161,h=199,active=options.character===l;
+    const x=65+188*i,y=183,im=portraitPath(l),w=161,h=199,active=options.character===l;
     c.fillStyle=active?'#e0aa55':'#855632';c.fillRect(x-8,y-8,w+16,h+16);
-    if(isPacificSetup()){c.fillStyle='#d3ab73';c.fillRect(x,y,w,h);boundedLine(SHORT[l],x+w/2,y+77,'small',w-8,44,INK);}else if(originalSaxonPortrait(l))drawAmigaPortrait(im,x,y,w,h);else c.drawImage(im,x,y,w,h);c.lineWidth=active?6:4;
+    if(isPacificSetup()){const scale=Math.max(w/im.width,h/im.height),sw=w/scale,sh=h/scale;c.drawImage(im,(im.width-sw)/2,Math.max(0,(im.height-sh)*.22),sw,sh,x,y,w,h);}else if(originalSaxonPortrait(l))drawAmigaPortrait(im,x,y,w,h);else c.drawImage(im,x,y,w,h);c.lineWidth=active?6:4;
     c.strokeStyle=active?'#ffe088':'#4d2714';c.strokeRect(x,y,w,h);
     buttons.push({key:'setup_lord:'+l,rect:[x-8,y-8,x+w+8,489]});
     if(world)profileFit(HISTORICAL_ROSTER[l].short,x+w/2,389,'small',w+8);else text(SHORT[l],x+w/2,389,'small',INK,'center');
@@ -1207,7 +1208,7 @@ function characterDetails(game,lord){
      const hero=game.lords[game.human];
      return {subtitle:'Mysterious seafarers',flavor:HISTORICAL_ROSTER[SEA_PEOPLE].flavor,rows:[['Location','Indian Ocean'],['Allegiance','Sovereigns'],['Aid remaining',hero.robin_uses_remaining],['Aid given',game.ledger.filter(e=>e.action==='robin_aid').length],['Aid pledged',game.robin_pending?'Yes':'No']]};
    }
-   if(game.world&&(lord==='Robin Hood'||lord===game.world.benefactor)){
+   if(game.world&&!game.mechanicsOnly&&(lord==='Robin Hood'||lord===game.world.benefactor)){
      const hero=game.lords[game.human],h=HISTORICAL_ROSTER[game.world.benefactor];
      return {subtitle:game.world.kind==='united-states'?'Benefactor of the Patriots':game.world.kind==='england-custom'?'Benefactor of the Royalists':'Benefactor of the Sovereigns',flavor:h.flavor,rows:[['Dwelling',game.world.forest],['Allegiance',game.world.kind==='united-states'?'Patriots':game.world.kind==='england-custom'?'Royalists':'Sovereigns'],['Aid remaining',hero.robin_uses_remaining],['Aid given',game.ledger.filter(e=>e.action==='robin_aid').length],['Aid pledged',game.robin_pending?'Yes':'No']]};
    }
@@ -1248,6 +1249,7 @@ function characterDetails(game,lord){
  }
  const own=lord===game.human,r=characterRecord(game,lord),joined=game.ledger.find(e=>isPoliticalUnion(e)&&e.ally===lord),union=own?game.ledger.find(e=>isPoliticalUnion(e)&&e.lord===lord):null;
  const rows=[
+   ...(game.mechanicsOnly&&PACIFIC_ROSTER[lord]?[['Origin',PACIFIC_ROSTER[lord].origin]]:[]),
    ['Allegiance',p.faction],['Leadership',game.rank(lord)],['Reputation',r.reputation],
    ['Stronghold',T[p.home_province][0]],['Status',joined?'Joined forces':p.alive?'Reigning':'Defeated'],
    ['Relationship',own?'Thy lord':joined?'United ally':game.friendly(game.human,lord)?'Ally':'Enemy'],
@@ -1883,7 +1885,7 @@ function secondGuideTap(key){
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle=uiColor('#5e3513');c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
 function render(){if(!fontMetrics)return;syncCampaignTheme();startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(scene==='oneida_audience'&&isOneida())drawOneidaAudience();else if(scene==='scots_audience'&&isScots())drawScotsAudience();else if(scene==='sea_people_audience'&&isSeaPeople())drawSeaPeopleAudience();else if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
-function alertText(s,back=mode,face=null,illustration=null,title='A Royal Message'){noticeTitle=title;message=s;backMode=back;noticePortrait=isPacific()||options.map==='england'&&face==='Robin Hood'?null:face;noticeIllustration=isPacific()?null:campaignArt(illustration);mode='notice';render();}
+function alertText(s,back=mode,face=null,illustration=null,title='A Royal Message'){noticeTitle=title;message=s;backMode=back;noticePortrait=isPacific()?(state.lords[face]?face:null):options.map==='england'&&face==='Robin Hood'?null:face;noticeIllustration=isPacific()?null:campaignArt(illustration);mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=campaignArt(file);sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
   if(isPacific()){storyBegin([['text',state.outcome==='victory'?'Your rivals have fallen. Your conquest of the Pacific Islands is complete.':'Your Stronghold has fallen. Your Pacific campaign has ended.',null,state.outcome==='victory'?'Victory':'Defeat']],'setup');return;}
@@ -2038,7 +2040,7 @@ function chooseCampaignLady(){
   try{localStorage.setItem(LADY_BAG_KEY,JSON.stringify(ladyBag));}catch(_){}
   return lady;
 }
-function startCampaign(){arnoldOldColor=null;arnoldFlash=null;atlanticReveal=null;vikingFlash=null;vikingNoticeThrough=0;let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
+function startCampaign(){arnoldOldColor=null;arnoldFlash=null;atlanticReveal=null;vikingFlash=null;vikingNoticeThrough=0;let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isPacificSetup()?preparePacific(mapInfo,worldSetupChoices,options.character,rosterRng):isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
   assignCampaignNames();if(world)activeIdentity={...activeIdentity,forest:world.forest};state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:world||isPacificMap(mapInfo)?null:chooseCampaignLady(),world,mechanicsOnly:isPacificMap(mapInfo)});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}

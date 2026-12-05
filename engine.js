@@ -144,7 +144,7 @@ export class CrownState{
     this.lady=world||mechanicsOnly?null:Object.hasOwn(LADIES,ladyChoice)?ladyChoice:new Rng((this.seed^0x6ce5a921)>>>0).choice(Object.keys(LADIES));
     this.human=world?world.human:humanChoice||this.rng.choice(SAXONS);
     if(world)Object.assign(SHORT,world.shorts);
-    let sax=world?[...SAXON]:this.rng.shuffle([...SAXON]);const others=world?[...world.allies]:this.rng.sample(SAXONS.filter(x=>x!==this.human),2);
+    let sax=world&&!mechanicsOnly?[...SAXON]:this.rng.shuffle([...SAXON]);const others=world?[...world.allies]:this.rng.sample(SAXONS.filter(x=>x!==this.human),2);
     let normans=world?[...world.enemies]:this.rng.sample(NORMANS,3);
     const revolution=world?.kind==='united-states';
     if(world?.kind==='known-world'&&world.atlantic){this.new_world_discovery_turn=8+Math.floor(new Rng((this.seed^0x9f381ca7)>>>0).random()*2);this.new_world_discovered=false;}

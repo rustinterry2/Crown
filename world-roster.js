@@ -271,7 +271,9 @@ export function scotsFortCenter(map){
  return best?.point||[608,196];
 }
 export const SEA_BOAT_CENTER=Object.freeze([576,652]);
-export const ALL_HISTORICAL_ROSTER=Object.freeze({...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[USA_HELPER]:USA_HELPER_RECORD,'Vikings':Object.freeze({short:'Vikings',asset:'viking_chieftain.webp',flavor:'An independent Norse warband that owes allegiance to no crown.'}),[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
+export const PACIFIC_ROSTER=Object.freeze({"Temoana":{"short":"Temoana","gender":"male","asset":"pacific_temoana.webp","origin":"Marquesas Islands","rank":"Excellent","flavor":"A commanding chief of the Marquesas Islands."},"Queen Liliuokalani":{"short":"Liliuokalani","gender":"female","asset":"world_liliuokalani.webp","origin":"Hawaii","rank":"Excellent","flavor":"Hawaii's last reigning monarch and advocate for her kingdom."},"Hotu Matua":{"short":"Hotu Matua","gender":"male","asset":"pacific_hotu_matua.webp","origin":"Rapa Nui","rank":"Strong","flavor":"The legendary founding ruler and voyager of Rapa Nui."},"Makea Takau Ariki":{"short":"Makea Takau","gender":"female","asset":"pacific_makea_takau_ariki.webp","origin":"Cook Islands","rank":"Strong","flavor":"A paramount chief of the Cook Islands."},"Queen Salamasina":{"short":"Salamasina","gender":"female","asset":"pacific_salamasina.webp","origin":"Samoa","rank":"Fair","flavor":"A renowned Samoan ruler remembered for uniting chiefly titles."},"Pomare II":{"short":"Pomare II","gender":"male","asset":"pacific_pomare.webp","origin":"Tahiti","rank":"Fair","flavor":"A Tahitian monarch who consolidated royal authority."},"George Tupou I":{"short":"George Tupou","gender":"male","asset":"pacific_george_tupou.webp","origin":"Tonga","rank":"Average","flavor":"The unifier and founding monarch of modern Tonga."},"Kupe":{"short":"Kupe","gender":"male","asset":"pacific_kupe.webp","origin":"New Zealand","rank":"Average","flavor":"A legendary navigator associated with the discovery of Aotearoa."}});
+export const PACIFIC_ASSETS=Object.values(PACIFIC_ROSTER).filter(p=>p.asset.startsWith('pacific_')).map(p=>p.asset);
+export const ALL_HISTORICAL_ROSTER=Object.freeze({...Object.fromEntries(Object.entries(PACIFIC_ROSTER).filter(([n])=>n!=='Queen Liliuokalani')),...HISTORICAL_ROSTER,...ENGLAND_ROSTER,...USA_ROSTER,[USA_HELPER]:USA_HELPER_RECORD,'Vikings':Object.freeze({short:'Vikings',asset:'viking_chieftain.webp',flavor:'An independent Norse warband that owes allegiance to no crown.'}),[SCOTS]:Object.freeze({short:'Scots',asset:'scots_portrait.webp',flavor:'Fierce warriors of the northern borderlands, bound by their own honor. They lend their strength to the Royalists.'}),[SEA_PEOPLE]:Object.freeze({short:'Sea People',asset:'sea_people_portrait.webp',flavor:'Mysterious mariners from beyond the horizon. Their archers aid the Sovereigns, but their origins remain unknown.'})});
 export const ENGLAND_ASSETS=Object.values(ENGLAND_ROSTER).map(p=>p.asset);
 export const WORLD_RANKS=['Average','Fair','Strong','Excellent'];
 // Custom England and American Revolution Patriots have character-specific starting tiers.
@@ -300,6 +302,7 @@ export const USA_START_RANK=Object.freeze({
   "George Washington": "Excellent"
 });
 export function choiceRanks(choices,kind){
+ if(kind==='pacific-islands')return Object.fromEntries(choices.map(n=>[n,PACIFIC_ROSTER[n].rank]));
  const fixed=kind==='england-custom'?ENGLAND_START_RANK:kind==='united-states'?USA_START_RANK:null;
  if(fixed)return Object.fromEntries(choices.map(n=>[n,fixed[n]]));
  return Object.fromEntries(choices.map((n,i)=>[n,WORLD_RANKS[i]]));
@@ -307,6 +310,7 @@ export function choiceRanks(choices,kind){
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
 export function worldChoices(rng,kind='known-world'){
+ if(kind==='pacific-islands')return WORLD_RANKS.map(rank=>rng.choice(Object.keys(PACIFIC_ROSTER).filter(n=>PACIFIC_ROSTER[n].rank===rank)));
  if(kind==='england-custom'||kind==='united-states'){
    // Draw one uniformly random member of each fixed tier in rank order.
    const england=kind==='england-custom',fixed=england?ENGLAND_START_RANK:USA_START_RANK;
@@ -314,6 +318,15 @@ export function worldChoices(rng,kind='known-world'){
    return WORLD_RANKS.map(rank=>shuffled.find(name=>fixed[name]===rank));
  }
  return rng.shuffle([...HISTORICAL_NAMES]).slice(0,4);
+}
+// Pacific setup offers exactly one commander of each tier. Retain six active houses.
+export function preparePacific(map,choices,selected,rng){
+ if(choices.length!==4||new Set(choices).size!==4||choices.some((n,i)=>PACIFIC_ROSTER[n]?.rank!==WORLD_RANKS[i]))throw Error('Invalid Pacific choices');
+ const human=choices.includes(selected)?selected:rng.choice(choices);
+ const allies=rng.shuffle(choices.filter(n=>n!==human)).slice(0,2);
+ const enemies=rng.shuffle(Object.keys(PACIFIC_ROSTER).filter(n=>!choices.includes(n))).slice(0,3);
+ const active=[human,...allies,...enemies];
+ return {map,world:{kind:'pacific-islands',human,allies,enemies,ranks:choiceRanks(active,'pacific-islands'),forest:'',shorts:Object.fromEntries(active.map(n=>[n,PACIFIC_ROSTER[n].short]))}};
 }
 function cloneMap(map){return {...map,cells:[...map.cells],neighbors:Object.fromEntries(Object.entries(map.neighbors).map(([k,v])=>[k,[...v]])),castles:Object.fromEntries(Object.entries(map.castles).map(([k,v])=>[k,[...v]])),horses:Object.fromEntries(Object.entries(map.horses).map(([k,v])=>[k,[...v]])),forest:[...map.forest]};}
 // Reverse the same normalized land bounds used by the Known World atlas.
