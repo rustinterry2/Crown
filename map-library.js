@@ -25,7 +25,7 @@ export const BUILTIN_MAPS=[
   ...SHAPES.map(([id,name,w,h,outline])=>({id,name,w,h,points:outline.split(' ').map(p=>p.split(',').map(Number))})),
   {id:'england-custom',name:'England',maskRuns:ENGLAND_RUNS,maskTop:44,bounds:[31,44,182,222]},
   {id:'known-world',name:'The Known World',maskRuns:KNOWN_WORLD_RUNS,maskTop:64,bounds:[17,64,201,202]}
-];
+].sort((a,b)=>["known-world","england-custom","united-states","pacific-islands","six-peninsulas","six-realms"].indexOf(a.id)-["known-world","england-custom","united-states","pacific-islands","six-peninsulas","six-realms"].indexOf(b.id));
 function decodeLand(map){
   const land=new Uint8Array(213*232);let y=map.maskTop;
   for(const row of map.maskRuns.split(';')){
