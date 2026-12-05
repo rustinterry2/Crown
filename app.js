@@ -1098,6 +1098,25 @@ function setupCampaignButton(rect){
   text('Begin Campaign',cx+(pressed?2:0),cy-fontMetrics[style].tile[1]/2+(pressed?4:0),style,INK,'center');
   c.restore();
 }
+// Character-specific waist-up framing for the Pacific selection tiles only.
+// Source artwork remains unmodified for profiles and all other screens.
+const PACIFIC_SETUP_CROPS=Object.freeze({
+  'Temoana':{cx:.52,top:0,bottom:.62},
+  'Queen Liliuokalani':{cx:.52,top:0,bottom:.98},
+  'Hotu Matua':{cx:.50,top:0,bottom:.69},
+  'Makea Takau Ariki':{cx:.58,top:0,bottom:.65},
+  'Queen Salamasina':{cx:.65,top:.045,bottom:.56},
+  'Pomare II':{cx:.51,top:0,bottom:.66},
+  'George Tupou I':{cx:.57,top:.015,bottom:.67},
+  'Kupe':{cx:.50,top:0,bottom:.68}
+});
+function pacificSetupCrop(l,im,w,h){
+  const crop=PACIFIC_SETUP_CROPS[l]||{cx:.5,top:0,bottom:.65};
+  const aspect=w/h,sh=Math.min(im.height*(crop.bottom-crop.top),im.width/aspect),sw=sh*aspect;
+  const sx=Math.max(0,Math.min(im.width-sw,im.width*crop.cx-sw/2));
+  const sy=Math.max(0,Math.min(im.height-sh,im.height*crop.top));
+  return [sx,sy,sw,sh];
+}
 function renderSetup(){
   c.drawImage(img['board.png'],0,0);
   c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);
@@ -1109,7 +1128,7 @@ function renderSetup(){
   lords.forEach((l,i)=>{
     const x=65+188*i,y=183,im=portraitPath(l),w=161,h=199,active=options.character===l;
     c.fillStyle=active?'#e0aa55':'#855632';c.fillRect(x-8,y-8,w+16,h+16);
-    if(isPacificSetup()){const scale=Math.max(w/im.width,h/im.height),sw=w/scale,sh=h/scale;c.drawImage(im,(im.width-sw)/2,Math.max(0,(im.height-sh)*.22),sw,sh,x,y,w,h);}else if(originalSaxonPortrait(l))drawAmigaPortrait(im,x,y,w,h);else c.drawImage(im,x,y,w,h);c.lineWidth=active?6:4;
+    if(isPacificSetup()){c.drawImage(im,...pacificSetupCrop(l,im,w,h),x,y,w,h);}else if(originalSaxonPortrait(l))drawAmigaPortrait(im,x,y,w,h);else c.drawImage(im,x,y,w,h);c.lineWidth=active?6:4;
     c.strokeStyle=active?'#ffe088':'#4d2714';c.strokeRect(x,y,w,h);
     buttons.push({key:'setup_lord:'+l,rect:[x-8,y-8,x+w+8,489]});
     if(world)profileFit(HISTORICAL_ROSTER[l].short,x+w/2,389,'small',w+8);else text(SHORT[l],x+w/2,389,'small',INK,'center');
