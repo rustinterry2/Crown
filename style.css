@@ -1,9 +1,4 @@
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#51301d;color:#f9e3b8}body{font-family:Georgia,'Times New Roman',serif}.game-shell{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);gap:0}canvas{display:block;width:min(calc(100dvh * 852 / 1846),100vw);height:auto;max-height:100dvh;object-fit:contain;touch-action:manipulation;image-rendering:auto}canvas:focus-visible{outline:3px solid #edca77}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}@media(min-width:980px){canvas{box-shadow:0 8px 46px #170c07aa;border:1px solid #9c714d;border-radius:3px}}
 
-/* Pacific campaign only: match the surrounding page to the blue-gray board. */
-html.pacific-campaign,html.pacific-campaign body{background:#38566e;color:#e1edf4}
-html.pacific-campaign canvas:focus-visible{outline-color:#a9c9de}
-@media(min-width:980px){html.pacific-campaign canvas{box-shadow:0 8px 46px #152b3caa;border-color:#7795ac}}
-
 /* The canvas is an interactive game surface, not selectable page content. */
 html,body,.game-shell,canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
