@@ -2396,7 +2396,7 @@ function drawNafanuaAudience(){
   const im=img[NAFANUA_PORTRAIT],scale=Math.min(700/im.width,1170/im.height);
   const w=im.width*scale,h=im.height*scale,x=(W-w)/2,y=270+(1170-h)/2;
   c.save();c.imageSmoothingEnabled=true;c.drawImage(im,x,y,w,h);c.restore();
-  boundedLine('Thy courage has summoned me.',W/2,y+h+24,'body',750,80,'#ffffff');
+  boundedLine('Thy courage has summoned me.',W/2,y+h+24,'body',750,80,'#bdbdbd');
   button('nafanua_continue','Continue',[165,1560,687,1650],'body',false,true);
 }
 // Use the same original artwork for a tight face-and-crown crop.
@@ -2408,7 +2408,7 @@ function drawNafanuaBlessingPortrait(){
   c.restore();
 }
 function visitNafanua(returnTo){
-  if(state.robin_pending){sceneShow(NAFANUA_ART,returnTo,NAFANUA_MESSAGES.pending,returnTo);return;}
+  if(state.robin_pending){alertText(NAFANUA_MESSAGES.pending,returnTo,null,null,NAFANUA_TITLE);return;}
   if(state.lords[state.human].robin_uses_remaining<=0){alertText(NAFANUA_MESSAGES.exhausted,returnTo,null,null,NAFANUA_TITLE);return;}
   state.useRobin();sceneShow(NAFANUA_ART,returnTo,NAFANUA_MESSAGES.grant,returnTo);
 }
