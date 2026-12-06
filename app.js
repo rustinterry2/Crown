@@ -3,7 +3,7 @@ import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-terms-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-icons-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-palette-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 // All campaigns share the original warm parchment UI palette.
@@ -423,14 +423,14 @@ function getPacificLandRaster(){
  }
  pacificLandAnchors=anchors;pacificLandRaster={ids,mw,mh};return pacificLandRaster;
 }
-function drawPacificLand(ctx){
+function drawPacificLand(ctx,palette=mapDisplayColors()){
  const [ox,oy,mw,mh]=PACIFIC_RECT,{ids}=getPacificLandRaster();
  const cv=document.createElement('canvas');cv.width=mw;cv.height=mh;
  const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(img.pacificParchment,0,0,mw,mh);
  const pixels=x.getImageData(0,0,mw,mh),d=pixels.data;
  for(let j=0;j<ids.length;j++){
-   const p=state.provinces[ids[j]];if(!p?.owner)continue;
-   const side=pacificSide(p.owner),rgb=side==='rival'?[184,57,54]:side==='human'?[24,73,201]:[49,111,181],k=j*4;
+   const p=state.provinces[ids[j]],rgb=p?.owner&&palette[p.owner];if(!rgb)continue;
+   const k=j*4;
    for(let c=0;c<3;c++)d[k+c]=rgb[c];d[k+3]=255;
  }
  x.putImageData(pixels,0,0);ctx.drawImage(cv,ox,oy);
@@ -569,10 +569,10 @@ function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.ma
   if(isPacificMap(mapInfo)){
     x.drawImage(img['board.png'],0,0);x.drawImage(img['board.png'],0,970,W,840,0,104,W,850);
     const [ox,oy,mw,mh]=PACIFIC_RECT;
-    // Ocean is the existing parchment; only owned territory receives a light
-    // faction tint. Keep the original territory mask and dark foreground intact.
+    // Water uses 60% of its ruler's original color over 40% textured parchment.
+    // Islands use that same ruler color at full opacity, preserving the outlines.
     const px=mapInfo.cells,pw=mapInfo.w,ph=mapInfo.h;
-    x.save();x.beginPath();x.rect(ox,oy,mw,mh);x.clip();x.globalAlpha=.48;
+    x.save();x.beginPath();x.rect(ox,oy,mw,mh);x.clip();x.globalAlpha=.60;
     for(let yy=0;yy<ph;yy++){
       let xx=0;
       while(xx<pw){const id=px[yy*pw+xx],start=xx++;while(xx<pw&&px[yy*pw+xx]===id)xx++;
@@ -580,7 +580,7 @@ function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.ma
         if(cl){x.fillStyle=color(cl);x.fillRect(start*4,yy*4,(xx-start)*4,4);}
       }
     }
-    x.restore();drawPacificLand(x);
+    x.restore();drawPacificLand(x,palette);
     for(const id of state.ids){const p=state.provinces[id];if(p.home_castle||p.secondary_castle){const [cx,cy]=pacificCastlePosition(id);drawMapCastle(x,id,cx,cy,p.home_castle);}}
   }else if(mapInfo?.type==='random'){
     x.drawImage(img['board.png'],0,0);

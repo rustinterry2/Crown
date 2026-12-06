@@ -181,8 +181,9 @@ export class CrownState{
     this.maiden_rescue_done=mechanicsOnly||difficulty==='hard';this.robin_pending=false;this.tournament_pending=false;this.tournament_held=mechanicsOnly;this.outcome=null;this.last_result='';this.last_taxes={};this.last_battle_target=0;this.hostilities=[];this.ai_goals={};this.norman_rivalry_emerged=false;
     this.colors={[this.human]:[132,172,255]};
     if(pacific){
-      others.forEach((n,i)=>this.colors[n]=[[84,125,178],[72,106,153]][i]);
-      normans.forEach((n,i)=>this.colors[n]=[[192,93,88],[175,66,73],[149,58,67]][i]);
+      // Use the original Crown ruler palette independently of geographic home IDs.
+      others.forEach((n,i)=>this.colors[n]=COLORS[SAXON.filter(id=>id!==5)[i]]);
+      normans.forEach((n,i)=>this.colors[n]=COLORS[NORMAN[i]]);
       this.convertedLords.forEach((n,i)=>this.colors[n]=[[190,80,83],[179,67,111]][i]);
     }else if(revolution){
       const blue=[[84,91,191],[33,39,140],[61,127,162]],red=[[227,157,100],[216,67,83],[126,43,51],[179,67,111]];
