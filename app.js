@@ -1,6 +1,6 @@
 import {pacificMap,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=duchy-v1';
 import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-icons-v1';
-import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-terms-v1';
+import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-terms-v2';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
 import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-palette-v1';
@@ -103,7 +103,10 @@ function displayCopy(value){if(['setup','splash','map_gallery','upload_preview']
   if((mode==='setup'&&isPacificSetup())||(mode==='upload_preview'&&isPacificMap(uploadPreview)))return pacificCopy(value);
   return (mode==='setup'&&isHistoricalUSA()||mode==='upload_preview'&&isOneidaMap(uploadPreview))?revolutionCopy(value):String(value);
  }
- let s=campaignText(value,activeIdentity);if(!state?.world||state.mechanicsOnly)return s;
+ let s=campaignText(value,activeIdentity);
+ // Use the active game as a second guard: all rendered Pacific text must use its vocabulary.
+ if(isPacific())return pacificCopy(s);
+ if(!state?.world||state.mechanicsOnly)return s;
  const name=state.world.benefactor,short=HISTORICAL_ROSTER[name].short;
  if(state.world.kind==='united-states')return revolutionCopy(s.replace(/\bPatriot lords\b/gi,'Patriots').replace(/\bLoyalist lords\b/gi,'Loyalists').replace(/\bPatriot lord\b/gi,'Patriot').replace(/\bLoyalist lord\b/gi,'Loyalist').replace(/\bSovereigns\b/g,'Patriots').replace(/\bImperialists\b/g,'Loyalists').replace(/\bMy lord\b/gi,'My leader').replace(/\bThy lord\b/gi,'Thy leader').replace(/\bRobin Hood\b/g,name).replace(/\bRobin\b/g,short));
  if(state.world.kind==='england-custom')s=s.replace(/\bRoyalist lords\b/gi,'Royalists').replace(/\bUsurper lords\b/gi,'Usurpers').replace(/\bRoyalist lord\b/gi,'Royalist').replace(/\bUsurper lord\b/gi,'Usurper').replace(/\bSovereigns\b/g,'Royalists').replace(/\bImperialists\b/g,'Usurpers');

@@ -4,7 +4,7 @@ function config(name,land,friend,foe,forest,pool=null,bounds=null){return {name,
 function normalizePool(pool,bounds){const [x0,y0,x1,y1]=bounds;return pool.map(([name,x,y,label,region])=>({name,x:(x-x0)/(x1-x0),y:(y-y0)/(y1-y0),label:label||name,region}));}
 function fantasyPool(names){return names.map((name,i)=>({name,x:((i%5)+.5)/5,y:(Math.floor(i/5)+.5)/8,label:name.length>10?name.slice(0,8)+'.':name}));}
 const configs={
-  'pacific-islands':config('Pacific Islands','the Pacific Islands','Allied','Rival','',null,null),
+  'pacific-islands':{...config('Pacific Islands','the Pacific Islands','Allied','Rival','',null,null),id:'pacific-islands'},
   "england": {
     "name": "England",
     "land": "England",
@@ -1626,7 +1626,7 @@ function campaignText(value,cfg){
  s=s.replace(/\bSaxons\b/g,f+'s').replace(/\bNormans\b/g,e+'s').replace(/\bSaxon\b/g,f).replace(/\bNorman\b/g,e);
  s=s.replace(/\bEngland\b/g,(_,offset,whole)=>offset===0||/[.!?]\s*$/.test(whole.slice(0,offset))?cfg.name:cfg.land);
  s=s.replace(/\bA (Imperialist|Eldorian|Aurelan|Alderan)\b/g,'An $1').replace(/\ba (Imperialist|Eldorian|Aurelan|Alderan)\b/g,'an $1');
- return cfg===configs['pacific-islands']?pacificCopy(s):s;
+ return cfg.id==='pacific-islands'?pacificCopy(s):s;
 }
 function minimumAssignment(cost){
  const n=cost.length,m=cost[0]?.length||0;if(!n)return [];if(n>m)throw Error('Not enough unique territory names.');
