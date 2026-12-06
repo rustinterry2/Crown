@@ -160,6 +160,8 @@ export class CrownState{
     const assignments={};
     const pacific=world?.kind==='pacific-islands';
     if(pacific){
+      this.pacific_challenge={status:'available',ally:null,last_checked_turn:-1,weapon_stolen:false,wrath_pending:false,former_territories:[]};
+      this.pacific_challenge_rng=new Rng((this.seed^0x7ea5c4d1)>>>0);
       const active=[this.human,...others,...normans];
       if(active.length!==6||new Set(active).size!==6||active.some(n=>!this.ids.includes(world.homes?.[n]))||new Set(active.map(n=>world.homes[n])).size!==6)throw Error('Invalid Pacific starting locations');
       active.forEach(n=>assignments[world.homes[n]]=n);
@@ -204,6 +206,33 @@ export class CrownState{
   event(action,lord=null,province=null,details={}){this.ledger.push({id:this.ledger.length+1,turn:this.turn,year:this.year,month:this.month,action,lord,province,...details});}
   income(l){return this.ids.filter(id=>this.provinces[id].owner===l).reduce((n,id)=>n+T[id][1],0);}
   territoryCount(l){return this.ids.filter(id=>this.provinces[id].owner===l).length;}
+  // Separate Pacific political story; do not enable the original marriage event.
+  pacificChallengeCandidates(){
+    const q=this.pacific_challenge;
+    if(this.world?.kind!=='pacific-islands'||!q||q.status!=='available'||this.outcome||this.territoryCount(this.human)<Math.ceil(this.ids.length*.30))return [];
+    return Object.keys(this.lords).filter(l=>l!==this.human&&this.lords[l].alive&&this.friendly(this.human,l)&&this.provinces[this.lords[l].home_province]?.owner===l);
+  }
+  offerPacificChallenge(){
+    const q=this.pacific_challenge;if(!q||this.outcome)return null;
+    if(q.status==='offered')return q.ally;
+    if(q.status!=='available'||this.turn<1||q.last_checked_turn===this.turn)return null;
+    q.last_checked_turn=this.turn;
+    const candidates=this.pacificChallengeCandidates();
+    if(!candidates.length||this.pacific_challenge_rng.random()>=.10)return null;
+    q.ally=this.pacific_challenge_rng.choice(candidates);q.status='offered';
+    this.event('pacific_challenge_offered',this.human,null,{ally:q.ally});return q.ally;
+  }
+  answerPacificChallenge(accept){
+    const q=this.pacific_challenge;if(!q||q.status!=='offered')return false;
+    q.status=accept?'accepted':'declined';
+    this.event(accept?'pacific_challenge_accepted':'pacific_challenge_declined',this.human,null,{ally:q.ally});return true;
+  }
+  retrievePacificWeapon(){
+    const q=this.pacific_challenge;if(!q||q.status!=='accepted')return false;
+    q.status='retrieved';q.weapon_stolen=true;q.wrath_pending=true;
+    this.robin_pending=false;this.lords[this.human].robin_uses_remaining=0;
+    this.event('pacific_weapon_retrieved',this.human,null,{ally:q.ally});return true;
+  }
   maidenCandidates(){
     if(this.mechanicsOnly)return [];
     if(this.turn<MAIDEN_MIN_TURN||this.maiden_rescue_done||this.lords[this.human].spouse)return [];
@@ -651,7 +680,9 @@ export class CrownState{
     let l=this.human,p=this.lords[l],friend=this.lords[ally];
     const republic=this.world?.kind==='united-states';
     if(republic&&!this.maidenCandidates().includes(ally))throw Error('This union is not available');
-    if(this.maiden_rescue_done||!friend?.alive||friend.faction!=='Saxon')throw Error('This rescue is not available');
+    const pacific=this.world?.kind==='pacific-islands';
+    if(pacific){const q=this.pacific_challenge;if(!q||q.status!=='retrieved'||q.ally!==ally||!friend?.alive||!this.friendly(l,ally)||this.provinces[friend.home_province]?.owner!==ally)throw Error('This union is not available');}
+    else if(this.maiden_rescue_done||!friend?.alive||friend.faction!=='Saxon')throw Error('This rescue is not available');
     const owned=this.ids.filter(id=>this.provinces[id].owner===ally),home=friend.home_province;
     // Remove all inherited forces, including garrisons and siege equipment at
     // other castles. Existing buildings and the player's own troops stay intact.
@@ -659,9 +690,10 @@ export class CrownState{
     const fort=this.provinces[home];fort.home_castle=true;fort.secondary_castle=false;fort.castle_garrison=30;fort.castle_equipment={knights:0,catapults:0};
     const goldRaid=this.world?.kind==='known-world';
     const trial=this.world?.kind==='england-custom';
-    if(!goldRaid&&!trial&&!republic){p.spouse=this.lady;p.spouse_ally=ally;}
+    if(!goldRaid&&!trial&&!republic&&!pacific){p.spouse=this.lady;p.spouse_ally=ally;}
     friend.alive=false;friend.home_army=EMPTY();friend.campaign_army=EMPTY();friend.campaign_province=home;this.maiden_rescue_done=true;
-    if(goldRaid)this.event('gold_raid_union',l,home,{ally,enemy:this.world.goldRaid?.enemy,territories:owned.length,garrison_added:30});
+    if(pacific){this.pacific_challenge.status='united';this.pacific_challenge.former_territories=[...owned];this.event('pacific_weapon_union',l,home,{ally,territories:owned.length,province_ids:[...owned],garrison_added:30});}
+    else if(goldRaid)this.event('gold_raid_union',l,home,{ally,enemy:this.world.goldRaid?.enemy,territories:owned.length,garrison_added:30});
     else if(trial)this.event('trial_union',l,home,{ally,territories:owned.length,garrison_added:30});
     else if(republic)this.event('perpetual_union',l,home,{ally,territories:owned.length,garrison_added:30});
     else this.event('maiden_union',l,home,{ally,lady:p.spouse,territories:owned.length,garrison_added:30});
