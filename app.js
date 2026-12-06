@@ -74,7 +74,12 @@ const NAFANUA_PORTRAIT='pacific_nafanua_underworld.webp';
 // Source-map coordinates, not a province: the unused ocean southeast of Hawaii.
 const NAFANUA_CENTER=[610,420];
 const NAFANUA_HALF_W=31,NAFANUA_HALF_H=38;
-const NAFANUA_MESSAGES=Object.freeze({grant:'I shall bestow upon thy warriors my divine favor. Thy enemies shall weaken before thee in thy next battle.',pending:'My blessing is already upon thee. Go forth without fear, for my power shall accompany thy warriors into battle.',exhausted:'Thrice have I granted thee my divine favor. Thy destiny now rests in thine own hands.'});
+const NAFANUA_WARNING_PARAGRAPHS=Object.freeze([
+  'I shall bestow upon thy warriors my divine favor. Thy enemies shall weaken before thee in thy next battle.',
+  "But heed my warning. Four weapons were fashioned by my hand. The fourth, Fa'amategataua, possesses a power no mortal should command.",
+  'Thou shalt never seek it.'
+]);
+const NAFANUA_MESSAGES=Object.freeze({firstGrant:NAFANUA_WARNING_PARAGRAPHS.join(' '),grant:'I shall bestow upon thy warriors my divine favor. Thy enemies shall weaken before thee in thy next battle.',pending:'My blessing is already upon thee. Go forth without fear, for my power shall accompany thy warriors into battle.',exhausted:'Thrice have I granted thee my divine favor. Thy destiny now rests in thine own hands.'});
 const isScotsMap=m=>m?.identityId==='england-custom';
 const isOneida=(game=state)=>game?.world?.kind==='united-states';
 const isOneidaMap=m=>m?.identityId==='united-states';
@@ -1843,9 +1848,10 @@ function drawRandomEvent(){
 }
 function drawNotice(){
   header(noticeTitle,status());
-  if(isPacific()&&noticeTitle===NAFANUA_TITLE&&message===NAFANUA_MESSAGES.grant){
+  if(isPacific()&&noticeTitle===NAFANUA_TITLE&&(message===NAFANUA_MESSAGES.grant||message===NAFANUA_MESSAGES.firstGrant)){
     drawNafanuaBlessingPortrait();
-    drawNoticeText(message,298,1180,1600,390);
+    if(message===NAFANUA_MESSAGES.firstGrant)boundedLines(NAFANUA_WARNING_PARAGRAPHS,295,1174,1604,420,'small',5);
+    else drawNoticeText(message,298,1180,1600,390);
   }else if(noticeIllustration&&img[noticeIllustration]){
     const im=img[noticeIllustration];
     if(isSeaPeople()&&['world_victory_message.webp','world_conquest_complete.webp','world_stronghold_fallen.webp'].includes(noticeIllustration)){
@@ -2445,7 +2451,8 @@ function drawNafanuaBlessingPortrait(){
 function visitNafanua(returnTo){
   if(state.robin_pending){alertText(NAFANUA_MESSAGES.pending,returnTo,null,null,NAFANUA_TITLE);return;}
   if(state.lords[state.human].robin_uses_remaining<=0){alertText(NAFANUA_MESSAGES.exhausted,returnTo,null,null,NAFANUA_TITLE);return;}
-  state.useRobin();sceneShow(NAFANUA_ART,returnTo,NAFANUA_MESSAGES.grant,returnTo);
+  const firstGrant=state.lords[state.human].robin_uses_remaining===3;
+  state.useRobin();sceneShow(NAFANUA_ART,returnTo,firstGrant?NAFANUA_MESSAGES.firstGrant:NAFANUA_MESSAGES.grant,returnTo);
 }
 function visitRobin(returnTo){
   if(isPacific()){visitNafanua(returnTo);return;}
