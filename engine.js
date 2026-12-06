@@ -215,7 +215,7 @@ export class CrownState{
   remainingVassals(id){let p=this.provinces[id];return p.vassals_claimed?0:p.initial_vassals;}
   leadershipValue(l){return LEADERSHIP_MULTIPLIER[this.rank(l)];}
   rank(l){return this.lords[l].leadership_tier;}
-  changeRank(l,d,details={}){let p=this.lords[l],previous=p.leadership_tier;p.leadership_tier=TIERS[clamp(TIERS.indexOf(previous)+d,0,7)];this.event('leadership_rank_changed',l,null,{previous,rank:p.leadership_tier,...details});return p.leadership_tier;}
+  changeRank(l,d,details={}){let p=this.lords[l],previous=p.leadership_tier;p.leadership_tier=TIERS[clamp(0,TIERS.indexOf(previous)+d,TIERS.length-1)];this.event('leadership_rank_changed',l,null,{previous,rank:p.leadership_tier,...details});return p.leadership_tier;}
   penalizeAllyAttack(l,ally,id){const previous=this.rank(l),rank=this.changeRank(l,-1,{reason:'ally_attack',ally,target:id});return {ally,previous,rank,province:id};}
   friendly(a,b){return Boolean(b&&a!==b&&this.lords[b]&&this.lords[a].faction===this.lords[b].faction&&!this.hostilities.includes([a,b].sort().join('|')));}
   declareWar(a,b){if(this.friendly(a,b)){this.hostilities.push([a,b].sort().join('|'));this.event('alliance_broken',a,null,{enemy:b});return true;}return false;}
