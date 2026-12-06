@@ -178,7 +178,7 @@ export class CrownState{
     // Reserve policy follows current faction, including converted Saxons.
     for(const p of Object.values(this.lords))if(p.faction==='Norman')p.home_army.soldiers+=20;
     this.norman_home_ids=(pacific?this.ids.filter(p=>assignments[p]):CASTLES).filter(p=>this.lords[assignments[p]].faction==='Norman');
-    this.maiden_rescue_done=mechanicsOnly||difficulty==='hard';this.robin_pending=false;this.tournament_pending=false;this.tournament_held=mechanicsOnly;this.outcome=null;this.last_result='';this.last_taxes={};this.last_battle_target=0;this.hostilities=[];this.ai_goals={};this.norman_rivalry_emerged=false;
+    this.maiden_rescue_done=mechanicsOnly||difficulty==='hard';this.robin_pending=false;this.tournament_pending=false;this.tournament_held=mechanicsOnly&&!pacific;this.outcome=null;this.last_result='';this.last_taxes={};this.last_battle_target=0;this.hostilities=[];this.ai_goals={};this.norman_rivalry_emerged=false;
     this.colors={[this.human]:[132,172,255]};
     if(pacific){
       // Use the original Crown ruler palette independently of geographic home IDs.
