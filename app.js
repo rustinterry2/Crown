@@ -152,6 +152,28 @@ function seaDebtCrop(im,x,y,w,h){
   return crop;
 }
 // Convert the approved map into a transparent parchment-style foreground.
+// Keep the original Pacific mask and anchors in source coordinates; stretch only
+// the displayed geography, using the inverse transform for touch selection.
+const PACIFIC_VIEW_Y=140,PACIFIC_VIEW_H=748;
+const pacificY=y=>PACIFIC_VIEW_Y+(y-PACIFIC_RECT[1])*PACIFIC_VIEW_H/PACIFIC_RECT[3];
+const pacificSourceY=y=>PACIFIC_RECT[1]+(y-PACIFIC_VIEW_Y)*PACIFIC_RECT[3]/PACIFIC_VIEW_H;
+const pacificPoint=([x,y])=>[x,pacificY(y)];
+function pacificTransform(ctx){ctx.translate(0,PACIFIC_VIEW_Y);ctx.scale(1,PACIFIC_VIEW_H/PACIFIC_RECT[3]);ctx.translate(0,-PACIFIC_RECT[1]);}
+function cleanPacificMap(im){
+  // Normalize to the original drawing rectangle. Remove only the distorted
+  // baked-in New Guinea caption, sampling the uniform island interior below it.
+  const [, ,w,h]=PACIFIC_RECT,cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
+  const sample=x.getImageData(91,284,1,1).data;
+  x.fillStyle='rgb('+sample[0]+','+sample[1]+','+sample[2]+')';
+  x.fillRect(42,260,99,20);
+  return cv;
+}
+function drawNewGuineaLabel(ctx,x,y,size=17){
+  ctx.save();ctx.font='bold '+size+'px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.lineJoin='round';ctx.strokeStyle='rgba(230,207,157,.7)';ctx.lineWidth=1.3;
+  ctx.strokeText('New Guinea',x,y);ctx.fillStyle='#4a301e';ctx.fillText('New Guinea',x,y);ctx.restore();
+}
 function pacificParchment(im){
   const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;
   const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0);
@@ -174,6 +196,7 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
   await Promise.all(all.map(async f=>{img[f]=await loadImage(f);}));
   img.pacificMap=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Pacific map failed to load'));im.src=PACIFIC_IMAGE;});
+  img.pacificMap=cleanPacificMap(img.pacificMap);
   img.pacificParchment=pacificParchment(img.pacificMap);
   // Use the original landing illustration for both the full-screen scene
   // and a close crop of the foreground warrior and his raised axe.
@@ -404,7 +427,7 @@ const PACIFIC_CANOE=(()=>{
 })();
 const PACIFIC_UNIT_COLORS={human:['#142853','#164ce0'],ally:['#263e55','#4989c2'],rival:['#552422','#c74338']};
 function pacificSide(l){return l===state.human?'human':state.lords[l]?.faction==='Norman'?'rival':'ally';}
-function pacificCastlePosition(id){return pacificLandAnchors?.[id]||mapInfo.castles[id];}
+function pacificCastlePosition(id){return pacificPoint(pacificLandAnchors?.[id]||mapInfo.castles[id]);}
 let pacificLandAnchors=null,pacificLandRaster=null;
 // Classify only the original map's land pixels; retain the original outlines, labels and routes.
 function getPacificLandRaster(){
@@ -575,7 +598,7 @@ function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.ma
     // Water uses 60% of its ruler's original color over 40% textured parchment.
     // Islands use that same ruler color at full opacity, preserving the outlines.
     const px=mapInfo.cells,pw=mapInfo.w,ph=mapInfo.h;
-    x.save();x.beginPath();x.rect(ox,oy,mw,mh);x.clip();x.globalAlpha=.60;
+    x.save();pacificTransform(x);x.beginPath();x.rect(ox,oy,mw,mh);x.clip();x.globalAlpha=.60;
     for(let yy=0;yy<ph;yy++){
       let xx=0;
       while(xx<pw){const id=px[yy*pw+xx],start=xx++;while(xx<pw&&px[yy*pw+xx]===id)xx++;
@@ -583,7 +606,8 @@ function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.ma
         if(cl){x.fillStyle=color(cl);x.fillRect(start*4,yy*4,(xx-start)*4,4);}
       }
     }
-    x.restore();drawPacificLand(x,palette);
+    x.globalAlpha=1;drawPacificLand(x,palette);x.restore();
+    drawNewGuineaLabel(x,107,pacificY(430));
     for(const id of state.ids){const p=state.provinces[id];if(p.home_castle||p.secondary_castle){const [cx,cy]=pacificCastlePosition(id);drawMapCastle(x,id,cx,cy,p.home_castle);}}
   }else if(mapInfo?.type==='random'){
     x.drawImage(img['board.png'],0,0);
@@ -671,6 +695,7 @@ function territoryOutline(id){
   const x=sheet.getContext('2d');x.fillStyle='rgba(255,211,80,.98)';
   if(mapInfo?.type==='random'){
     const {cells,w,h}=mapInfo;
+    x.save();if(isPacificMap(mapInfo))pacificTransform(x);
     for(let yy=1;yy<h-1;yy++)for(let xx=1;xx<w-1;xx++){
       const i=yy*w+xx;if(cells[i]!==id)continue;const px=xx*4,py=yy*4;
       if(cells[i-1]!==id)x.fillRect(px,py,4,4);
@@ -678,6 +703,7 @@ function territoryOutline(id){
       if(cells[i-w]!==id)x.fillRect(px,py,4,3);
       if(cells[i+w]!==id)x.fillRect(px,py+2,4,3);
     }
+    x.restore();
   }else{
     const maskAt=(px,py)=>{if(px<0||py<0||px>=W||py>=H)return 0;
       return englandSelectionMask[py*W+px];};
@@ -832,8 +858,9 @@ function renderMap(){
   for(const [l,p] of Object.entries(state.lords)){
     if(!(visualAlive?.[l]??p.alive))continue;
     const id=visualHorsePos?.[l]??p.campaign_province;
-    const pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];
+    let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];
     if(!pt)continue;
+    if(isPacificMap(mapInfo))pt=pacificPoint(pt);
     if(!byTerritory.has(id))byTerritory.set(id,[]);
     byTerritory.get(id).push({l,pt});
   }
@@ -1044,7 +1071,7 @@ function renderUploadPreview(){
  if(uploadPreview){
   const m=uploadPreview,palette=['#b49b6b','#c9b47b','#aeb382','#c3a27b','#b9bc8e','#d3bc91'];
   // A neutral preview of the actual territory grid; faction colors are assigned in game.
-  if(isPacificMap(m)){const im=img.pacificParchment,s=Math.min(712/im.width,790/im.height);c.drawImage(im,(W-im.width*s)/2,300+(740-im.height*s)/2,im.width*s,im.height*s);}else{
+  if(isPacificMap(m)){const im=img.pacificParchment,s=Math.min(712/im.width,740/PACIFIC_VIEW_H),dw=im.width*s,dh=PACIFIC_VIEW_H*s,dx=(W-dw)/2,dy=300+(740-dh)/2;c.drawImage(im,dx,dy,dw,dh);drawNewGuineaLabel(c,dx+(107-PACIFIC_RECT[0])*s,dy+(pacificY(430)-PACIFIC_VIEW_Y)*s,17*s);}else{
   c.save();c.translate(0,100);for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){
    const i=y*m.w+x,id=m.cells[i];if(!id)continue;
    const edge=m.cells[i-1]!==id||m.cells[i+1]!==id||m.cells[i-m.w]!==id||m.cells[i+m.w]!==id;
@@ -1963,7 +1990,7 @@ function secondGuideTap(key){
  // Confirm finishes the tutorial; any unrelated button dismisses it for this turn.
  guide='off';
 }
-function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle=uiColor('#5e3513');c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
+function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=isPacificMap(mapInfo)?pacificPoint(pt):pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle=uiColor('#5e3513');c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
 function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(scene==='oneida_audience'&&isOneida())drawOneidaAudience();else if(scene==='scots_audience'&&isScots())drawScotsAudience();else if(scene==='sea_people_audience'&&isSeaPeople())drawSeaPeopleAudience();else if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null,title='A Royal Message'){noticeTitle=title;message=s;backMode=back;noticePortrait=isPacific()?(state.lords[face]?face:null):options.map==='england'&&face==='Robin Hood'?null:face;noticeIllustration=isPacific()?null:campaignArt(illustration);mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=campaignArt(file);sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
@@ -2203,7 +2230,7 @@ function nextAiStep(){
 function resumeAi(){mode='ai_phase';render();setTimeout(nextAiStep,260);}
 function afterHomeIntro(){let e=pendingHomeAttack;if(isOneida()){alertText(`${SHORT[e.attacker]} has reached ${T[e.target][0]}. Your headquarters is under attack! Defend the fort against the invader.`,'__home_flash__',e.attacker);return;}alertText(`${SHORT[e.attacker]} has reached ${T[e.target][0]}. Thy Stronghold is under attack! Man the walls and beat back the invader.`,'__home_flash__',e.attacker);}
 function afterHomeFlash(){mode='ai_phase';render();showFlash(pendingHomeAttack.target,()=>{if(pendingHomeAttack.won)alertText(isOneida()?'Your soldiers have held the headquarters. The invading forces have been repelled.':'Thy men have held the Stronghold. The invader is thrown back from thy gates.','__home_resume__');else alertText(isOneida()?'Your headquarters has fallen. With its loss, your cause of independence is ended.':isSeaPeople()?'Thy Stronghold has fallen. With its loss, thy cause in the Known World is ended.':'Thy Stronghold has fallen. With its loss, thy cause in England is ended.','__home_defeat__',null,isOneida()?'rev_defeat.webp':'stronghold_fallen_message.png');});}
-function provinceAt(x,y){if(y<120||y>950||x<15||x>838)return 0;if(mapInfo?.type==='random'){let lx=Math.floor(x/4),ly=Math.floor(y/4);return mapInfo.cells[ly*mapInfo.w+lx]||0;}return englandSelectionMask?.[Math.floor(y)*W+Math.floor(x)]||0;}
+function provinceAt(x,y){if(y<120||y>950||x<15||x>838)return 0;if(mapInfo?.type==='random'){let lx=Math.floor(x/4),ly=Math.floor((isPacificMap(mapInfo)?pacificSourceY(y):y)/4);if(lx<0||lx>=mapInfo.w||ly<0||ly>=mapInfo.h)return 0;return mapInfo.cells[ly*mapInfo.w+lx]||0;}return englandSelectionMask?.[Math.floor(y)*W+Math.floor(x)]||0;}
 function isSherwood(x,y){
   if(isPacific())return false;
   const [fx,fy]=sherwoodCenter();
