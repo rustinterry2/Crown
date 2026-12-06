@@ -2392,7 +2392,7 @@ function visitOneida(returnTo){
 }
 function drawNafanuaAudience(){
   c.fillStyle='#000';c.fillRect(0,0,W,H);
-  profileFit('Nafanua’s Realm',426,150,'name',710,'#bdbdbd');
+  profileFit("Nafanua's Realm",426,150,'name',710,'#bdbdbd');
   const im=img[NAFANUA_PORTRAIT],scale=Math.min(700/im.width,1170/im.height);
   const w=im.width*scale,h=im.height*scale,x=(W-w)/2,y=270+(1170-h)/2;
   c.save();c.imageSmoothingEnabled=true;c.drawImage(im,x,y,w,h);c.restore();
