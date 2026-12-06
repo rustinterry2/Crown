@@ -1,6 +1,6 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v93-pacific-luau-cinematic';
+const CACHE=PREFIX+'v94-pacific-luau-hd';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
