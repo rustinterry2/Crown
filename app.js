@@ -3,7 +3,7 @@ import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-terms-v2';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-palette-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-home-return-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 // All campaigns share the original warm parchment UI palette.
@@ -1530,7 +1530,7 @@ function drawTransfer(){
 }
 function drawMove(){
   const p=state.lords[state.human];
-  header('Move Army','Tap a bordering province above');
+  header('Move Army','Tap a bordering province or thy Stronghold');
   profileFit('From: '+T[p.campaign_province][0],426,1184,'name',710);
   // Reserve a line for the local garrison; keep the instructions and
   // controls stationary when the army marches on or off a fortification.
@@ -2152,7 +2152,9 @@ function startCampaign(){arnoldOldColor=null;arnoldFlash=null;atlanticReveal=nul
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}
 function finishTurn(msg,defer=false){
-  if(Object.hasOwn(SECOND_GUIDE_TARGETS,guide))guide='off';
+  // Opening tutorials must never leak into later months. Contextual recovery
+  // hints can survive a recruitment turn so the next step remains available.
+  if(!isCorrectiveGuide()){guide='off';guideTarget=0;}
   state.checkEnd();
   summary=[SHORT[state.human]+': '+msg];
   reportTurn=state.turn;reportMonth=MONTH[state.month-1]+' '+yearLabel(state.year);
@@ -2476,7 +2478,7 @@ function handleClick(x,y){if(arnoldFlash||atlanticReveal||vikingFlash)return;if(
   if(mode==='battle'){
     const from=state.lords[state.human].campaign_province;
     if(id===from){action('back');render();return;}
-    if(id===pendingTarget||!state.neighbors[from]?.includes(id))return;
+    if(id===pendingTarget||(!state.neighbors[from]?.includes(id)&&!(id===state.lords[state.human].home_province&&state.provinces[id]?.owner===state.human)))return;
     action('back');
   }
   // An Allied Province is also a pending decision. Keep the same target on
@@ -2510,6 +2512,9 @@ function handleClick(x,y){if(arnoldFlash||atlanticReveal||vikingFlash)return;if(
 function action(k){
   if(arnoldFlash||atlanticReveal||vikingFlash)return;
   secondGuideTap(k);
+  // Dismiss the first-turn arrow if the player chooses an unrelated action,
+  // just as the second-turn recruitment tutorial is dismissed on deviation.
+  if(state?.turn===0&&!isCorrectiveGuide()&&['conquest','transfer','plus','confirm','move','province'].includes(guide)&&['orders','conquest','transfer','move','army'].includes(mode)&&['army','read','history','accounts','end','back'].includes(k)){guide='off';guideTarget=0;}
   if(mode==='profile'){if(k==='profile_back'){mode=profileReturnMode;profileLord=null;profileReturnMode=null;}return;}
   if(k.startsWith('profile:')&&state&&mode!=='setup'&&mode!=='ai_phase'){const lord=k.slice(8);if(characterDetails(state,lord)){profileLord=lord;profileReturnMode=mode;mode='profile';}return;}
   if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;galleryScroll=0;mode='map_gallery';}else if(k==='setup_map:random'){options.randomSize=options.map==='random'?(options.randomSize+1)%MAP_SIZES.length:0;options.map='random';if(HISTORICAL_ROSTER[options.character])options.character=null;}else if(k.startsWith('setup_map:')){options.map=k.split(':')[1];if(HISTORICAL_ROSTER[options.character])options.character=null;}else if(k==='setup_begin')startCampaign();return;}
