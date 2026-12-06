@@ -72,7 +72,7 @@ const NAFANUA_PORTRAIT='pacific_nafanua_underworld.webp';
 // Source-map coordinates, not a province: the unused ocean southeast of Hawaii.
 const NAFANUA_CENTER=[610,420];
 const NAFANUA_HALF_W=31,NAFANUA_HALF_H=38;
-const NAFANUA_MESSAGES=Object.freeze({grant:'Thy courage has summoned me. I shall bestow upon thy warriors my divine favor. Thy enemies shall weaken before thee in thy next battle.',pending:'My blessing is already upon thee. Go forth without fear, for my power shall accompany thy warriors into battle.',exhausted:'Thrice have I granted thee my divine favor. Thy destiny now rests in thine own hands.'});
+const NAFANUA_MESSAGES=Object.freeze({grant:'I shall bestow upon thy warriors my divine favor. Thy enemies shall weaken before thee in thy next battle.',pending:'My blessing is already upon thee. Go forth without fear, for my power shall accompany thy warriors into battle.',exhausted:'Thrice have I granted thee my divine favor. Thy destiny now rests in thine own hands.'});
 const isScotsMap=m=>m?.identityId==='england-custom';
 const isOneida=(game=state)=>game?.world?.kind==='united-states';
 const isOneidaMap=m=>m?.identityId==='united-states';
@@ -2396,6 +2396,7 @@ function drawNafanuaAudience(){
   const im=img[NAFANUA_PORTRAIT],scale=Math.min(700/im.width,1170/im.height);
   const w=im.width*scale,h=im.height*scale,x=(W-w)/2,y=270+(1170-h)/2;
   c.save();c.imageSmoothingEnabled=true;c.drawImage(im,x,y,w,h);c.restore();
+  boundedLine('Thy courage has summoned me.',W/2,y+h+24,'body',750,80,'#ffffff');
   button('nafanua_continue','Continue',[165,1560,687,1650],'body',false,true);
 }
 // Use the same original artwork for a tight face-and-crown crop.
