@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v95-pacific-nafanua-oath';
+const CACHE=PREFIX+'v96-pacific-nafanua-oath';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=shared-parchment-v1",
-  "app.js?v=pacific-nafanua-oath-v1",
+  "app.js?v=pacific-nafanua-oath-v2",
   "pacific-map.js?v=duchy-v1",
   "campaign-identity.js?v=pacific-terms-v2",
   "world-roster.js?v=pacific-icons-v1",

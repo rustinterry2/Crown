@@ -76,7 +76,7 @@ const NAFANUA_CENTER=[610,420];
 const NAFANUA_HALF_W=31,NAFANUA_HALF_H=38;
 const NAFANUA_WARNING_PARAGRAPHS=Object.freeze([
   'I shall bestow upon thy warriors my divine favor. Thy enemies shall weaken before thee in thy next battle.',
-  "But heed my warning. Four weapons were fashioned by my hand. The fourth, Fa'amategataua, possesses a power no mortal should command.",
+  "But heed my warning. The weapon, Fa'amategataua, fashioned by my own hand, possesses a power no mortal should command.",
   'Thou shalt never seek it.'
 ]);
 const NAFANUA_MESSAGES=Object.freeze({firstGrant:NAFANUA_WARNING_PARAGRAPHS.join(' '),grant:'I shall bestow upon thy warriors my divine favor. Thy enemies shall weaken before thee in thy next battle.',pending:'My blessing is already upon thee. Go forth without fear, for my power shall accompany thy warriors into battle.',exhausted:'Thrice have I granted thee my divine favor. Thy destiny now rests in thine own hands.'});
