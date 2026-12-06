@@ -1604,6 +1604,20 @@ const configs={
   }
 };
 function campaignConfig(id){return configs[id]||configs.random;}
+// Pacific display vocabulary only; engine and storage keep their original keys.
+export function pacificCopy(value){
+ const words={troop:'warrior',troops:'warriors',soldier:'fighter',soldiers:'fighters',knight:'elite warrior',knights:'elite warriors',catapult:'war canoe',catapults:'war canoes',army:'warband',armies:'warbands',stronghold:'chiefdom',strongholds:'chiefdoms',castle:'fort',castles:'forts',garrison:'defenders',garrisons:'defenders',garrisoned:'stationed',garrisoning:'stationing'};
+ const keepCase=(m,v)=>m===m.toUpperCase()?v.toUpperCase():m[0]===m[0].toUpperCase()?v[0].toUpperCase()+v.slice(1):v;
+ return String(value)
+  .replace(/\b(?:a\s+)?(\d+)[ -]soldiers?\s+garrison\b/gi,(m,n)=>n+' '+(n==='1'?'defender':'defenders'))
+  .replace(/\b(troops?|soldiers?|knights?|catapults?|army|armies|strongholds?|castles?|garrison(?:s|ed|ing)?)\b/gi,m=>keepCase(m,words[m.toLowerCase()]))
+  .replace(/\ban (warband|fighter|war canoe|chiefdom|fort)\b/gi,(m,n)=>(m[0]==='A'?'A':'a')+' '+n)
+  .replace(/\ba (elite warrior)\b/gi,(m,n)=>(m[0]==='A'?'An':'an')+' '+n)
+  .replace(/\b1 (fighters|elite warriors|war canoes|warriors|defenders)\b/gi,(m,n)=>'1 '+n.slice(0,-1));
+}
+export function pacificSummary(army){
+ return [[army.soldiers,'fighter'],[army.knights,'elite warrior'],[army.catapults,'war canoe']].map(([n,label])=>n+' '+label+(n===1?'':'s')).join(' / ');
+}
 function campaignText(value,cfg){
  let s=String(value);
  if(cfg===configs.england)return s;
@@ -1611,7 +1625,8 @@ function campaignText(value,cfg){
  s=s.replace(/\bSherwood Forest\b/g,forest).replace(/\bSherwood\b/g,forest.replace(/ Forest$/,''));
  s=s.replace(/\bSaxons\b/g,f+'s').replace(/\bNormans\b/g,e+'s').replace(/\bSaxon\b/g,f).replace(/\bNorman\b/g,e);
  s=s.replace(/\bEngland\b/g,(_,offset,whole)=>offset===0||/[.!?]\s*$/.test(whole.slice(0,offset))?cfg.name:cfg.land);
- return s.replace(/\bA (Imperialist|Eldorian|Aurelan|Alderan)\b/g,'An $1').replace(/\ba (Imperialist|Eldorian|Aurelan|Alderan)\b/g,'an $1');
+ s=s.replace(/\bA (Imperialist|Eldorian|Aurelan|Alderan)\b/g,'An $1').replace(/\ba (Imperialist|Eldorian|Aurelan|Alderan)\b/g,'an $1');
+ return cfg===configs['pacific-islands']?pacificCopy(s):s;
 }
 function minimumAssignment(cost){
  const n=cost.length,m=cost[0]?.length||0;if(!n)return [];if(n>m)throw Error('Not enough unique territory names.');

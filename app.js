@@ -1,6 +1,6 @@
 import {pacificMap,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=duchy-v1';
 import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-icons-v1';
-import {campaignConfig,campaignText,territoryNames,minimumAssignment} from './campaign-identity.js?v=pacific-duchy-v1';
+import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-terms-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
 import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-icons-v1';
@@ -68,7 +68,7 @@ const isPacific=()=>Boolean(state?.mechanicsOnly);
 const isScotsMap=m=>m?.identityId==='england-custom';
 const isOneida=(game=state)=>game?.world?.kind==='united-states';
 const isOneidaMap=m=>m?.identityId==='united-states';
-const SUMMARY=army=>isOneida()?`${army.soldiers} S / ${army.knights} C / ${army.catapults} A`:engineSummary(army);
+const SUMMARY=army=>isPacific()?pacificSummary(army):isOneida()?`${army.soldiers} S / ${army.knights} C / ${army.catapults} A`:engineSummary(army);
 function rescueArt(l){return state?.world?HISTORICAL_ROSTER[l]?.asset:LADIES[l]?.asset;}
 function rescueScene(l){const asset=rescueArt(l);if(!img[asset])img[asset]=portraitPath(l);return asset;}
 const originalTerritoryNames=Object.fromEntries(Object.entries(T).map(([id,row])=>[id,row[0]]));
@@ -100,6 +100,7 @@ function revolutionCopy(value){
  return s;
 }
 function displayCopy(value){if(['setup','splash','map_gallery','upload_preview'].includes(mode)){
+  if((mode==='setup'&&isPacificSetup())||(mode==='upload_preview'&&isPacificMap(uploadPreview)))return pacificCopy(value);
   return (mode==='setup'&&isHistoricalUSA()||mode==='upload_preview'&&isOneidaMap(uploadPreview))?revolutionCopy(value):String(value);
  }
  let s=campaignText(value,activeIdentity);if(!state?.world||state.mechanicsOnly)return s;
@@ -1420,7 +1421,7 @@ function validCastleSite(game,id){
 }
 function hasCastleSite(game){return game.ids.some(id=>validCastleSite(game,id));}
 function canConfirmPurchase(){const cost=costOf();return cost>0&&cost<=state.lords[state.human].treasury&&(!wantCastle||hasCastleSite(state));}
-function drawArmy(){let p=state.lords[state.human];header('Build Army',`Treasury: ${p.treasury} gold  /  Income: ${state.income(state.human)}`);[['soldiers','Soldiers',1],['knights','Knights',8],['catapults','Catapults',15],['castle','Castle',20]].forEach(([u,label,cost],i)=>{let y=1164+i*76;text(`${label}  ${cost} g`,123,y+6,'body',INK);text(u==='castle'?+(wantCastle):quantity[u],550,y+7,'body',INK,'right');button('minus:'+u,'-',[577,y,638,y+68],'body',false,false,u==='castle'?wantCastle:quantity[u]>0);button('plus:'+u,'+',[662,y,724,y+68],'body',false,false,p.treasury-costOf()>=cost&&(u!=='castle'||(!wantCastle&&hasCastleSite(state))));});text('Field troops: '+SUMMARY(p.campaign_army),426,1460,'small',INK,'center');text('Stronghold: '+SUMMARY(p.home_army),426,1504,'small',INK,'center');let cost=costOf();text(`Total: ${cost}   Remaining: ${Math.max(0,p.treasury-cost)}`,426,1548,'small',INK,'center');button('buy','Confirm Purchase',[165,1604,687,1686],'body',false,false,canConfirmPurchase());button('back','Back',[165,1694,687,1776]);}
+function drawArmy(){let p=state.lords[state.human];header('Build Army',`Treasury: ${p.treasury} gold  /  Income: ${state.income(state.human)}`);[['soldiers','Soldiers',1],['knights','Knights',8],['catapults','Catapults',15],['castle','Castle',20]].forEach(([u,label,cost],i)=>{let y=1164+i*76;if(isPacific())boundedLine(`${label}  ${cost} g`,123,y+6,'body',374,60,INK,'left');else text(`${label}  ${cost} g`,123,y+6,'body',INK);text(u==='castle'?+(wantCastle):quantity[u],550,y+7,'body',INK,'right');button('minus:'+u,'-',[577,y,638,y+68],'body',false,false,u==='castle'?wantCastle:quantity[u]>0);button('plus:'+u,'+',[662,y,724,y+68],'body',false,false,p.treasury-costOf()>=cost&&(u!=='castle'||(!wantCastle&&hasCastleSite(state))));});if(isPacific())boundedLine('Field troops: '+SUMMARY(p.campaign_army),426,1460,'small',700,42,INK);else text('Field troops: '+SUMMARY(p.campaign_army),426,1460,'small',INK,'center');if(isPacific())boundedLine('Stronghold: '+SUMMARY(p.home_army),426,1504,'small',700,42,INK);else text('Stronghold: '+SUMMARY(p.home_army),426,1504,'small',INK,'center');let cost=costOf();text(`Total: ${cost}   Remaining: ${Math.max(0,p.treasury-cost)}`,426,1548,'small',INK,'center');button('buy','Confirm Purchase',[165,1604,687,1686],'body',false,false,canConfirmPurchase());button('back','Back',[165,1694,687,1776]);}
 function drawCastlePick(){
   if(isPacific()){header('Place Thy Castle','Tap owned territory without fortifications');profileFit(selectedCastle?T[selectedCastle][0]:'None selected',426,1220,'name',710);boundedLines(['Castle cost: 20 gold','Includes a 10 soldier garrison','This purchase ends your turn'],426,1300,1550,680,'small',8);button('build_confirm','Confirm Purchase',[165,1598,687,1680],'body',false,false,canConfirmPurchase()&&validCastleSite(state,selectedCastle));button('back','Cancel',[165,1688,687,1770]);return;}
   if(isScots()||isSeaPeople()){
@@ -1488,7 +1489,7 @@ function drawTransfer(){
   text('Field',654,1182,'small',LIGHT,'center');
   U.forEach((u,i)=>{
     const y=1250+i*120,[castle,field]=transferAmounts(r,p.campaign_army,transferDraft,u);
-    text(u[0].toUpperCase()+u.slice(1),85,y,'small');
+    if(isPacific())boundedLine(u[0].toUpperCase()+u.slice(1),85,y,'small',212,58,INK,'left');else text(u[0].toUpperCase()+u.slice(1),85,y,'small');
     text(castle,345,y,'small',INK,'center');
     transferArrow('transfer_left:'+u,[437,y-11,509,y+61],-1,field>0);
     transferArrow('transfer_right:'+u,[513,y-11,585,y+61],1,castle>0);
@@ -1505,8 +1506,8 @@ function drawMove(){
   // controls stationary when the army marches on or off a fortification.
   const reserve=state.castleReserve(state.human);
   const fort=state.provinces[p.campaign_province].home_castle?'Stronghold':'Castle';
-  text('Field army: '+SUMMARY(p.campaign_army),426,1256,'small',LIGHT,'center');
-  if(reserve)text(fort+': '+SUMMARY(reserve),426,1310,'small',LIGHT,'center');
+  if(isPacific())boundedLine('Field army: '+SUMMARY(p.campaign_army),426,1256,'small',700,50,LIGHT);else text('Field army: '+SUMMARY(p.campaign_army),426,1256,'small',LIGHT,'center');
+  if(reserve){if(isPacific())boundedLine(fort+': '+SUMMARY(reserve),426,1310,'small',700,50,LIGHT);else text(fort+': '+SUMMARY(reserve),426,1310,'small',LIGHT,'center');}
   ['Neutral or enemy attack ends the turn','Friendly travel is free',...(isPacific()?[]:[isOneida()?'Tap the longhouse to request aid.':isScots()?'Tap the Scottish fort to request aid.':isSeaPeople()?'Tap the sailboat to request aid.':'Tap the forest to request aid.',aidStatus()])].forEach((line,i)=>boundedLine(line,426,1365+i*40,'small',700,38,i===3&&state.robin_pending?INK:LIGHT));
   // Keep the same slot at every location; disabled controls are not hit targets.
   button('transfer','Transfer Troops',[165,1538,687,1620],'body',false,false,state.transferHere(state.human));
@@ -1661,7 +1662,7 @@ function drawHistory(){
   if(historyScroll+1<pages.length)button('history_older','Older',[597,1552,767,1622],'small');
   button('accounts','Royal Accounts',[90,1640,500,1722],'small');button('back','Back',[530,1640,762,1722]);
 }
-function drawAccounts(){let p=state.lords[state.human];header('Royal Accounts',status());let rows=[['Provinces',`${state.territoryCount(state.human)} of ${state.ids.length}`],['Treasury',`${p.treasury} gold`],['Gold earned',p.gold_earned_total],['Gold spent',p.gold_spent_total],['Monthly income',state.income(state.human)],['Vassals recruited',p.vassals_recruited_total],['Troops lost',p.troops_lost_total],['Castles built',state.ids.filter(id=>state.provinces[id].owner===state.human&&state.provinces[id].secondary_castle).length],['Leadership',state.rank(state.human)]];rows.forEach(([k,v],i)=>{text(k,132,1177+i*43,'small',LIGHT);text(v,705,1177+i*43,'small',INK,'right');});text('Stronghold '+SUMMARY(p.home_army),426,1574,'small',INK,'center');text('Field '+SUMMARY(p.campaign_army),426,1626,'small',INK,'center');button('back_history','Back to Chronicle',[165,1686,687,1768]);}
+function drawAccounts(){let p=state.lords[state.human];header('Royal Accounts',status());let rows=[['Provinces',`${state.territoryCount(state.human)} of ${state.ids.length}`],['Treasury',`${p.treasury} gold`],['Gold earned',p.gold_earned_total],['Gold spent',p.gold_spent_total],['Monthly income',state.income(state.human)],['Vassals recruited',p.vassals_recruited_total],['Troops lost',p.troops_lost_total],['Castles built',state.ids.filter(id=>state.provinces[id].owner===state.human&&state.provinces[id].secondary_castle).length],['Leadership',state.rank(state.human)]];rows.forEach(([k,v],i)=>{text(k,132,1177+i*43,'small',LIGHT);text(v,705,1177+i*43,'small',INK,'right');});if(isPacific())boundedLine('Stronghold '+SUMMARY(p.home_army),426,1574,'small',700,50,INK);else text('Stronghold '+SUMMARY(p.home_army),426,1574,'small',INK,'center');if(isPacific())boundedLine('Field '+SUMMARY(p.campaign_army),426,1626,'small',700,50,INK);else text('Field '+SUMMARY(p.campaign_army),426,1626,'small',INK,'center');button('back_history','Back to Chronicle',[165,1686,687,1768]);}
 // Fit the entire royal message into a reserved area above Continue.
 // Prefer normal-sized type, then compact type, then proportional scaling.
 // Never truncate dialogue, including notices displayed beside a portrait.
