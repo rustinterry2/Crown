@@ -68,6 +68,7 @@ const isPacific=()=>Boolean(state?.mechanicsOnly);
 const NAFANUA_TITLE="Nafanua's Blessing";
 const NAFANUA_ART='nafanua_audience';
 const NAFANUA_CLUB='pacific_nafanua_club.webp';
+const NAFANUA_PORTRAIT='pacific_nafanua_underworld.webp';
 // Source-map coordinates, not a province: the unused ocean southeast of Hawaii.
 const NAFANUA_CENTER=[610,420];
 const NAFANUA_HALF_W=31,NAFANUA_HALF_H=38;
@@ -197,7 +198,7 @@ function pacificParchment(im){
 }
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
   all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_invitation.webp','longbow_gathering.webp','longbow_aim.webp','longbow_bullseye.webp','sea_debt_arrival.webp','sea_debt_damage.webp','sea_debt_repair.webp','sea_debt_farewell.webp');
-  all.push(...Object.values(CUSTOM_ENGLAND_ART),...KNOWN_WORLD_ART_FILES,NAFANUA_CLUB);
+  all.push(...Object.values(CUSTOM_ENGLAND_ART),...KNOWN_WORLD_ART_FILES,NAFANUA_CLUB,NAFANUA_PORTRAIT);
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
@@ -1832,7 +1833,10 @@ function drawRandomEvent(){
 }
 function drawNotice(){
   header(noticeTitle,status());
-  if(noticeIllustration&&img[noticeIllustration]){
+  if(isPacific()&&noticeTitle===NAFANUA_TITLE&&message===NAFANUA_MESSAGES.grant){
+    drawNafanuaBlessingPortrait();
+    drawNoticeText(message,298,1180,1600,390);
+  }else if(noticeIllustration&&img[noticeIllustration]){
     const im=img[noticeIllustration];
     if(isSeaPeople()&&['world_victory_message.webp','world_conquest_complete.webp','world_stronghold_fallen.webp'].includes(noticeIllustration)){
       drawWorldTopNotice(message,im);
@@ -2389,11 +2393,19 @@ function visitOneida(returnTo){
 function drawNafanuaAudience(){
   c.drawImage(img['board.png'],0,0);
   profileFit('The Sacred Realm',426,150,'name',710);
-  c.fillStyle='#e4bb81';c.fillRect(76,270,700,1170);
-  c.strokeStyle='#61391f';c.lineWidth=6;c.strokeRect(76,270,700,1170);
-  profileFit('Artwork Placeholder',426,382,'name',630);
-  boundedLines(['Nafanua, the Samoan goddess of war, holding her Ta Fesilafai.','Dark otherworldly realm with mist, volcanic rock and a faint supernatural glow.','Heroic cel-shaded graphic novel illustration.'],426,490,1250,610,'body',18);
+  const im=img[NAFANUA_PORTRAIT],scale=Math.min(700/im.width,1170/im.height);
+  const w=im.width*scale,h=im.height*scale,x=(W-w)/2,y=270+(1170-h)/2;
+  c.strokeStyle='#61391f';c.lineWidth=6;c.strokeRect(x-4,y-4,w+8,h+8);
+  c.save();c.imageSmoothingEnabled=true;c.drawImage(im,x,y,w,h);c.restore();
   button('nafanua_continue','Continue',[165,1560,687,1650]);
+}
+// Use the same original artwork for a tight face-and-crown crop.
+function drawNafanuaBlessingPortrait(){
+  const im=img[NAFANUA_PORTRAIT],x=520,y=1238,w=230,h=300;
+  c.strokeStyle='#61391f';c.lineWidth=5;c.strokeRect(x-3,y-3,w+6,h+6);
+  c.save();c.imageSmoothingEnabled=true;
+  c.drawImage(im,im.width*290/1024,im.height*125/1536,im.width*460/1024,im.height*600/1536,x,y,w,h);
+  c.restore();
 }
 function visitNafanua(returnTo){
   if(state.robin_pending){sceneShow(NAFANUA_ART,returnTo,NAFANUA_MESSAGES.pending,returnTo);return;}
