@@ -1293,7 +1293,8 @@ function renderSetup(){
     if(isPacificSetup()){c.drawImage(im,...pacificSetupCrop(l,im,w,h),x,y,w,h);}else if(originalSaxonPortrait(l))drawAmigaPortrait(im,x,y,w,h);else c.drawImage(im,x,y,w,h);c.lineWidth=active?6:4;
     c.strokeStyle=active?'#ffe088':'#4d2714';c.strokeRect(x,y,w,h);
     buttons.push({key:'setup_lord:'+l,rect:[x-8,y-8,x+w+8,489]});
-    if(world)profileFit(HISTORICAL_ROSTER[l].short,x+w/2,389,'small',w+8);else text(SHORT[l],x+w/2,389,'small',INK,'center');
+    if(isPacificSetup())boundedLine(PACIFIC_ROSTER[l].short,x+w/2,387,'small',w+14,36,INK);
+    else if(world)profileFit(HISTORICAL_ROSTER[l].short,x+w/2,389,'small',w+8);else text(SHORT[l],x+w/2,389,'small',INK,'center');
     if(isPacificSetup()){
       boundedLine(PACIFIC_ROSTER[l].origin,x+w/2,425,'small',w+14,29,INK);
       boundedLine(PACIFIC_ROSTER[l].rank,x+w/2,458,'small',w+14,32,LIGHT);
