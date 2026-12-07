@@ -305,7 +305,10 @@ export class CrownState{
   casualties(l,kind,loss){let p=this.lords[l],stack=p[kind+'_army'];for(let u of U){let n=loss[u]||0;stack[u]=Math.max(0,stack[u]-n);}p.troops_lost_total+=COUNT(loss);this.event('casualties',l,null,{kind,loss});}
   pacificWrathDue(){
     const q=this.pacific_challenge,hero=this.lords[this.human];
-    return Boolean(this.world?.kind==='pacific-islands'&&q?.wrath_pending&&q.status==='united'&&hero.alive&&this.provinces[hero.home_province].owner===this.human&&(this.territoryCount(this.human)>=Math.ceil(this.ids.length*.8)||!Object.values(this.lords).some(l=>l.alive&&l.faction==='Norman')));
+    if(this.world?.kind!=='pacific-islands'||!q?.wrath_pending||q.status!=='united'||!hero.alive||this.provinces[hero.home_province].owner!==this.human)return false;
+    // Only presently owned territories count toward the 80% threshold.
+    const claimed=this.ids.filter(id=>this.provinces[id].owner!=null).length;
+    return (claimed>0&&5*this.territoryCount(this.human)>=4*claimed)||!Object.values(this.lords).some(l=>l.alive&&l.faction==='Norman');
   }
   pacificWrathPlan(){
     if(!this.pacificWrathDue())return null;
