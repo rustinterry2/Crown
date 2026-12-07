@@ -287,12 +287,57 @@ export class CrownState{
     if(castle)df*=Math.max(1.10,1.85-.16*army.catapults);if(l===this.human&&this.robin_pending)df*=.74;return odds(this.strength(army,l,t),Math.max(df,castle?4:.01));
   }
   casualties(l,kind,loss){let p=this.lords[l],stack=p[kind+'_army'];for(let u of U){let n=loss[u]||0;stack[u]=Math.max(0,stack[u]-n);}p.troops_lost_total+=COUNT(loss);this.event('casualties',l,null,{kind,loss});}
+  pacificWrathDue(){
+    const q=this.pacific_challenge,hero=this.lords[this.human];
+    return Boolean(this.world?.kind==='pacific-islands'&&q?.wrath_pending&&q.status==='united'&&hero.alive&&this.provinces[hero.home_province].owner===this.human&&(this.territoryCount(this.human)>=Math.ceil(this.ids.length*.8)||!Object.values(this.lords).some(l=>l.alive&&l.faction==='Norman')));
+  }
+  pacificWrathPlan(){
+    if(!this.pacificWrathDue())return null;
+    const q=this.pacific_challenge,hero=this.lords[this.human],home=this.lords[q.ally].home_province;
+    const owned=this.ids.filter(id=>this.provinces[id].owner===this.human&&id!==hero.home_province);
+    const count=Math.min(owned.length,Math.floor(this.territoryCount(this.human)/2));
+    const former=owned.filter(id=>id!==home&&q.former_territories.includes(id));
+    const rest=owned.filter(id=>id!==home&&!q.former_territories.includes(id));
+    const lost=[...(owned.includes(home)?[home]:[]),...former,...this.pacific_challenge_rng.shuffle(rest)].slice(0,count);
+    return {ally:q.ally,home,lost};
+  }
+  reclaimPacificWeapon(){
+    const q=this.pacific_challenge;if(!this.pacificWrathDue()||q.weapon_reclaimed)return false;
+    q.weapon_reclaimed=true;this.event('pacific_weapon_reclaimed',this.human);return true;
+  }
+  resolvePacificWrath(plan){
+    if(!this.pacificWrathDue()||!this.pacific_challenge.weapon_reclaimed||!plan)return null;
+    const q=this.pacific_challenge,l=this.human,hero=this.lords[l],ally=q.ally,friend=this.lords[ally],home=friend.home_province;
+    if(plan.ally!==ally||plan.home!==home||plan.lost.some(id=>id===hero.home_province||this.provinces[id].owner!==l))throw Error('Invalid revolt plan');
+    q.wrath_pending=false;q.status='wrath_resolved';q.wrath_resolved=true;
+    const returned=plan.lost.filter(id=>id===home||q.former_territories.includes(id));
+    // Reclaim the former ally's own seat even if a third party captured it.
+    for(const id of new Set([...plan.lost,home])){
+      const p=this.provinces[id];p.owner=id===home||returned.includes(id)?ally:null;
+      p.castle_garrison=0;p.castle_equipment={knights:0,catapults:0};p.vassals_claimed=true;
+      if(!p.owner)p.secondary_castle=false;
+    }
+    const fort=this.provinces[home];fort.home_castle=true;fort.secondary_castle=false;
+    friend.alive=true;friend.faction='Norman';friend.home_army={soldiers:30,knights:0,catapults:0};friend.campaign_army=EMPTY();friend.campaign_province=home;
+    friend.treasury=Math.max(11,friend.treasury);friend.spouse=null;friend.spouse_ally=null;
+    this.colors[ally]=[158,57,29];if(!this.norman_home_ids.includes(home))this.norman_home_ids.push(home);
+    this.hostilities=this.hostilities.filter(pair=>!pair.split('|').includes(ally));
+    this.ai_goals={};this.outcome=null;this.robin_pending=false;hero.robin_uses_remaining=0;
+    for(const [name,p] of Object.entries(this.lords)){
+      if(name===ally||!p.alive||!new Set([...plan.lost,home]).has(p.campaign_province))continue;
+      const owner=this.provinces[p.campaign_province].owner;
+      if(owner!==name&&(name===l||!owner||!this.friendly(name,owner)))this.retreat(name);
+    }
+    const previous=this.rank(l),rank=this.changeRank(l,-2,{reason:'pacific_wrath'});
+    this.event('pacific_wrath',l,home,{ally,territories:plan.lost.length,province_ids:[...plan.lost],returned,warriors:30});
+    return {ally,home,lost:[...plan.lost],previous,rank};
+  }
   attackerCasualties(l,f,complete=false){let army=this.lords[l].campaign_army,loss=EMPTY();for(let u of U)loss[u]=complete?army[u]:Math.min(army[u],pyround(army[u]*f));if(COUNT(loss))this.casualties(l,'campaign',loss);return COUNT(loss);}
   defenderCasualties(id,f,captured=false){let owner=this.provinces[id].owner;if(!owner)return 0;let stacks=this.stacks(id);let fullHome=captured&&this.provinces[id].home_castle&&this.lords[owner].home_province===id;let losses=stacks.map(()=>EMPTY());for(let u of U){let partial=[];stacks.forEach((s,i)=>{let full=captured&&(s.kind==='viking_garrison'||s.kind==='castle'||s.kind==='home'||(fullHome&&s.lord===owner)||(owner===VIKINGS&&this.territoryCount(VIKINGS)===1&&s.lord===VIKINGS));if(full)losses[i][u]=s.stack[u];else if(s.stack[u])partial.push([i,s.stack[u]]);});let total=partial.reduce((x,[,q])=>x+q,0);if(!total)continue;let wanted=Math.min(total,Math.max(0,pyround(total*f))),assigned=0,remainder=[];for(let [i,q] of partial){let raw=wanted*q/total,w=Math.floor(raw);losses[i][u]=w;assigned+=w;remainder.push([raw-w,i]);}remainder.sort((a,b)=>b[0]-a[0]||a[1]-b[1]);for(let j=0;j<wanted-assigned;j++)losses[remainder[j][1]][u]++;}
     let count=0;stacks.forEach((s,i)=>{let loss=losses[i];if(COUNT(loss)){if(s.kind==='viking_garrison'){this.viking_garrisons[id]=Math.max(0,this.viking_garrisons[id]-loss.soldiers);this.lords[s.lord].troops_lost_total+=COUNT(loss);this.event('casualties',s.lord,id,{kind:'garrison',loss});}else if(s.kind==='castle'){let p=this.provinces[id];p.castle_garrison=Math.max(0,p.castle_garrison-loss.soldiers);for(let u of ['knights','catapults'])p.castle_equipment[u]=Math.max(0,p.castle_equipment[u]-loss[u]);this.lords[s.lord].troops_lost_total+=COUNT(loss);this.event('casualties',s.lord,id,{kind:'castle',loss});}else this.casualties(s.lord,s.kind,loss);count+=COUNT(loss);}});return count;
   }
   claim(id,l){let p=this.provinces[id],old=p.owner;if(old===l)return 0;p.owner=l;let n=0;if(l===VIKINGS){p.vassals_claimed=true;}else if(!old&&!p.vassals_claimed){n=p.initial_vassals;p.vassals_claimed=true;this.lords[l].campaign_army.soldiers+=n;this.lords[l].vassals_recruited_total+=n;}this.event('claim',l,id,{old_owner:old,vassals_added:n});return n;}
-  checkEnd(){let home=this.lords[this.human].home_province;if(!this.lords[this.human].alive||this.provinces[home].owner!==this.human)return this.outcome='defeat';if(!Object.values(this.lords).some(lord=>lord.alive&&lord.faction==='Norman')){
+  checkEnd(){let home=this.lords[this.human].home_province;if(!this.lords[this.human].alive||this.provinces[home].owner!==this.human)return this.outcome='defeat';if(this.pacificWrathDue())return this.outcome=null;if(!Object.values(this.lords).some(lord=>lord.alive&&lord.faction==='Norman')){
       // Arnold must have his chance to defect before independence is won.
       if(this.arnoldBetrayalReason()==='last_loyalist_defeated')return this.outcome=null;
       return this.outcome='victory';

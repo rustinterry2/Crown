@@ -3,7 +3,7 @@ import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-terms-v2';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-weapon-union-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-wrath-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 // All campaigns share the original warm parchment UI palette.
@@ -23,6 +23,7 @@ const VIKING_LEADER='Halfdan Ragnarsson';
 const LONGBOW_TITLE='The Tournament of the Longbow',SEA_DEBT_TITLE='A Debt of Honor';
 const GOLD_RAID_TITLE='Retrieve Stolen Gold',TRIAL_TITLE='Trial by Combat',UNION_TITLE='A Perpetual Union',TREASON_TITLE='Treason Revealed',DISCOVERY_TITLE='The New World',VIKING_TITLE='The Viking Invasion';
 const isPoliticalUnion=e=>e.action==='gold_raid_union'||e.action==='trial_union'||e.action==='perpetual_union'||e.action==='pacific_weapon_union';
+const activePoliticalUnion=(e,game)=>isPoliticalUnion(e)&&!(e.action==='pacific_weapon_union'&&game.pacific_challenge?.wrath_resolved);
 let noticeTitle='A Royal Message',noticePortrait=null,noticeIllustration=null,englandSelectionMask=null,horseHitTargets=[];
 const outlineCache=new Map();
 let visualCastles=null,pressedKey=null,pressedPointer=null,pressedAt=0,reportTurn=0,reportMonth='',historyScroll=0,reportEntries=[];
@@ -69,6 +70,14 @@ const LUAU_TITLE='The Great Luau',LUAU_ARRIVAL='pacific_luau_arrival.webp',LUAU_
 let luauReveal=null;
 const PACIFIC_CHALLENGE_TITLE='The Challenge of the Chief',PACIFIC_UNION_TITLE='A Kingdom United';
 const PACIFIC_CHALLENGE_ART=Object.freeze({messenger:'pacific_challenge_messenger.webp',cavern:'pacific_challenge_cavern.webp',weapon:'pacific_challenge_weapon.webp',retrieval:'pacific_challenge_retrieval.webp',union:'pacific_challenge_union.webp'});
+const WRATH_ART=Object.freeze({throne:'pacific_wrath_throne.webp',storm:'pacific_wrath_storm.webp',emerges:'pacific_wrath_emerges.webp',reclaimed:'pacific_wrath_reclaimed.webp'});
+const WRATH_CAPTIONS=Object.freeze({
+  [WRATH_ART.storm]:'The skies darken, the seas rise, and the earth trembles beneath thy strongholds.',
+  [WRATH_ART.emerges]:'From the depths of Pulotu, Nafanua has come to reclaim that which was stolen.',
+  [WRATH_ART.reclaimed]:'Thou hast mistaken my mercy for weakness. What thou hast gained through disobedience shall now be taken from thee!'
+});
+const BETRAYED_TITLE="Nafanua's Betrayed Trust";
+let wrathPlan=null,wrathReturn='orders',wrathFlashing=false,wrathFlashVisible=false,wrathResult=null;
 const PACIFIC_CHALLENGE_CAPTIONS=Object.freeze({
   [PACIFIC_CHALLENGE_ART.messenger]:'A messenger arrives from a distant stronghold, bearing a proposal from thy ally.',
   [PACIFIC_CHALLENGE_ART.cavern]:"Upon the shores of Savai'i, thou hast discovered the entrance to the realm of spirits.",
@@ -214,7 +223,7 @@ function pacificParchment(im){
 }
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
   all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_invitation.webp','longbow_gathering.webp','longbow_aim.webp','longbow_bullseye.webp','sea_debt_arrival.webp','sea_debt_damage.webp','sea_debt_repair.webp','sea_debt_farewell.webp');
-  all.push(...Object.values(CUSTOM_ENGLAND_ART),...KNOWN_WORLD_ART_FILES,NAFANUA_CLUB,NAFANUA_PORTRAIT,LUAU_ARRIVAL,LUAU_FIRE,LUAU_CHIEF,...Object.values(PACIFIC_CHALLENGE_ART));
+  all.push(...Object.values(CUSTOM_ENGLAND_ART),...KNOWN_WORLD_ART_FILES,NAFANUA_CLUB,NAFANUA_PORTRAIT,LUAU_ARRIVAL,LUAU_FIRE,LUAU_CHIEF,...Object.values(PACIFIC_CHALLENGE_ART),...Object.values(WRATH_ART));
   all.push(...['wilfred','cedric','geoffrey','wolfric','robin','brian','edmund','philip','roger','reginald'].map(p=>'portrait_'+p+'.png'));
   all.push(...['wilfred','cedric','geoffrey','wolfric'].map(p=>'amiga_'+p+'.png'));
   assetMap=await (await fetch(A+'asset_manifest.json?v=conquest-complete-v1')).json();
@@ -273,6 +282,7 @@ function boundedLines(items,x,top,bottom,maxWidth,style='small',gap=4,ink=LIGHT)
 }
 function aidStatus(){
  const p=state.lords[state.human];
+ if(isPacific()&&state.pacific_challenge?.weapon_stolen)return 'Nafanua has forsaken thee';
  if(isPacific())return 'Blessings remaining: '+p.robin_uses_remaining+(state.robin_pending?' - Blessed':'');
  const name=state.world?HISTORICAL_ROSTER[benefactor()].short:'Robin';
  return name+': '+p.robin_uses_remaining+' uses left'+(state.robin_pending?' - Aid pledged':'');
@@ -901,6 +911,7 @@ function renderMap(){
   drawTerritoryLabels([...castleRects,...placed,...(boatRect?[boatRect]:[])]);
   if(selected>0&&['read','move','castle_pick','battle','passage','random_event'].includes(mode))c.drawImage(territoryOutline(selected),0,0);
   if(flashVisible&&flashId)c.drawImage(territoryOutline(flashId),0,0);
+  if(wrathFlashing&&wrathFlashVisible&&wrathPlan)for(const id of new Set([...wrathPlan.lost,wrathPlan.home]))c.drawImage(territoryOutline(id),0,0);
   }finally{
     if(hold){for(const id of state.ids)Object.assign(state.provinces[id],hold.castles[id],{owner:hold.owners[id]});coloredMapKey='';}
   }
@@ -909,7 +920,7 @@ function drawPacificChallengeScene(file){
   c.fillStyle='#000';c.fillRect(0,0,W,H);
   const im=img[file],w=W,h=w*im.height/im.width,y=Math.round((H-h-240)/2);
   c.save();c.imageSmoothingEnabled=false;c.drawImage(im,0,y,w,h);c.restore();
-  boundedLines([PACIFIC_CHALLENGE_CAPTIONS[file]],W/2,y+h+40,y+h+250,750,'body',7,'#bdbdbd');
+  boundedLines([PACIFIC_CHALLENGE_CAPTIONS[file]||WRATH_CAPTIONS[file]],W/2,y+h+40,y+h+250,750,'body',7,'#bdbdbd');
   button('scene_continue','Continue',[165,H-86,687,H-14],'body',false,true);
 }
 function drawLuauScene(file){
@@ -1394,7 +1405,7 @@ function characterDetails(game,lord){
    }
    return null;
  }
- const own=lord===game.human,r=characterRecord(game,lord),joined=game.ledger.find(e=>isPoliticalUnion(e)&&e.ally===lord),union=own?game.ledger.find(e=>isPoliticalUnion(e)&&e.lord===lord):null;
+ const own=lord===game.human,r=characterRecord(game,lord),joined=game.ledger.find(e=>activePoliticalUnion(e,game)&&e.ally===lord),union=own?game.ledger.find(e=>activePoliticalUnion(e,game)&&e.lord===lord):null;
  const rows=[
    ...(game.mechanicsOnly&&PACIFIC_ROSTER[lord]?[['Origin',PACIFIC_ROSTER[lord].origin]]:[]),
    ['Allegiance',p.faction],['Leadership',game.rank(lord)],['Reputation',r.reputation],
@@ -1446,7 +1457,7 @@ function drawOrders(){
  header('Your orders?',status());
  [['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1480],['history','Chronicle',1578]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+90]));
  // A political union uses the existing spouse portrait slot without creating a marriage.
- const p=state.lords[state.human],joined=(isPacific()||isSeaPeople()||isScots()||isOneida())?state.ledger.find(e=>isPoliticalUnion(e)&&e.lord===state.human)?.ally:null;
+ const p=state.lords[state.human],joined=(isPacific()||isSeaPeople()||isScots()||isOneida())?state.ledger.find(e=>activePoliticalUnion(e,state)&&e.lord===state.human)?.ally:null;
  const companion=joined||p.spouse,dy=companion?0:30;
  drawPortrait(state.human,[565,1160+dy,751,1370+dy]);
  boundedLine('Leadership',658,1411+dy,'small',190,36,LIGHT);boundedLine(state.rank(state.human),658,1446+dy,'small',190,36,INK);
@@ -1646,6 +1657,8 @@ function ledgerEntry(r,chronicle=false){
     case 'pacific_challenge_accepted':text='Accepted the challenge of '+r.ally+'.';break;
     case 'pacific_challenge_declined':text='Declined the challenge of '+r.ally+'.';break;
     case 'pacific_weapon_retrieved':text="Retrieved Fa'amategataua from the sacred cavern.";break;
+    case 'pacific_weapon_reclaimed':text="Nafanua reclaimed Fa'amategataua.";break;
+    case 'pacific_wrath':text='Nafanua’s wrath cost thee '+r.territories+' territories. '+r.ally+' returned as a rival chief.';break;
     case 'pacific_weapon_union':text='United with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' warriors at '+p+' Stronghold.';break;
     case 'perpetual_union':text='Signed the Articles of Union with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' soldiers at '+p+' Headquarters.';break;
     case 'trial_union':text='Won the trial by combat. Joined forces with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' soldiers at '+p+'.';break;
@@ -1653,7 +1666,7 @@ function ledgerEntry(r,chronicle=false){
     case 'maiden_union':text=(r.lady?'Married '+r.lady+' and united with ':'United with ')+SHORT[r.ally]+'; gained '+r.territories+' territories'+(r.garrison_added?' and '+r.garrison_added+' soldiers at '+p:'')+'.';break;
     case 'robin_pledged':text=isPacific()?"Secured Nafanua's blessing.":isOneida()?"Secured the Oneida's pledge.":isScots()?"Won the Scots' pledge.":isSeaPeople()?"Won the Sea People's pledge.":'Won Robin Hood\'s pledge.';break;
     case 'robin_aid':text=isPacific()?"Received Nafanua's blessing in battle.":isOneida()?"Received Oneida aid in battle.":isScots()?"Received the Scots' aid in battle.":isSeaPeople()?"Received the Sea People's aid in battle.":'Received Robin Hood\'s aid in battle.';break;
-    case 'leadership_rank_changed':text=r.reason==='ally_attack'?(r.previous===r.rank?'Leadership remains '+r.rank+' after attacking '+SHORT[r.ally]+'.':'Leadership fell from '+r.previous+' to '+r.rank+' for attacking '+SHORT[r.ally]+'.'):r.reason==='luau_attended'||r.reason==='luau_declined'?(r.previous===r.rank?'Leadership remains '+r.rank+' after the luau.':'Leadership changed from '+r.previous+' to '+r.rank+' after the luau.'):r.reason==='pacific_weapon_union'?(r.previous===r.rank?'Leadership remains '+r.rank+' after the union.':'Leadership changed from '+r.previous+' to '+r.rank+' after the union.'):'Leadership rank changed.';break;
+    case 'leadership_rank_changed':text=r.reason==='ally_attack'?(r.previous===r.rank?'Leadership remains '+r.rank+' after attacking '+SHORT[r.ally]+'.':'Leadership fell from '+r.previous+' to '+r.rank+' for attacking '+SHORT[r.ally]+'.'):r.reason==='luau_attended'||r.reason==='luau_declined'?(r.previous===r.rank?'Leadership remains '+r.rank+' after the luau.':'Leadership changed from '+r.previous+' to '+r.rank+' after the luau.'):r.reason==='pacific_wrath'?('Leadership changed from '+r.previous+' to '+r.rank+' after Nafanua’s wrath.'):r.reason==='pacific_weapon_union'?(r.previous===r.rank?'Leadership remains '+r.rank+' after the union.':'Leadership changed from '+r.previous+' to '+r.rank+' after the union.'):'Leadership rank changed.';break;
     case 'leadership_adjusted':return null;
     case 'tax_robbery':text=r.gold_lost===undefined?'Lost gold to robbers.':'Lost '+r.gold_lost+' gold to robbers.';break;
     case 'province_revolt':text='Lost '+p+' to revolt.';break;
@@ -1869,7 +1882,10 @@ function drawRandomEvent(){
 }
 function drawNotice(){
   header(noticeTitle,status());
-  if(isPacific()&&noticeTitle===NAFANUA_TITLE&&(message===NAFANUA_MESSAGES.grant||message===NAFANUA_MESSAGES.firstGrant)){
+  if(isPacific()&&noticeTitle===BETRAYED_TITLE){
+    drawNafanuaBlessingPortrait(true);
+    boundedLines(betrayedTrustLines(),295,1174,1604,420,'small',5);
+  }else if(isPacific()&&noticeTitle===NAFANUA_TITLE&&(message===NAFANUA_MESSAGES.grant||message===NAFANUA_MESSAGES.firstGrant)){
     drawNafanuaBlessingPortrait();
     if(message===NAFANUA_MESSAGES.firstGrant)boundedLines(NAFANUA_WARNING_PARAGRAPHS,295,1174,1604,420,'small',5);
     else drawNoticeText(message,298,1180,1600,390);
@@ -1899,14 +1915,14 @@ function drawNotice(){
 }
 function drawLuauResult(){
   const r=luauReveal;
-  header(r.kind==='union'?PACIFIC_UNION_TITLE:'A Chief of Renown',status());
+  header(r.kind==='wrath'?'A Kingdom Divided':r.kind==='union'?PACIFIC_UNION_TITLE:'A Chief of Renown',status());
   const l=state.human,im=portraitPath(l),x=554,y=1178,w=174,h=212;
   c.strokeStyle='#61391f';c.lineWidth=5;c.strokeRect(x-3,y-3,w+6,h+6);
   c.save();c.imageSmoothingEnabled=false;c.drawImage(im,...pacificSetupCrop(l,im,w,h),x,y,w,h);c.restore();
   boundedLine(l,x+w/2,1400,'small',274,53,INK);
   boundedLine('Leadership',x+w/2,1456,'small',250,42,INK);
   if(r.phase!==1)boundedLine(r.phase===0?r.previous:r.rank,x+w/2,1503,'body',254,62,INK);
-  drawNoticeText(r.kind==='union'?'Thou hast earned the allegiance of another kingdom. Its lands and warriors are now thine. Thirty additional warriors await thee at thy newly acquired stronghold.':'As fire dancers perform, thou dost feast with thy warriors and speak of unity among the islands. Thy generosity earns their admiration.',294,1180,1600,416);
+  drawNoticeText(r.kind==='wrath'?r.text:r.kind==='union'?'Thou hast earned the allegiance of another kingdom. Its lands and warriors are now thine. Thirty additional warriors await thee at thy newly acquired stronghold.':'As fire dancers perform, thou dost feast with thy warriors and speak of unity among the islands. Thy generosity earns their admiration.',294,1180,1600,416);
   button('luau_result_ok','Continue',[165,1626,687,1708],'body',false,false,r.phase===2);
 }
 function showLuauResult(){
@@ -1915,6 +1931,36 @@ function showLuauResult(){
   // Use the captured reveal object to prevent stale timers affecting a new screen or campaign.
   setTimeout(()=>{if(mode==='luau_result'&&luauReveal===r){r.phase=1;render();}},500);
   setTimeout(()=>{if(mode==='luau_result'&&luauReveal===r){r.phase=2;render();}},1000);
+}
+function betrayedTrustLines(){
+  const warned=state.ledger.some(e=>e.action==='robin_pledged'&&e.lord===state.human);
+  return ['Didst thou think thy deeds were hidden from me?',warned?"I warned thee against seeking Fa'amategataua, yet thou hast defied my command.":"Thou hast stolen Fa'amategataua, a weapon no mortal should command.",'Depart. Thou shalt receive no further favor from me.'];
+}
+function startPacificWrath(returnTo){
+  if(!state.pacificWrathDue()||wrathPlan)return false;
+  wrathPlan=state.pacificWrathPlan();if(!wrathPlan)return false;
+  wrathReturn=returnTo;wrathResult=null;wrathFlashing=false;wrathFlashVisible=false;
+  aiRunning=false;clearVisualState();sceneShow(WRATH_ART.storm,'__wrath_next__');return true;
+}
+function advancePacificWrathScene(){
+  if(scene===WRATH_ART.storm){sceneShow(WRATH_ART.emerges,'__wrath_next__');return;}
+  if(scene===WRATH_ART.emerges){sceneShow(WRATH_ART.reclaimed,'__wrath_next__');return;}
+  if(scene!==WRATH_ART.reclaimed||!wrathPlan||!state.reclaimPacificWeapon())return;
+  const game=state,plan=wrathPlan;mode='pacific_wrath_revolt';wrathFlashing=true;wrathFlashVisible=true;render();
+  let ticks=0;
+  const timer=setInterval(()=>{
+    if(state!==game||wrathPlan!==plan||mode!=='pacific_wrath_revolt'){clearInterval(timer);return;}
+    if(++ticks>=6){
+      clearInterval(timer);wrathFlashing=false;wrathFlashVisible=false;
+      wrathResult=state.resolvePacificWrath(plan);clearVisualState();render();return;
+    }
+    wrathFlashVisible=!wrathFlashVisible;render();
+  },160);
+}
+function drawPacificWrathRevolt(){
+  header('The Islands Revolt',status());
+  boundedLines(["Word of Nafanua's wrath spreads across the islands. Chiefs renounce their allegiance, and warriors abandon thy banners.",'Thy kingdom crumbles before thee!'],426,1180,1600,650,'body',8);
+  button('pacific_wrath_ok','Continue',[165,1626,687,1708],'body',false,false,!wrathFlashing&&Boolean(wrathResult));
 }
 function drawPacificChallengeOffer(){
   header(PACIFIC_CHALLENGE_TITLE,status());
@@ -2087,7 +2133,7 @@ function secondGuideTap(key){
  guide='off';
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=isPacificMap(mapInfo)?pacificPoint(pt):pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle=uiColor('#5e3513');c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
-function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(isPacific()&&Object.hasOwn(PACIFIC_CHALLENGE_CAPTIONS,scene))drawPacificChallengeScene(scene);else if(isPacific()&&(scene===LUAU_ARRIVAL||scene===LUAU_FIRE))drawLuauScene(scene);else if(scene===NAFANUA_ART&&isPacific())drawNafanuaAudience();else if(scene==='oneida_audience'&&isOneida())drawOneidaAudience();else if(scene==='scots_audience'&&isScots())drawScotsAudience();else if(scene==='sea_people_audience'&&isSeaPeople())drawSeaPeopleAudience();else if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'luau_result':drawLuauResult();break;case 'pacific_challenge_offer':drawPacificChallengeOffer();break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
+function render(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(isPacific()&&scene===WRATH_ART.throne)drawNafanuaAudience(true);else if(isPacific()&&(Object.hasOwn(PACIFIC_CHALLENGE_CAPTIONS,scene)||Object.hasOwn(WRATH_CAPTIONS,scene)))drawPacificChallengeScene(scene);else if(isPacific()&&(scene===LUAU_ARRIVAL||scene===LUAU_FIRE))drawLuauScene(scene);else if(scene===NAFANUA_ART&&isPacific())drawNafanuaAudience();else if(scene==='oneida_audience'&&isOneida())drawOneidaAudience();else if(scene==='scots_audience'&&isScots())drawScotsAudience();else if(scene==='sea_people_audience'&&isSeaPeople())drawSeaPeopleAudience();else if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'luau_result':drawLuauResult();break;case 'pacific_wrath_revolt':drawPacificWrathRevolt();break;case 'pacific_challenge_offer':drawPacificChallengeOffer();break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null,title='A Royal Message'){noticeTitle=title;message=s;backMode=back;noticePortrait=isPacific()?(state.lords[face]?face:null):options.map==='england'&&face==='Robin Hood'?null:face;noticeIllustration=isPacific()?(illustration===LUAU_FIRE?illustration:null):campaignArt(illustration);mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=campaignArt(file);sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function showEnding(){
@@ -2207,7 +2253,7 @@ function showArnoldBetrayal(){
     ['text_portrait','Benedict Arnold has joined the Loyalists, bringing all territories under his command with him. His betrayal has strengthened the enemy, but the cause of independence endures.',ARNOLD,TREASON_TITLE]
   ],'__resume_orders__');
 }
-function enterOrders(begin=false){if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(isPacific()){if(begin&&state.offerPacificChallenge()){sceneShow(PACIFIC_CHALLENGE_ART.messenger,'pacific_challenge_offer');return;}if(begin&&state.tournament_pending&&!state.tournament_held){sceneShow(LUAU_ARRIVAL,'tournament_offer');return;}render();return;}if(isOneida()&&state.arnoldBetrayalDue()){showArnoldBetrayal();return;}if(isSeaPeople()&&state.newWorldDiscoveryDue()){showNewWorldDiscovery();return;}if(isScots()&&state.vikingArrivalDue()){showVikingInvasion();return;}if(begin){let ally=state.maidenCandidate();if(ally&&isSeaPeople()){const raid=goldRaidTarget(state,ally);if(raid)state.world.goldRaid=raid;else ally=null;}else if(ally&&state.world&&!isScots()&&!isOneida()){const rescue=royalRescue(state,state.maidenCandidates(),new Rng((state.seed^0x8ad35cb1^state.turn)>>>0));if(rescue){state.world.rescue=rescue;state.lady=rescue.name;ally=rescue.ally;}else ally=null;}if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){if(isSeaPeople()){sceneShow('sea_debt_arrival.webp','tournament_offer','','tournament_offer','sea_debt_intro');return;}mode='tournament_offer';}}render();}
+function enterOrders(begin=false){if(startPacificWrath('orders'))return;if(state.checkEnd()){showEnding();return;}mode='orders';selected=0;if(isPacific()){if(begin&&state.offerPacificChallenge()){sceneShow(PACIFIC_CHALLENGE_ART.messenger,'pacific_challenge_offer');return;}if(begin&&state.tournament_pending&&!state.tournament_held){sceneShow(LUAU_ARRIVAL,'tournament_offer');return;}render();return;}if(isOneida()&&state.arnoldBetrayalDue()){showArnoldBetrayal();return;}if(isSeaPeople()&&state.newWorldDiscoveryDue()){showNewWorldDiscovery();return;}if(isScots()&&state.vikingArrivalDue()){showVikingInvasion();return;}if(begin){let ally=state.maidenCandidate();if(ally&&isSeaPeople()){const raid=goldRaidTarget(state,ally);if(raid)state.world.goldRaid=raid;else ally=null;}else if(ally&&state.world&&!isScots()&&!isOneida()){const rescue=royalRescue(state,state.maidenCandidates(),new Rng((state.seed^0x8ad35cb1^state.turn)>>>0));if(rescue){state.world.rescue=rescue;state.lady=rescue.name;ally=rescue.ally;}else ally=null;}if(ally){pendingMaiden=ally;mode='maiden_offer';state.tournament_pending=false;}else if(state.tournament_pending&&!state.tournament_held){if(isSeaPeople()){sceneShow('sea_debt_arrival.webp','tournament_offer','','tournament_offer','sea_debt_intro');return;}mode='tournament_offer';}}render();}
 // Randomly shuffle all four ladies once per block of four new campaigns.
 // Keep unused selections across browser reloads, and avoid a repeat at the
 // boundary between blocks. In private browsing, retain the bag in memory.
@@ -2243,7 +2289,7 @@ function chooseCampaignLady(){
   try{localStorage.setItem(LADY_BAG_KEY,JSON.stringify(ladyBag));}catch(_){}
   return lady;
 }
-function startCampaign(){arnoldOldColor=null;arnoldFlash=null;atlanticReveal=null;vikingFlash=null;vikingNoticeThrough=0;let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isPacificSetup()?preparePacific(mapInfo,worldSetupChoices,options.character,rosterRng):isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
+function startCampaign(){wrathPlan=null;wrathResult=null;wrathFlashing=false;wrathFlashVisible=false;wrathReturn='orders';arnoldOldColor=null;arnoldFlash=null;atlanticReveal=null;vikingFlash=null;vikingNoticeThrough=0;let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isPacificSetup()?preparePacific(mapInfo,worldSetupChoices,options.character,rosterRng):isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
   assignCampaignNames();if(world)activeIdentity={...activeIdentity,forest:world.kind==='pacific-islands'?'Sacred Realm':world.forest};state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:world||isPacificMap(mapInfo)?null:chooseCampaignLady(),world,mechanicsOnly:isPacificMap(mapInfo)});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}
@@ -2272,6 +2318,7 @@ function monthReportRecords(ledger,turn){
 }
 function finishReport(){
   aiRunning=false;
+  if(startPacificWrath('report'))return;
   if(state.outcome!=='defeat'&&showVikingUpdates())return;
   // A finished campaign goes straight to its existing ending sequence.
   // Callers reach this point only after the final battle/notice completes.
@@ -2282,10 +2329,12 @@ function finishReport(){
 function nextAiStep(){
   if(mode!=='ai_phase'||aiRunning)return;
   if(pendingHumanFlash){const id=pendingHumanFlash;pendingHumanFlash=0;showFlash(id,()=>setTimeout(nextAiStep,250));return;}
+  if(startPacificWrath('ai'))return;
   if(state.outcome){finishReport();return;}
   aiRunning=true;
   const loop=()=>{
     if(mode!=='ai_phase'){aiRunning=false;return;}
+    if(startPacificWrath('ai'))return;
     if(queueIndex>=queue.length||state.outcome||state.arnoldBetrayalReason()==='last_loyalist_defeated'){
       if(!state.outcome){
         const offset=state.ledger.length;
@@ -2474,25 +2523,26 @@ function visitOneida(returnTo){
  else{state.useRobin();notice='The Oneida pledge aid: Our warriors shall stand beside you and weaken the enemy in your next battle.';}
  sceneShow('oneida_audience',returnTo,notice,returnTo);
 }
-function drawNafanuaAudience(){
+function drawNafanuaAudience(angry=false){
   c.fillStyle='#000';c.fillRect(0,0,W,H);
   profileFit("Nafanua's Realm",426,150,'name',710,'#bdbdbd');
-  const im=img[NAFANUA_PORTRAIT],scale=Math.min(700/im.width,1170/im.height);
+  const im=img[angry?WRATH_ART.throne:NAFANUA_PORTRAIT],scale=Math.min(700/im.width,1170/im.height);
   const w=im.width*scale,h=im.height*scale,x=(W-w)/2,y=270+(1170-h)/2;
   c.save();c.imageSmoothingEnabled=true;c.drawImage(im,x,y,w,h);c.restore();
-  boundedLine('Thy courage has summoned me.',W/2,y+h+24,'body',750,80,'#bdbdbd');
+  boundedLine(angry?'Thou darest return to my realm?':'Thy courage has summoned me.',W/2,y+h+24,'body',750,80,'#bdbdbd');
   button('nafanua_continue','Continue',[165,1560,687,1650],'body',false,true);
 }
 // Use the same original artwork for a tight face-and-crown crop.
-function drawNafanuaBlessingPortrait(){
-  const im=img[NAFANUA_PORTRAIT],x=520,y=1238,w=230,h=300;
+function drawNafanuaBlessingPortrait(angry=false){
+  const im=img[angry?WRATH_ART.throne:NAFANUA_PORTRAIT],x=520,y=1238,w=230,h=300;
   c.strokeStyle='#61391f';c.lineWidth=5;c.strokeRect(x-3,y-3,w+6,h+6);
   c.save();c.imageSmoothingEnabled=true;
-  c.drawImage(im,im.width*290/1024,im.height*125/1536,im.width*460/1024,im.height*600/1536,x,y,w,h);
+  if(angry)c.drawImage(im,im.width*.29,im.height*.085,im.width*.43,im.height*.42,x,y,w,h);
+  else c.drawImage(im,im.width*290/1024,im.height*125/1536,im.width*460/1024,im.height*600/1536,x,y,w,h);
   c.restore();
 }
 function visitNafanua(returnTo){
-  if(state.pacific_challenge?.weapon_stolen){alertText("Didst thou think thy deeds were hidden from me? I warned thee against seeking Fa'amategataua, yet thou hast defied my command. Depart. Thou shalt receive no further favor from me.",returnTo,null,null,NAFANUA_TITLE);return;}
+  if(state.pacific_challenge?.weapon_stolen){sceneShow(WRATH_ART.throne,returnTo,betrayedTrustLines().join(' '),returnTo);return;}
   if(state.robin_pending){alertText(NAFANUA_MESSAGES.pending,returnTo,null,null,NAFANUA_TITLE);return;}
   if(state.lords[state.human].robin_uses_remaining<=0){alertText(NAFANUA_MESSAGES.exhausted,returnTo,null,null,NAFANUA_TITLE);return;}
   const firstGrant=state.lords[state.human].robin_uses_remaining===3;
@@ -2550,15 +2600,15 @@ function prepareMapShortcut(){
 }
 // Continue-only notices accept the entire lower half, independently of the
 // upper map shortcuts. Decisions with multiple choices are never included.
-const CONTINUE_MODES={notice:'notice_ok',report:'report_ok',random_event:'random_event_ok',betrayal:'betrayal_ok'};
+const CONTINUE_MODES={pacific_wrath_revolt:'pacific_wrath_ok',notice:'notice_ok',report:'report_ok',random_event:'random_event_ok',betrayal:'betrayal_ok'};
 const FOREST_VISIT_MODES=new Set(['orders','conquest','move','battle','passage','read','history','accounts','army','transfer','castle_pick']);
 function lowerContinueKey(x,y){
   return x>=0&&x<=W&&y>=H/2&&y<=H?(mode==='luau_result'?(luauReveal?.phase===2?'luau_result_ok':null):CONTINUE_MODES[mode]||null):null;
 }
-function handleClick(x,y){if(arnoldFlash||atlanticReveal||vikingFlash)return;if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,(['world_forest_audience','sea_people_audience','scots_audience','oneida_audience'].includes(scene)&&state?.world)?benefactor():options.map!=='england'&&/Robin pledges/.test(n)?'Robin Hood':null,null,scene===NAFANUA_ART?NAFANUA_TITLE:scene==='oneida_audience'?'A Dispatch':undefined);return;}if(back==='__pacific_challenge_next__')advancePacificChallengeScene();else if(back==='__luau_result__')showLuauResult();else if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
+function handleClick(x,y){if(arnoldFlash||atlanticReveal||vikingFlash||wrathFlashing)return;if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,(['world_forest_audience','sea_people_audience','scots_audience','oneida_audience'].includes(scene)&&state?.world)?benefactor():options.map!=='england'&&/Robin pledges/.test(n)?'Robin Hood':null,null,scene===WRATH_ART.throne?BETRAYED_TITLE:scene===NAFANUA_ART?NAFANUA_TITLE:scene==='oneida_audience'?'A Dispatch':undefined);return;}if(back==='__wrath_next__')advancePacificWrathScene();else if(back==='__pacific_challenge_next__')advancePacificChallengeScene();else if(back==='__luau_result__')showLuauResult();else if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=lowerContinueKey(x,y)||buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
-  if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile'||mode==='luau_result'||mode==='pacific_challenge_offer')return;
+  if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile'||mode==='luau_result'||mode==='pacific_challenge_offer'||mode==='pacific_wrath_revolt')return;
   // The longship is a historical marker, not a movement or assistance target.
   if(mode==='read'&&isScots()&&state.viking_spawned&&state.viking_boat&&Math.abs(x-state.viking_boat[0])<=25&&Math.abs(y-state.viking_boat[1])<=19){
     profileLord=VIKINGS;profileReturnMode='read';mode='profile';render();return;
@@ -2659,7 +2709,17 @@ function action(k){
     if(k==='pacific_challenge_no'&&state.answerPacificChallenge(false)){enterOrders(false);return;}
     return;
   }
-  if(k==='luau_result_ok'&&mode==='luau_result'){if(luauReveal?.phase!==2)return;luauReveal=null;enterOrders(false);return;}
+  if(k==='pacific_wrath_ok'&&mode==='pacific_wrath_revolt'){
+    if(wrathFlashing||!wrathResult)return;
+    const r=wrathResult,n=r.lost.length;
+    luauReveal={kind:'wrath',previous:r.previous,rank:r.rank,phase:0,text:`${n} of thy territories have forsaken thee. ${r.ally} has renounced the union and reclaimed their stronghold.`};showLuauResult();return;
+  }
+  if(k==='luau_result_ok'&&mode==='luau_result'){
+    if(luauReveal?.phase!==2)return;
+    const wrath=luauReveal.kind==='wrath';luauReveal=null;
+    if(wrath){const back=wrathReturn;wrathPlan=null;wrathResult=null;wrathReturn='orders';if(back==='ai'){resumeAi();return;}if(back==='report'){finishReport();return;}}
+    enterOrders(false);return;
+  }
   if(k==='tournament_yes'&&isPacific()){
     if(mode!=='tournament_offer'||!state.tournament_pending||state.tournament_held)return;
     state.tournament_pending=false;state.tournament_held=true;
