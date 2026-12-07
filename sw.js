@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v98-pacific-wrath';
+const CACHE=PREFIX+'v99-pacific-endings';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=shared-parchment-v1",
-  "app.js?v=pacific-wrath-v1",
+  "app.js?v=pacific-endings-v1",
   "pacific-map.js?v=duchy-v1",
   "campaign-identity.js?v=pacific-terms-v2",
   "world-roster.js?v=pacific-icons-v1",
@@ -34,6 +34,12 @@ const PATHS=[
   "assets/pacific_wrath_storm.webp",
   "assets/pacific_wrath_emerges.webp",
   "assets/pacific_wrath_reclaimed.webp",
+  "assets/pacific_ending_fleet.webp",
+  "assets/pacific_ending_council.webp",
+  "assets/pacific_ending_celebration.webp",
+  "assets/pacific_ending_fallen.webp",
+  "assets/pacific_ending_voyage.webp",
+  "assets/pacific_ending_throne.webp",
   "assets/pacific_hotu_matua.webp",
   "assets/pacific_kupe.webp",
   "assets/pacific_salamasina.webp",
