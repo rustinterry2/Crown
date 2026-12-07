@@ -1,14 +1,14 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v107-pacific-leadership-timing';
+const CACHE=PREFIX+'v108-pacific-roster-18';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=shared-parchment-v1",
-  "app.js?v=pacific-leadership-timing-v1",
+  "app.js?v=pacific-roster-18-v1",
   "pacific-map.js?v=duchy-v1",
   "campaign-identity.js?v=pacific-terms-v2",
-  "world-roster.js?v=pacific-icons-v1",
+  "world-roster.js?v=pacific-roster-18-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=gallery-order-v1",
   "random-map.js?v=realm-sizes-v2",
@@ -47,6 +47,16 @@ const PATHS=[
   "assets/pacific_pomare.webp",
   "assets/pacific_george_tupou.webp",
   "assets/pacific_makea_takau_ariki.webp",
+  "assets/pacific_ingava.webp",
+  "assets/pacific_tem_binoka.webp",
+  "assets/pacific_atai.webp",
+  "assets/pacific_seru_cakobau.webp",
+  "assets/pacific_isokelekel.webp",
+  "assets/pacific_hurao.webp",
+  "assets/pacific_koloka_naime.webp",
+  "assets/pacific_bilung_ngerdokou.webp",
+  "assets/pacific_dorothy_kabua.webp",
+  "assets/pacific_roi_mata.webp",
   "assets/board.webp",
   "assets/font_atlas.webp",
   "assets/hitmask.webp",

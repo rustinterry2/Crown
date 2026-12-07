@@ -1,5 +1,5 @@
 import {pacificMap,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=duchy-v1';
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-icons-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-roster-18-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-terms-v2';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
@@ -284,6 +284,26 @@ const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='repo
      const ctx=cv.getContext('2d');ctx.drawImage(a.canvas,0,0);ctx.drawImage(a.canvas,a.adv,0);glyphCache.set(key,cv);
    }
    return {canvas:glyphCache.get(key),adv:a.adv*2};
+ }
+ // The atlas predates Ataï: construct ï with the matching pixel-font i and two dots.
+ if(ch==='ï'&&!metric.glyphs[ch]){
+   const base=glyph(style,'i',ink),key=source+'/diaeresis/'+ink;
+   if(!glyphCache.has(key)){
+     const cv=document.createElement('canvas');cv.width=base.canvas.width;cv.height=base.canvas.height;
+     const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(base.canvas,0,0);
+     const w=cv.width,h=cv.height,data=ctx.getImageData(0,0,w,h).data;
+     const occupied=y=>{for(let x=0;x<w;x++)if(data[(y*w+x)*4+3])return true;return false;};
+     let y0=0;while(y0<h&&!occupied(y0))y0++;
+     let y1=y0;while(y1<h&&occupied(y1))y1++;
+     let stem=y1;while(stem<h&&!occupied(stem))stem++;
+     if(y0<y1&&y1<stem&&stem<h){
+       let x0=w,x1=0;for(let y=y0;y<y1;y++)for(let x=0;x<w;x++)if(data[(y*w+x)*4+3]){x0=Math.min(x0,x);x1=Math.max(x1,x+1);}
+       const dotW=x1-x0,dotH=y1-y0;
+       if(dotW>0){const gap=Math.max(1,Math.round(dotW*.6)),left=Math.max(0,Math.round((x0+x1-2*dotW-gap)/2));ctx.clearRect(0,y0,w,dotH);ctx.drawImage(base.canvas,x0,y0,dotW,dotH,left,y0,dotW,dotH);ctx.drawImage(base.canvas,x0,y0,dotW,dotH,left+dotW+gap,y0,dotW,dotH);}
+     }
+     glyphCache.set(key,cv);
+   }
+   return {canvas:glyphCache.get(key),adv:base.adv};
  }
  let g=metric.glyphs[ch]||metric.glyphs[' '];let [sx,sy,adv]=g,[tw,th]=metric.tile,key=`${source}/${ch}/${ink}`;if(!glyphCache.has(key)){
   let canvas=document.createElement('canvas');canvas.width=tw;canvas.height=th;let x=canvas.getContext('2d',{willReadFrequently:true});x.drawImage(atlas,sx,sy,tw,th,0,0,tw,th);let data=x.getImageData(0,0,tw,th);let rgb=(ink.match(/[a-f\d]{2}/gi)||[]).map(v=>parseInt(v,16));if(rgb.length!==3)rgb=[67,32,24];for(let i=0;i<data.data.length;i+=4){let alpha=data.data[i];data.data[i]=rgb[0];data.data[i+1]=rgb[1];data.data[i+2]=rgb[2];data.data[i+3]=alpha;}x.putImageData(data,0,0);glyphCache.set(key,canvas);
@@ -1279,7 +1299,17 @@ const PACIFIC_SETUP_CROPS=Object.freeze({
   'Queen Salamasina':{cx:.65,top:.045,bottom:.56},
   'Pomare II':{cx:.51,top:0,bottom:.66},
   'George Tupou I':{cx:.57,top:.015,bottom:.67},
-  'Kupe':{cx:.50,top:0,bottom:.68}
+  'Kupe':{cx:.50,top:0,bottom:.68},
+  "Ingava":{cx:0.5,top:0,bottom:0.84},
+  "Tem Binoka":{cx:0.46,top:0,bottom:0.7},
+  "Ataï":{cx:0.51,top:0.02,bottom:0.72},
+  "Seru Cakobau":{cx:0.53,top:0,bottom:0.61},
+  "Isokelekel":{cx:0.5,top:0,bottom:0.65},
+  "Hurao":{cx:0.52,top:0,bottom:0.65},
+  "Koloka Naime":{cx:0.52,top:0,bottom:0.66},
+  "Bilung Ngerdokou":{cx:0.51,top:0,bottom:0.87},
+  "Dorothy Kabua":{cx:0.51,top:0,bottom:0.89},
+  "Roi Mata":{cx:0.48,top:0,bottom:0.65}
 });
 function pacificSetupCrop(l,im,w,h){
   const crop=PACIFIC_SETUP_CROPS[l]||{cx:.5,top:0,bottom:.65};
