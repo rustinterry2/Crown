@@ -306,9 +306,12 @@ export class CrownState{
   pacificWrathDue(){
     const q=this.pacific_challenge,hero=this.lords[this.human];
     if(this.world?.kind!=='pacific-islands'||!q?.wrath_pending||q.status!=='united'||!hero.alive||this.provinces[hero.home_province].owner!==this.human)return false;
-    // Only presently owned territories count toward the 80% threshold.
-    const claimed=this.ids.filter(id=>this.provinces[id].owner!=null).length;
-    return (claimed>0&&5*this.territoryCount(this.human)>=4*claimed)||!Object.values(this.lords).some(l=>l.alive&&l.faction==='Norman');
+    // Count the player's holdings and hostile chiefs' holdings only, excluding allies and neutral lands.
+    const contested=this.ids.filter(id=>{
+      const owner=this.provinces[id].owner;
+      return owner===this.human||(owner!=null&&this.lords[owner]?.alive&&!this.friendly(this.human,owner));
+    }).length;
+    return (contested>0&&5*this.territoryCount(this.human)>=4*contested)||!Object.values(this.lords).some(l=>l.alive&&l.faction==='Norman');
   }
   pacificWrathPlan(){
     if(!this.pacificWrathDue())return null;
@@ -329,26 +332,23 @@ export class CrownState{
     const q=this.pacific_challenge,l=this.human,hero=this.lords[l],ally=q.ally,friend=this.lords[ally],home=friend.home_province;
     if(plan.ally!==ally||plan.home!==home||plan.lost.some(id=>id===hero.home_province||this.provinces[id].owner!==l))throw Error('Invalid revolt plan');
     q.wrath_pending=false;q.status='wrath_resolved';q.wrath_resolved=true;
-    const returned=plan.lost.filter(id=>id===home||q.former_territories.includes(id));
-    // Reclaim the former ally's own seat even if a third party captured it.
-    for(const id of new Set([...plan.lost,home])){
-      const p=this.provinces[id];p.owner=id===home||returned.includes(id)?ally:null;
+    // The former partner leaves permanently. Only the selected player-owned lands revolt.
+    for(const id of plan.lost){
+      const p=this.provinces[id];p.owner=null;
       p.castle_garrison=0;p.castle_equipment={knights:0,catapults:0};p.vassals_claimed=true;
-      if(!p.owner)p.secondary_castle=false;
+      p.secondary_castle=false;
     }
-    const fort=this.provinces[home];fort.home_castle=true;fort.secondary_castle=false;
-    friend.alive=true;friend.faction='Norman';friend.home_army={soldiers:30,knights:0,catapults:0};friend.campaign_army=EMPTY();friend.campaign_province=home;
-    friend.treasury=Math.max(11,friend.treasury);friend.spouse=null;friend.spouse_ally=null;
-    this.colors[ally]=[158,57,29];if(!this.norman_home_ids.includes(home))this.norman_home_ids.push(home);
+    friend.alive=false;friend.home_army=EMPTY();friend.campaign_army=EMPTY();friend.spouse=null;friend.spouse_ally=null;
     this.hostilities=this.hostilities.filter(pair=>!pair.split('|').includes(ally));
     this.ai_goals={};this.outcome=null;this.robin_pending=false;hero.robin_uses_remaining=0;
     for(const [name,p] of Object.entries(this.lords)){
-      if(name===ally||!p.alive||!new Set([...plan.lost,home]).has(p.campaign_province))continue;
+      if(name===ally||!p.alive||!plan.lost.includes(p.campaign_province))continue;
       const owner=this.provinces[p.campaign_province].owner;
       if(owner!==name&&(name===l||!owner||!this.friendly(name,owner)))this.retreat(name);
     }
     const previous=this.rank(l),rank=this.changeRank(l,-2,{reason:'pacific_wrath'});
-    this.event('pacific_wrath',l,home,{ally,territories:plan.lost.length,province_ids:[...plan.lost],returned,warriors:30});
+    this.event('pacific_wrath',l,home,{ally,territories:plan.lost.length,province_ids:[...plan.lost],returned:[],warriors:0,ally_departed:true});
+    this.checkEnd();
     return {ally,home,lost:[...plan.lost],previous,rank};
   }
   attackerCasualties(l,f,complete=false){let army=this.lords[l].campaign_army,loss=EMPTY();for(let u of U)loss[u]=complete?army[u]:Math.min(army[u],pyround(army[u]*f));if(COUNT(loss))this.casualties(l,'campaign',loss);return COUNT(loss);}

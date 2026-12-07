@@ -3,7 +3,7 @@ import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-terms-v2';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-wrath-claimed-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-wrath-rivals-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 // All campaigns share the original warm parchment UI palette.
@@ -85,7 +85,7 @@ const PACIFIC_ENDING_CAPTIONS=Object.freeze({
 });
 function pacificEndingCaption(file,game=state){
   const q=game.pacific_challenge;
-  if(file===PACIFIC_ENDING_ART.celebration)return q?.wrath_resolved?'Even the wrath of Nafanua could not bring an end to thy ambition. From the ruins of thy former kingdom, thou hast forged an empire greater than before.':'Through courage and wisdom, thou hast accomplished what generations of chiefs could only dream. Thy name shall be spoken with reverence for generations to come.';
+  if(file===PACIFIC_ENDING_ART.celebration)return q?.wrath_resolved?'Even the wrath of Nafanua could not bring an end to thy reign. Thy remaining islands stand beneath thy banner.':'Through courage and wisdom, thou hast accomplished what generations of chiefs could only dream. Thy name shall be spoken with reverence for generations to come.';
   if(file===PACIFIC_ENDING_ART.throne)return q?.weapon_stolen||q?.wrath_resolved?'The power thou once sought has brought thee only ruin. The warning of Nafanua shall echo throughout the islands for generations to come.':'Thy dream of uniting the islands has faded. Another chief shall rise where thou hast fallen.';
   return PACIFIC_ENDING_CAPTIONS[file];
 }
@@ -963,7 +963,7 @@ function renderMap(){
   drawTerritoryLabels([...castleRects,...placed,...(boatRect?[boatRect]:[])]);
   if(selected>0&&['read','move','castle_pick','battle','passage','random_event'].includes(mode))c.drawImage(territoryOutline(selected),0,0);
   if(flashVisible&&flashId)c.drawImage(territoryOutline(flashId),0,0);
-  if(wrathFlashing&&wrathFlashVisible&&wrathPlan)for(const id of new Set([...wrathPlan.lost,wrathPlan.home]))c.drawImage(territoryOutline(id),0,0);
+  if(wrathFlashing&&wrathFlashVisible&&wrathPlan)for(const id of wrathPlan.lost)c.drawImage(territoryOutline(id),0,0);
   }finally{
     if(hold){for(const id of state.ids)Object.assign(state.provinces[id],hold.castles[id],{owner:hold.owners[id]});coloredMapKey='';}
   }
@@ -1732,7 +1732,7 @@ function ledgerEntry(r,chronicle=false){
     case 'pacific_weapon_transfer':text=WEAPON_NAME+(r.direction==='out'?' moved to the field.':' stored at '+p+'.');break;
     case 'pacific_weapon_evacuated':text=WEAPON_NAME+' was carried to the field from '+p+'.';break;
     case 'pacific_weapon_reclaimed':text="Nafanua reclaimed Fa'amategataua.";break;
-    case 'pacific_wrath':text='Nafanua’s wrath cost thee '+r.territories+' territories. '+r.ally+' returned as a rival chief.';break;
+    case 'pacific_wrath':text='Nafanua’s wrath cost thee '+r.territories+' territories. '+r.ally+' renounced the union and departed.';break;
     case 'pacific_weapon_union':text='United with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' warriors at '+p+' Stronghold.';break;
     case 'perpetual_union':text='Signed the Articles of Union with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' soldiers at '+p+' Headquarters.';break;
     case 'trial_union':text='Won the trial by combat. Joined forces with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' soldiers at '+p+'.';break;
@@ -2034,7 +2034,7 @@ function advancePacificWrathScene(){
 }
 function drawPacificWrathRevolt(){
   header('The Islands Revolt',status());
-  boundedLines(["Word of Nafanua's wrath spreads across the islands. Chiefs renounce their allegiance, and warriors abandon thy banners.",'Thy kingdom crumbles before thee!'],426,1180,1600,650,'body',8);
+  boundedLines(["Word of Nafanua's wrath spreads across the islands. Thy former partner renounces the union, and warriors abandon thy banners.",'Thy kingdom crumbles before thee!'],426,1180,1600,650,'body',8);
   button('pacific_wrath_ok','Continue',[165,1626,687,1708],'body',false,false,!wrathFlashing&&Boolean(wrathResult));
 }
 function drawPacificChallengeOffer(){
@@ -2810,7 +2810,7 @@ function action(k){
   if(k==='pacific_wrath_ok'&&mode==='pacific_wrath_revolt'){
     if(wrathFlashing||!wrathResult)return;
     const r=wrathResult,n=r.lost.length;
-    luauReveal={kind:'wrath',previous:r.previous,rank:r.rank,phase:0,text:`${n} of thy territories have forsaken thee. ${r.ally} has renounced the union and reclaimed their stronghold.`};showLuauResult();return;
+    luauReveal={kind:'wrath',previous:r.previous,rank:r.rank,phase:0,text:`${n} of thy territories have forsaken thee. ${r.ally} has renounced the union and departed from thy court.`};showLuauResult();return;
   }
   if(k==='luau_result_ok'&&mode==='luau_result'){
     if(luauReveal?.phase!==2)return;
