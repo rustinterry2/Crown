@@ -1603,7 +1603,11 @@ const configs={
     "bounds": null
   }
 };
-function campaignConfig(id){return configs[id]||configs.random;}
+// Generated kingdoms share England's factions and forest, but keep fictional geography.
+// Preserve the existing identity for user-uploaded outlines and unknown custom maps.
+const uploadedRandomConfig=configs.random;
+configs.random={...uploadedRandomConfig,friend:'Saxon',foe:'Norman',forest:'Sherwood Forest'};
+function campaignConfig(id){return id==='uploaded-random'?uploadedRandomConfig:configs[id]||uploadedRandomConfig;}
 // Pacific display vocabulary only; engine and storage keep their original keys.
 export function pacificCopy(value){
  const words={troop:'warrior',troops:'warriors',soldier:'fighter',soldiers:'fighters',knight:'elite warrior',knights:'elite warriors',catapult:'war canoe',catapults:'war canoes',army:'warband',armies:'warbands',stronghold:'chiefdom',strongholds:'chiefdoms',castle:'fort',castles:'forts',garrison:'defenders',garrisons:'defenders',garrisoned:'stationed',garrisoning:'stationing'};
