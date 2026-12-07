@@ -1969,8 +1969,8 @@ function showLuauResult(){
   const r=luauReveal;if(!r)return;
   mode='luau_result';r.phase=0;render();
   // Use the captured reveal object to prevent stale timers affecting a new screen or campaign.
-  setTimeout(()=>{if(mode==='luau_result'&&luauReveal===r){r.phase=1;render();}},500);
-  setTimeout(()=>{if(mode==='luau_result'&&luauReveal===r){r.phase=2;render();}},1000);
+  setTimeout(()=>{if(mode==='luau_result'&&luauReveal===r){r.phase=1;render();}},1000);
+  setTimeout(()=>{if(mode==='luau_result'&&luauReveal===r){r.phase=2;render();}},2000);
 }
 function nafanuaPreviouslyBlessed(){return state.ledger.some(e=>e.action==='robin_pledged'&&e.lord===state.human);}
 function betrayedTrustLines(){
