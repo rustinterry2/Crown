@@ -230,9 +230,24 @@ export class CrownState{
   }
   retrievePacificWeapon(){
     const q=this.pacific_challenge;if(!q||q.status!=='accepted')return false;
-    q.status='retrieved';q.weapon_stolen=true;q.wrath_pending=true;
+    q.status='retrieved';q.weapon_stolen=true;q.weapon_location='field';q.wrath_pending=true;
     this.robin_pending=false;this.lords[this.human].robin_uses_remaining=0;
     this.event('pacific_weapon_retrieved',this.human,null,{ally:q.ally});return true;
+  }
+  // The sacred weapon is inventory, never a combat unit.
+  pacificWeaponVisible(){return Boolean(this.world?.kind==='pacific-islands'&&this.pacific_challenge?.weapon_stolen);}
+  pacificWeaponLocation(){
+    const q=this.pacific_challenge;
+    if(!this.pacificWeaponVisible()||q.weapon_reclaimed)return null;
+    return q.weapon_location??'field';
+  }
+  pacificWeaponCount(location){return Number(this.pacificWeaponLocation()===location&&location!=null);}
+  transferPacificWeapon(l,direction){
+    const p=this.lords[l],q=this.pacific_challenge;
+    if(l!==this.human||!this.pacificWeaponVisible()||q.weapon_reclaimed||!this.transferHere(l)||!['in','out'].includes(direction))throw Error('The sacred weapon cannot be transferred here');
+    const from=direction==='out'?p.campaign_province:'field',to=direction==='out'?'field':p.campaign_province;
+    if(!this.pacificWeaponCount(from))throw Error('The sacred weapon is not here');
+    q.weapon_location=to;this.event('pacific_weapon_transfer',l,p.campaign_province,{direction});
   }
   maidenCandidates(){
     if(this.mechanicsOnly)return [];
@@ -304,7 +319,7 @@ export class CrownState{
   }
   reclaimPacificWeapon(){
     const q=this.pacific_challenge;if(!this.pacificWrathDue()||q.weapon_reclaimed)return false;
-    q.weapon_reclaimed=true;this.event('pacific_weapon_reclaimed',this.human);return true;
+    q.weapon_reclaimed=true;q.weapon_location=null;this.event('pacific_weapon_reclaimed',this.human);return true;
   }
   resolvePacificWrath(plan){
     if(!this.pacificWrathDue()||!this.pacific_challenge.weapon_reclaimed||!plan)return null;
@@ -353,6 +368,7 @@ export class CrownState{
       if(!owned.length){v.troops_lost_total+=COUNT(v.campaign_army);v.campaign_army=EMPTY();v.alive=false;this.event('vikings_defeated',l,id);}
       else{if(!owned.includes(v.home_province))v.home_province=owned[0];if(!owned.includes(v.campaign_province))this.retreat(VIKINGS,id);}
     }
+    const weaponAt=this.pacificWeaponLocation();if(typeof weaponAt==='number'&&this.provinces[weaponAt]?.owner!==this.human){this.pacific_challenge.weapon_location='field';this.event('pacific_weapon_evacuated',this.human,weaponAt);}
     for(let [visitor,p] of Object.entries(this.lords))if(visitor!==l&&p.alive&&p.campaign_province===id)this.retreat(visitor,id);this.checkEnd();return got;
   }
   move(l,id,t='Stand and Fight',passage=true){let [ok,why]=this.legalMove(l,id);if(!ok)throw Error(why);let p=this.lords[l],old=p.campaign_province,pr=this.provinces[id],victim=pr.owner,peace=this.friendly(l,victim);this.last_battle_target=0;
