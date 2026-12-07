@@ -30,6 +30,7 @@ let visualCastles=null,pressedKey=null,pressedPointer=null,pressedAt=0,reportTur
 const homeCastleSprites={};
 let uploadLand=null,uploadPreview=null,acceptedUpload=null,uploadError='',uploadBusy=false,uploadTicket=0,uploadSize=1;
 let galleryScroll=0,galleryDrag=null;
+let previewKind='upload',acceptedRandom=null,randomDraftSize=0;
 let uploadMapId='random',activeIdentity=campaignConfig('england'),worldSetupChoices=[];
 const isWorldSetup=()=>options.map==='upload'&&['known-world','england-custom','united-states','pacific-islands'].includes(acceptedUpload?.identityId);
 const isHistoricalEngland=()=>options.map==='upload'&&acceptedUpload?.identityId==='england-custom';
@@ -548,10 +549,10 @@ function drawPacificLand(ctx,palette=mapDisplayColors()){
  }
  x.putImageData(pixels,0,0);ctx.drawImage(cv,ox,oy);
 }
-function drawMapCastle(ctx,id,x,y,home,scaleFactor=mapIconScale(),revolution=isOneidaMap(mapInfo)){
- if(scaleFactor!==1){ctx.save();ctx.translate(x,y);ctx.scale(scaleFactor,scaleFactor);drawMapCastle(ctx,id,0,0,home,1,revolution);ctx.restore();return;}
+function drawMapCastle(ctx,id,x,y,home,scaleFactor=mapIconScale(),revolution=isOneidaMap(mapInfo),iconMap=mapInfo){
+ if(scaleFactor!==1){ctx.save();ctx.translate(x,y);ctx.scale(scaleFactor,scaleFactor);drawMapCastle(ctx,id,0,0,home,1,revolution,iconMap);ctx.restore();return;}
  if(revolution){drawRevolutionFort(ctx,x,y,home);return;}
- if(isPacificMap(mapInfo)){drawPacificFort(ctx,x,y,home,pacificSide(state.provinces[id].owner)==='rival');return;}
+ if(isPacificMap(iconMap)){drawPacificFort(ctx,x,y,home,pacificSide(state.provinces[id].owner)==='rival');return;}
   if(!home){genericCastle(ctx,x,y);return;}
   // Architectural identity follows the original home territory, not its
   // current owner (including Saxon lords who turn Norman on harder settings).
@@ -1063,13 +1064,28 @@ function extractLand(im){
  if(largest.length<3000)throw Error('The island is too small or narrow. Draw a wider outline with room for territories.');
  return land;
 }
+function openRandomPreview(){
+ randomDraftSize=options.randomSize;
+ generateRandomPreview();
+}
+function generateRandomPreview(){
+ previewKind='random';
+ const ticket=++uploadTicket;uploadBusy=true;uploadError='';uploadPreview=null;mode='upload_preview';render();
+ setTimeout(()=>{
+  if(ticket!==uploadTicket)return;
+  try{uploadPreview=randomMap(newMapSeed(),MAP_SIZES[randomDraftSize].count);}
+  catch(e){uploadError=e.message;}
+  finally{uploadBusy=false;render();}
+ },40);
+}
 function generateUpload(){
+ previewKind='upload';
  const ticket=++uploadTicket;uploadBusy=true;uploadError='';uploadPreview=null;mode='upload_preview';render();
  // Yield once so the preview can display the generation message.
  setTimeout(()=>{if(ticket!==uploadTicket)return;try{uploadPreview=uploadedMap(newMapSeed(),uploadLand,MAP_SIZES[uploadSize].count);uploadPreview.identityId=uploadMapId;}catch(e){uploadError=e.message;}finally{uploadBusy=false;render();}},40);
 }
 mapPicker.addEventListener('change',async()=>{
- const file=mapPicker.files?.[0];if(!file)return;uploadMapId='random';
+ const file=mapPicker.files?.[0];if(!file)return;previewKind='upload';uploadMapId='random';
  const ticket=++uploadTicket;uploadBusy=true;uploadError='';uploadLand=null;uploadPreview=null;mode='upload_preview';render();
  try{const land=await readMapImage(file);if(ticket!==uploadTicket)return;uploadLand=land;generateUpload();}
  catch(e){if(ticket!==uploadTicket)return;uploadError=e.message;uploadBusy=false;render();}
@@ -1180,18 +1196,21 @@ function renderUploadPreview(){
    const edge=m.cells[i-1]!==id||m.cells[i+1]!==id||m.cells[i-m.w]!==id||m.cells[i+m.w]!==id;
    c.fillStyle=edge?'#493323':palette[id%palette.length];c.fillRect(x*4,y*4,4,4);
   }
-  for(const id of CASTLES){const [x,y]=m.castles[id];drawMapCastle(c,id,x,y,true,m.artScale,isOneidaMap(m));}
+  for(const id of CASTLES){const [x,y]=m.castles[id];drawMapCastle(c,id,x,y,true,m.artScale,isOneidaMap(m),m);}
   if(isOneidaMap(m))drawOneidaLonghouse(c,oneidaCenter(m));else if(isScotsMap(m))drawScotsFort(c,scotsFortCenter(m));else if(isSeaMap(m))drawSeaBoat(c);else drawSherwood(c,m.forest,m.artScale);c.restore();}
   text(`${m.territoryCount} Territories - 6 Lords`,426,1070,'body',INK,'center');
   if(isPacificMap(m))button('pacific_fixed_size','Duchy (fixed map)',[122,1320,730,1410],'small',true,false,false);
   uploadAcceptButton([122,1130,730,1310]);
  }else{
-  const notice=uploadBusy?'Creating thy kingdom...':(uploadError||'Choose an image of a closed island outline.');
+  const notice=uploadBusy?'Creating thy kingdom...':(uploadError||(previewKind==='random'?'Regenerate to create thy kingdom.':'Choose an image of a closed island outline.'));
   let y=400;for(const line of wrap(notice,'body',615)){text(line,426,y,'body',INK,'center');y+=72;}
-  if(!uploadBusy){let y=850;for(const line of wrap('Use a plain background, a contrasting closed coastline, and optional enclosed lakes.','small',615)){text(line,426,y,'small',LIGHT,'center');y+=54;}}
+  if(!uploadBusy&&previewKind!=='random'){let y=850;for(const line of wrap('Use a plain background, a contrasting closed coastline, and optional enclosed lakes.','small',615)){text(line,426,y,'small',LIGHT,'center');y+=54;}}
  }
- if(!uploadBusy&&uploadLand){MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,s.name,[122+i*206,1320,318+i*206,1410],'small',uploadSize===i));}
- if(!uploadBusy&&uploadLand)button('upload_regenerate','Regenerate Territories',[122,1420,730,1510]);
+ const random=previewKind==='random';
+ if(!uploadBusy&&(random||uploadLand)){
+  MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,s.name,[122+i*206,1320,318+i*206,1410],'small',(random?randomDraftSize:uploadSize)===i));
+  button('upload_regenerate','Regenerate Map',[122,1420,730,1510]);
+ }
  button('upload_back','Back',[122,1620,730,1710]);
 }
 
@@ -1261,7 +1280,7 @@ function setupMapButton(kind,label,x,y){
   buttons.push({key,rect:[x,y,x+184,y+282]});
   buttonFrame(rect,active,true,pressed);
   if(active){c.strokeStyle='#ffe088';c.lineWidth=4;c.strokeRect(x+13,y+13,158,196);}
-  if(kind==='random'&&active){setupMapIcon(kind,x+92+(pressed?2:0),y+91+(pressed?4:0),[.55,.73,.94][options.randomSize]);text(MAP_SIZES[options.randomSize].name,x+92,y+174,'small',INK,'center');}else setupMapIcon(kind,x+92+(pressed?2:0),y+111+(pressed?4:0));
+  setupMapIcon(kind,x+92+(pressed?2:0),y+111+(pressed?4:0));
   text(label,x+92,y+229,'small',active?INK:LIGHT,'center');
 }
 function setupCampaignButton(rect){
@@ -2378,7 +2397,7 @@ function chooseCampaignLady(){
   try{localStorage.setItem(LADY_BAG_KEY,JSON.stringify(ladyBag));}catch(_){}
   return lady;
 }
-function startCampaign(){wrathPlan=null;wrathResult=null;wrathFlashing=false;wrathFlashVisible=false;wrathReturn='orders';arnoldOldColor=null;arnoldFlash=null;atlanticReveal=null;vikingFlash=null;vikingNoticeThrough=0;let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?randomMap(seed,MAP_SIZES[options.randomSize].count):null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isPacificSetup()?preparePacific(mapInfo,worldSetupChoices,options.character,rosterRng):isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
+function startCampaign(){wrathPlan=null;wrathResult=null;wrathFlashing=false;wrathFlashVisible=false;wrathReturn='orders';arnoldOldColor=null;arnoldFlash=null;atlanticReveal=null;vikingFlash=null;vikingNoticeThrough=0;let seed=(Math.random()*4294967296)>>>0;mapInfo=options.map==='upload'?acceptedUpload:options.map==='random'?acceptedRandom:null;if(options.map==='upload'&&!mapInfo)throw Error('Choose an uploaded kingdom first.');if(options.map==='random'&&!mapInfo){openRandomPreview();return;}outlineCache.clear();let world=null;if(isWorldSetup()){if(!worldSetupChoices.length)resetWorldChoices();const rosterRng=new Rng((seed^0x49a6c21b)>>>0),enemyRanks=NORMANS.map(n=>START_RANK[n]);const prepared=isPacificSetup()?preparePacific(mapInfo,worldSetupChoices,options.character,rosterRng):isHistoricalUSA()?prepareUSA(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks,options.difficulty):isHistoricalEngland()?prepareEngland(mapInfo,worldSetupChoices,options.character,rosterRng,SAXON,NORMAN,enemyRanks):prepareWorld(mapInfo,worldSetupChoices,options.character,rosterRng,minimumAssignment,SAXON,NORMAN,enemyRanks);mapInfo=prepared.map;world=prepared.world;}
   assignCampaignNames();if(world)activeIdentity={...activeIdentity,forest:world.kind==='pacific-islands'?'Sacred Realm':world.forest};state=new CrownState({seed,difficulty:options.difficulty,humanChoice:options.character,neighbors:mapInfo?.neighbors||ENGLAND,ladyChoice:world||isPacificMap(mapInfo)?null:chooseCampaignLady(),world,mechanicsOnly:isPacificMap(mapInfo)});mode='orders';clearVisualState();reportTurn=0;reportEntries=[];historyScroll=0;reportMonth='';secondGuideStarted=false;guide='conquest';guideTarget=0;guideTicks=0;transferReturnMode='conquest';resetTransferDraft();quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;pendingTarget=null;pendingMaiden=null;queue=[];summary=[];reportScroll=0;enterOrders(true);}
 function costOf(){return U.reduce((n,u)=>n+quantity[u]*PRICES[u],0)+(wantCastle?20:0);}
 function clearQty(){quantity={soldiers:0,knights:0,catapults:0};wantCastle=false;}
@@ -2786,17 +2805,38 @@ function action(k){
   if(state?.turn===0&&!isCorrectiveGuide()&&['conquest','transfer','plus','confirm','move','province'].includes(guide)&&['orders','conquest','transfer','move','army'].includes(mode)&&['army','read','history','accounts','end','back'].includes(k)){guide='off';guideTarget=0;}
   if(mode==='profile'){if(k==='profile_back'){mode=profileReturnMode;profileLord=null;profileReturnMode=null;}return;}
   if(k.startsWith('profile:')&&state&&mode!=='setup'&&mode!=='ai_phase'){const lord=k.slice(8);if(characterDetails(state,lord)){profileLord=lord;profileReturnMode=mode;mode='profile';}return;}
-  if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;galleryScroll=0;mode='map_gallery';}else if(k==='setup_map:random'){options.randomSize=options.map==='random'?(options.randomSize+1)%MAP_SIZES.length:0;options.map='random';if(HISTORICAL_ROSTER[options.character])options.character=null;}else if(k.startsWith('setup_map:')){options.map=k.split(':')[1];if(HISTORICAL_ROSTER[options.character])options.character=null;}else if(k==='setup_begin')startCampaign();return;}
+  if(mode==='setup'){if(k.startsWith('setup_lord:'))options.character=k.endsWith(':random')?null:k.split(':').slice(1).join(':');else if(k.startsWith('setup_difficulty:'))options.difficulty=k.split(':')[1];else if(k==='setup_map:upload'){uploadSize=acceptedUpload?MAP_SIZES.findIndex(s=>s.count===acceptedUpload.territoryCount):1;if(uploadSize<0)uploadSize=1;galleryScroll=0;mode='map_gallery';}else if(k==='setup_map:random'){openRandomPreview();}else if(k.startsWith('setup_map:')){options.map=k.split(':')[1];if(HISTORICAL_ROSTER[options.character])options.character=null;}else if(k==='setup_begin')startCampaign();return;}
   if(mode==='map_gallery'){
     if(k==='gallery_back'){mode='setup';}
     else if(k==='gallery_upload')openMapPicker();
     else if(k.startsWith('gallery_map:')){
       const map=BUILTIN_MAPS.find(m=>m.id===k.slice('gallery_map:'.length));
-      if(map){uploadMapId=map.id;uploadLand=null;uploadPreview=null;if(map.fixed){uploadTicket++;uploadBusy=false;uploadError='';uploadSize=1;uploadPreview=pacificMap();mode='upload_preview';}else{uploadLand=builtinLand(map);generateUpload();}}
+      if(map){previewKind='upload';uploadMapId=map.id;uploadLand=null;uploadPreview=null;if(map.fixed){uploadTicket++;uploadBusy=false;uploadError='';uploadSize=1;uploadPreview=pacificMap();mode='upload_preview';}else{uploadLand=builtinLand(map);generateUpload();}}
     }
     return;
   }
-  if(mode==='upload_preview'){if(k==='upload_back'){uploadTicket++;uploadBusy=false;mode='map_gallery';}else if(k.startsWith('upload_size:')&&uploadLand&&!uploadBusy){const next=Number(k.split(':')[1]);if(next!==uploadSize&&MAP_SIZES[next]){uploadSize=next;generateUpload();}}else if(k==='upload_regenerate'&&uploadLand&&!uploadBusy)generateUpload();else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){acceptedUpload=uploadPreview;options.map='upload';if(isWorldSetup())resetWorldChoices();else{worldSetupChoices=[];if(HISTORICAL_ROSTER[options.character])options.character=null;}mode='setup';}return;}
+  if(mode==='upload_preview'){
+    const random=previewKind==='random';
+    if(k==='upload_back'){uploadTicket++;uploadBusy=false;uploadPreview=null;mode=random?'setup':'map_gallery';}
+    else if(k.startsWith('upload_size:')&&(random||uploadLand)&&!uploadBusy){
+      const next=Number(k.split(':')[1]);
+      if(MAP_SIZES[next]&&next!==(random?randomDraftSize:uploadSize)){
+        if(random){randomDraftSize=next;generateRandomPreview();}else{uploadSize=next;generateUpload();}
+      }
+    }else if(k==='upload_regenerate'&&(random||uploadLand)&&!uploadBusy){
+      if(random)generateRandomPreview();else generateUpload();
+    }else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){
+      if(random){
+        acceptedRandom=uploadPreview;options.randomSize=randomDraftSize;options.map='random';worldSetupChoices=[];
+        if(HISTORICAL_ROSTER[options.character])options.character=null;
+      }else{
+        acceptedUpload=uploadPreview;options.map='upload';
+        if(isWorldSetup())resetWorldChoices();else{worldSetupChoices=[];if(HISTORICAL_ROSTER[options.character])options.character=null;}
+      }
+      mode='setup';
+    }
+    return;
+  }
   if(k==='notice_ok'){let back=backMode;if(back==='__story__')storyNext();else if(back==='__home_flash__')afterHomeFlash();else if(back==='__home_resume__'){pendingHomeAttack=null;resumeAi();}else if(back==='__home_defeat__'){pendingHomeAttack=null;finishReport();}else{mode=back;if(back==='move'){if(message==='Move into a bordering province')showBorderHint();else if(message.startsWith('Transfer soldiers or knights before marching'))showCorrectiveGuide('help_troops');else if(message.startsWith('You need a catapult to siege this '))showCorrectiveGuide('help_catapult');}}return;}
   if(k==='history_newer'){historyScroll=Math.max(0,historyScroll-1);return;}if(k==='history_older'){historyScroll++;return;}
   if(k==='betrayal_ok'&&mode==='betrayal'){const art=pendingBetrayalSiege;pendingBetrayalSiege=null;if(art)sceneShow(art,'__resume_ai__');else resumeAi();return;}

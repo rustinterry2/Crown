@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v111-pacific-wrath-rivals';
+const CACHE=PREFIX+'v112-random-map-preview';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=shared-parchment-v1",
-  "app.js?v=pacific-wrath-rivals-v1",
+  "app.js?v=random-map-preview-v1",
   "pacific-map.js?v=duchy-v1",
   "campaign-identity.js?v=pacific-terms-v2",
   "world-roster.js?v=pacific-profile-v1",
