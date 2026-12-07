@@ -1959,9 +1959,10 @@ function showLuauResult(){
   setTimeout(()=>{if(mode==='luau_result'&&luauReveal===r){r.phase=1;render();}},500);
   setTimeout(()=>{if(mode==='luau_result'&&luauReveal===r){r.phase=2;render();}},1000);
 }
+function nafanuaPreviouslyBlessed(){return state.ledger.some(e=>e.action==='robin_pledged'&&e.lord===state.human);}
 function betrayedTrustLines(){
-  const warned=state.ledger.some(e=>e.action==='robin_pledged'&&e.lord===state.human);
-  return ['Didst thou think thy deeds were hidden from me?',warned?"I warned thee against seeking Fa'amategataua, yet thou hast defied my command.":"Thou hast stolen Fa'amategataua, a weapon no mortal should command.",'Depart. Thou shalt receive no further favor from me.'];
+  const warned=nafanuaPreviouslyBlessed();
+  return ['Didst thou think thy deeds were hidden from me?',warned?"I warned thee against seeking Fa'amategataua, yet thou hast defied my command.":"Thou hast stolen Fa'amategataua, a weapon no mortal should command.",warned?'Depart. Thou shalt receive no further favor from me.':'Depart. Thou shalt receive no favor from me.'];
 }
 function startPacificWrath(returnTo){
   if(!state.pacificWrathDue()||wrathPlan)return false;
@@ -2570,7 +2571,7 @@ function drawNafanuaAudience(angry=false){
   const im=img[angry?WRATH_ART.throne:NAFANUA_PORTRAIT],scale=Math.min(700/im.width,1170/im.height);
   const w=im.width*scale,h=im.height*scale,x=(W-w)/2,y=270+(1170-h)/2;
   c.save();c.imageSmoothingEnabled=true;c.drawImage(im,x,y,w,h);c.restore();
-  boundedLine(angry?'Thou darest return to my realm?':'Thy courage has summoned me.',W/2,y+h+24,'body',750,80,'#bdbdbd');
+  boundedLine(angry?(sceneOverlay||'Thou darest return to my realm?'):'Thy courage has summoned me.',W/2,y+h+24,'body',750,80,'#bdbdbd');
   button('nafanua_continue','Continue',[165,1560,687,1650],'body',false,true);
 }
 // Use the same original artwork for a tight face-and-crown crop.
@@ -2583,7 +2584,11 @@ function drawNafanuaBlessingPortrait(angry=false){
   c.restore();
 }
 function visitNafanua(returnTo){
-  if(state.pacific_challenge?.weapon_stolen){sceneShow(WRATH_ART.throne,returnTo,betrayedTrustLines().join(' '),returnTo);return;}
+  if(state.pacific_challenge?.weapon_stolen){
+    const q=state.pacific_challenge,returning=nafanuaPreviouslyBlessed()||q.angry_audience_seen;
+    q.angry_audience_seen=true;
+    sceneShow(WRATH_ART.throne,returnTo,betrayedTrustLines().join(' '),returnTo,returning?'Thou darest return to my realm?':'Thou darest come to my realm?');return;
+  }
   if(state.robin_pending){alertText(NAFANUA_MESSAGES.pending,returnTo,null,null,NAFANUA_TITLE);return;}
   if(state.lords[state.human].robin_uses_remaining<=0){alertText(NAFANUA_MESSAGES.exhausted,returnTo,null,null,NAFANUA_TITLE);return;}
   const firstGrant=state.lords[state.human].robin_uses_remaining===3;
