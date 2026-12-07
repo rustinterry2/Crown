@@ -1,5 +1,5 @@
 import {pacificMap,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=duchy-v1';
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-ranks-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-profile-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-terms-v2';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
@@ -1411,10 +1411,14 @@ function characterRecord(game,lord){
  // Neutral claims are conquests only; hostile unopposed captures are victories,
  // counted separately from actual combat. Renown is not AI ability.
  const points=record.wins+record.unopposedWins+2*record.defeated+Math.floor(record.conquests/3);
- const tiers=[HISTORICAL_ROSTER[lord]?.reputation||START_REPUTATION[lord]||'Unproven','Noted','Renowned','Formidable','Feared','Legendary'];
+ const tiers=[(game.world?.kind==='pacific-islands'?PACIFIC_ROSTER[lord]?.reputation:null)||HISTORICAL_ROSTER[lord]?.reputation||START_REPUTATION[lord]||'Unproven','Noted','Renowned','Formidable','Feared','Legendary'];
  const thresholds=[0,2,5,9,14,21];
  record.reputation=tiers[thresholds.reduce((idx,threshold,i)=>points>=threshold?i:idx,0)];
  return record;
+}
+// Compact troop counts for the Pacific character dossier only.
+function profileArmySummary(game,army){
+ return game.world?.kind==='pacific-islands'?`${army.soldiers} F / ${army.knights} EW / ${army.catapults} WC`:SUMMARY(army);
 }
 function characterDetails(game,lord){
  const p=game.lords[lord];
@@ -1486,7 +1490,7 @@ function characterDetails(game,lord){
  if(p.spouse)rows.push(['Spouse',p.spouse]);
  if(union)rows.push(['Joined forces with',union.ally]);
  if(own)rows.push(['Treasury',p.treasury+' gold'],['Monthly income',game.income(lord)+' gold'],
-   ['Field army',SUMMARY(p.campaign_army)],['Stronghold garrison',SUMMARY(p.home_army)]);
+   ['Field army',profileArmySummary(game,p.campaign_army)],['Stronghold garrison',profileArmySummary(game,p.home_army)]);
  if(own&&weaponVisible(game))rows.push([WEAPON_NAME,weaponLocationLabel(game)]);
  return {subtitle:(game.world?.kind==='united-states'?(p.faction==='Saxon'?'Patriot':'Loyalist'):game.world?.kind==='england-custom'?(p.faction==='Saxon'?'Royalist':'Usurper'):p.faction+' Lord')+' of '+T[p.home_province][0],flavor:lord===ARNOLD&&game.world?.kind==='united-states'&&p.faction==='Norman'?'A former Continental commander who abandoned the Patriot cause and now fights for the Crown.':game.world?HISTORICAL_ROSTER[lord].flavor:CHARACTER_FLAVOR[lord],rows};
 }

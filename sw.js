@@ -1,14 +1,14 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v109-pacific-ranks';
+const CACHE=PREFIX+'v110-pacific-profile';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=shared-parchment-v1",
-  "app.js?v=pacific-ranks-v1",
+  "app.js?v=pacific-profile-v1",
   "pacific-map.js?v=duchy-v1",
   "campaign-identity.js?v=pacific-terms-v2",
-  "world-roster.js?v=pacific-ranks-v1",
+  "world-roster.js?v=pacific-profile-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=gallery-order-v1",
   "random-map.js?v=realm-sizes-v2",
