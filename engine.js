@@ -160,8 +160,8 @@ export class CrownState{
     const assignments={};
     const pacific=world?.kind==='pacific-islands';
     if(pacific){
-      this.pacific_challenge={status:'available',ally:null,last_checked_turn:-1,weapon_stolen:false,wrath_pending:false,former_territories:[]};
       this.pacific_challenge_rng=new Rng((this.seed^0x7ea5c4d1)>>>0);
+      this.pacific_challenge={status:'available',ally:null,scheduled_turn:5+Math.floor(this.pacific_challenge_rng.random()*6),weapon_stolen:false,wrath_pending:false,former_territories:[]};
       const active=[this.human,...others,...normans];
       if(active.length!==6||new Set(active).size!==6||active.some(n=>!this.ids.includes(world.homes?.[n]))||new Set(active.map(n=>world.homes[n])).size!==6)throw Error('Invalid Pacific starting locations');
       active.forEach(n=>assignments[world.homes[n]]=n);
@@ -209,17 +209,18 @@ export class CrownState{
   // Separate Pacific political story; do not enable the original marriage event.
   pacificChallengeCandidates(){
     const q=this.pacific_challenge;
-    if(this.world?.kind!=='pacific-islands'||!q||q.status!=='available'||this.outcome||this.territoryCount(this.human)<Math.ceil(this.ids.length*.30))return [];
+    if(this.world?.kind!=='pacific-islands'||!q||q.status!=='available'||this.outcome)return [];
     return Object.keys(this.lords).filter(l=>l!==this.human&&this.lords[l].alive&&this.friendly(this.human,l)&&this.provinces[this.lords[l].home_province]?.owner===l);
   }
   offerPacificChallenge(){
     const q=this.pacific_challenge;if(!q||this.outcome)return null;
     if(q.status==='offered')return q.ally;
-    if(q.status!=='available'||this.turn<1||q.last_checked_turn===this.turn)return null;
-    q.last_checked_turn=this.turn;
+    // turn counts completed months; the first player turn is numbered 1.
+    if(q.status!=='available'||this.turn+1<q.scheduled_turn)return null;
+    if(this.turn+1>q.scheduled_turn){q.status='skipped';return null;}
     const candidates=this.pacificChallengeCandidates();
-    if(!candidates.length||this.pacific_challenge_rng.random()>=.10)return null;
-    q.ally=this.pacific_challenge_rng.choice(candidates);q.status='offered';
+    if(!candidates.length){q.status='skipped';return null;}
+    q.ally=candidates.length===1?candidates[0]:this.pacific_challenge_rng.choice(candidates);q.status='offered';
     this.event('pacific_challenge_offered',this.human,null,{ally:q.ally});return q.ally;
   }
   answerPacificChallenge(accept){
