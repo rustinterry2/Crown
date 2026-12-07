@@ -1606,7 +1606,7 @@ const configs={
 // Generated kingdoms share England's factions and forest, but keep fictional geography.
 // Preserve the existing identity for user-uploaded outlines and unknown custom maps.
 const uploadedRandomConfig=configs.random;
-configs.random={...uploadedRandomConfig,friend:'Saxon',foe:'Norman',forest:'Sherwood Forest'};
+configs.random={...uploadedRandomConfig,name:'Thy Kingdom',land:'the kingdom',friend:'Saxon',foe:'Norman',forest:'Sherwood Forest'};
 function campaignConfig(id){return id==='uploaded-random'?uploadedRandomConfig:configs[id]||uploadedRandomConfig;}
 // Pacific display vocabulary only; engine and storage keep their original keys.
 export function pacificCopy(value){
