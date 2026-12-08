@@ -328,8 +328,14 @@ export function choiceRanks(choices,kind){
 }
 export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
-export function worldChoices(rng,kind='known-world'){
- if(kind==='pacific-islands')return WORLD_RANKS.map(rank=>rng.choice(Object.keys(PACIFIC_ROSTER).filter(n=>PACIFIC_ROSTER[n].rank===rank)));
+export function worldChoices(rng,kind='known-world',map=null){
+ if(kind==='pacific-islands'){
+   const used=new Set();
+   return WORLD_RANKS.map(rank=>{
+     const choices=Object.keys(PACIFIC_ROSTER).filter(n=>PACIFIC_ROSTER[n].rank===rank&&!used.has(map?.homeByOrigin?.[PACIFIC_ROSTER[n].origin]??PACIFIC_ROSTER[n].origin));
+     const name=rng.choice(choices);used.add(map?.homeByOrigin?.[PACIFIC_ROSTER[name].origin]??PACIFIC_ROSTER[name].origin);return name;
+   });
+ }
  if(kind==='england-custom'||kind==='united-states'){
    // Draw one uniformly random member of each fixed tier in rank order.
    const england=kind==='england-custom',fixed=england?ENGLAND_START_RANK:USA_START_RANK;
@@ -343,11 +349,16 @@ export function preparePacific(map,choices,selected,rng){
  if(choices.length!==4||new Set(choices).size!==4||choices.some((n,i)=>PACIFIC_ROSTER[n]?.rank!==WORLD_RANKS[i]))throw Error('Invalid Pacific choices');
  const human=choices.includes(selected)?selected:rng.choice(choices);
  const allies=rng.shuffle(choices.filter(n=>n!==human)).slice(0,2);
- const enemies=rng.shuffle(Object.keys(PACIFIC_ROSTER).filter(n=>!choices.includes(n))).slice(0,3);
+ const homeByName=map.homeByOrigin||Object.fromEntries(Object.entries(map.territoryNames).map(([id,place])=>[place.name,Number(id)]));
+ const used=new Set([human,...allies].map(n=>homeByName[PACIFIC_ROSTER[n].origin]));
+ const enemies=[];
+ for(const n of rng.shuffle(Object.keys(PACIFIC_ROSTER).filter(n=>!choices.includes(n)))){
+   const id=homeByName[PACIFIC_ROSTER[n].origin];if(used.has(id))continue;used.add(id);enemies.push(n);if(enemies.length===3)break;
+ }
  const active=[human,...allies,...enemies];
- const homeByName=Object.fromEntries(Object.entries(map.territoryNames).map(([id,place])=>[place.name,Number(id)]));
  const homes=Object.fromEntries(active.map(n=>[n,homeByName[PACIFIC_ROSTER[n].origin]]));
- if(active.some(n=>!map.neighbors[homes[n]])||new Set(Object.values(homes)).size!==active.length)throw Error('Invalid Pacific historical homes');
+ if(map.originAnchors){map=cloneMap(map);for(const n of active){const anchor=map.originAnchors[PACIFIC_ROSTER[n].origin],id=homes[n];map.castles[id]=[...anchor.castle];map.horses[id]=[...anchor.horse];}}
+ if(active.length!==6||active.some(n=>!map.neighbors[homes[n]])||new Set(Object.values(homes)).size!==active.length)throw Error('Invalid Pacific historical homes');
  return {map,world:{kind:'pacific-islands',human,allies,enemies,homes,ranks:choiceRanks(active,'pacific-islands'),forest:'',shorts:Object.fromEntries(active.map(n=>[n,PACIFIC_ROSTER[n].short]))}};
 }
 function cloneMap(map){return {...map,cells:[...map.cells],neighbors:Object.fromEntries(Object.entries(map.neighbors).map(([k,v])=>[k,[...v]])),castles:Object.fromEntries(Object.entries(map.castles).map(([k,v])=>[k,[...v]])),horses:Object.fromEntries(Object.entries(map.horses).map(([k,v])=>[k,[...v]])),forest:[...map.forest]};}
