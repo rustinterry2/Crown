@@ -43,7 +43,7 @@ function benefactor(){return state?.world?.benefactor||'Robin Hood';}
 const isSeaPeople=(game=state)=>game?.world?.kind==='known-world';
 const isSeaMap=m=>m?.identityId==='known-world';
 const isScots=(game=state)=>game?.world?.kind==='england-custom';
-const CUSTOM_ENGLAND_ART=Object.freeze({"saxon_castle.png":"custom_saxon_castle.webp","norman_castle.png":"custom_norman_castle.webp","castle_under_construction.webp":"custom_castle_under_construction.webp","revolt_council.webp":"custom_revolt_council.webp","home_castle_under_attack.png":"custom_stronghold_under_attack.webp","stronghold_fallen_message.png":"custom_stronghold_fallen_message.webp","home_castle_fallen.png":"custom_fallen_castle.webp","victory_message.png":"custom_victory_message.webp","the_end.png":"custom_the_end.webp","conquest_complete.jpg":"custom_conquest_complete.webp"});
+const CUSTOM_ENGLAND_ART=Object.freeze({"saxon_castle.png":"custom_saxon_castle.webp","norman_castle.png":"custom_norman_castle.webp","castle_under_construction.webp":"custom_castle_under_construction.webp","revolt_council.webp":"custom_revolt_council.webp","home_castle_under_attack.png":"custom_stronghold_fallen_message.webp","stronghold_fallen_message.png":"custom_stronghold_under_attack.webp","home_castle_fallen.png":"custom_fallen_castle.webp","victory_message.png":"custom_victory_message.webp","the_end.png":"custom_the_end.webp","conquest_complete.jpg":"custom_conquest_complete.webp"});
 const KNOWN_WORLD_ART=Object.freeze({
   'saxon_castle.png':'world_sovereign_stronghold.webp',
   'norman_castle.png':'world_imperialist_stronghold.webp',
@@ -2141,7 +2141,7 @@ function drawNotice(){
     const im=img[noticeIllustration];
     if(isSeaPeople()&&['world_victory_message.webp','world_conquest_complete.webp','world_stronghold_fallen.webp'].includes(noticeIllustration)){
       drawWorldTopNotice(message,im);
-    }else if(isScots()&&['custom_victory_message.webp','custom_conquest_complete.webp','custom_stronghold_fallen_message.webp'].includes(noticeIllustration)){
+    }else if(isScots()&&['custom_victory_message.webp','custom_conquest_complete.webp','custom_stronghold_under_attack.webp'].includes(noticeIllustration)){
       drawEnglandSideNotice(message,im);
     }else{
       const r=rescueIllustrationLayout(message,im);
