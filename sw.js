@@ -1,12 +1,12 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v123-pacific-regenerate';
+const CACHE=PREFIX+'v124-pacific-reclaim-realm';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=shared-parchment-v1",
-  "app.js?v=pacific-regenerate-v1",
-  "pacific-map.js?v=regenerate-v1",
+  "app.js?v=pacific-regenerate-v2",
+  "pacific-map.js?v=regenerate-v2",
   "campaign-identity.js?v=pacific-priority-terms-v1",
   "world-roster.js?v=pacific-regenerate-v1",
   "world-geography.js?v=capital-v1",

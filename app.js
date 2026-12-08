@@ -1,4 +1,4 @@
-import {pacificMap,pacificClanMap,pacificClanId,pacificChiefdomMap,randomPacificMap,PACIFIC_CHIEFDOM_NEW_ISLANDS,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=regenerate-v1';
+import {pacificMap,pacificClanMap,pacificClanId,pacificChiefdomMap,randomPacificMap,PACIFIC_CHIEFDOM_NEW_ISLANDS,PACIFIC_RECT,PACIFIC_IMAGE,PACIFIC_FIXED_REALM} from './pacific-map.js?v=regenerate-v2';
 import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-regenerate-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-priority-terms-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
@@ -114,7 +114,7 @@ const NAFANUA_ART='nafanua_audience';
 const NAFANUA_CLUB='pacific_nafanua_club.webp';
 const NAFANUA_PORTRAIT='pacific_nafanua_underworld.webp';
 // Source-map coordinates, not a province: the unused ocean southeast of Hawaii.
-const NAFANUA_CENTER=[610,420];
+const NAFANUA_CENTER=PACIFIC_FIXED_REALM;
 const NAFANUA_HALF_W=31,NAFANUA_HALF_H=38;
 const NAFANUA_WARNING_PARAGRAPHS=Object.freeze([
   'I shall bestow upon thy warriors my divine favor. Thy enemies shall weaken before thee in thy next battle.',
