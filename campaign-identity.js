@@ -1610,14 +1610,17 @@ configs.random={...uploadedRandomConfig,name:'Thy Kingdom',land:'the kingdom',fr
 function campaignConfig(id){return id==='uploaded-random'?uploadedRandomConfig:configs[id]||uploadedRandomConfig;}
 // Pacific display vocabulary only; engine and storage keep their original keys.
 export function pacificCopy(value){
- const words={troop:'warrior',troops:'warriors',soldier:'fighter',soldiers:'fighters',knight:'elite warrior',knights:'elite warriors',catapult:'war canoe',catapults:'war canoes',army:'warband',armies:'warbands',stronghold:'chiefdom',strongholds:'chiefdoms',castle:'fort',castles:'forts',garrison:'defenders',garrisons:'defenders',garrisoned:'stationed',garrisoning:'stationing'};
+ const words={troop:'warrior',troops:'warriors',soldier:'fighter',soldiers:'fighters',knight:'elite warrior',knights:'elite warriors',catapult:'war canoe',catapults:'war canoes',army:'warband',armies:'warbands',stronghold:'chiefdom',strongholds:'chiefdoms',castle:'fort',castles:'forts',garrison:'defenders',garrisons:'defenders',garrisoned:'stationed',garrisoning:'stationing',lord:'chief',lords:'chiefs',vassal:'recruit',vassals:'recruits',province:'territory',provinces:'territories',gold:'wealth',tax:'tribute',taxes:'tribute',bombard:'ranged attack'};
  const keepCase=(m,v)=>m===m.toUpperCase()?v.toUpperCase():m[0]===m[0].toUpperCase()?v[0].toUpperCase()+v.slice(1):v;
  return String(value)
+  .replace(/\bRoyal Accounts\b/gi,m=>m===m.toUpperCase()?'CHIEFDOM ACCOUNTS':m[0]===m[0].toUpperCase()?'Chiefdom Accounts':'chiefdom accounts')
+  .replace(/\bGold\s*\/\s*month\b/gi,m=>keepCase(m,'monthly tribute'))
+  .replace(/\bBombard\b/g,'Ranged Attack')
   .replace(/\b(?:a\s+)?(\d+)[ -]soldiers?\s+garrison\b/gi,(m,n)=>n+' '+(n==='1'?'defender':'defenders'))
-  .replace(/\b(troops?|soldiers?|knights?|catapults?|army|armies|strongholds?|castles?|garrison(?:s|ed|ing)?)\b/gi,m=>keepCase(m,words[m.toLowerCase()]))
+  .replace(/\b(troops?|soldiers?|knights?|catapults?|army|armies|strongholds?|castles?|garrison(?:s|ed|ing)?|lords?|vassals?|provinces?|gold|tax(?:es)?|bombard)\b/gi,m=>keepCase(m,words[m.toLowerCase()]))
   .replace(/\ban (warband|fighter|war canoe|chiefdom|fort)\b/gi,(m,n)=>(m[0]==='A'?'A':'a')+' '+n)
   .replace(/\ba (elite warrior)\b/gi,(m,n)=>(m[0]==='A'?'An':'an')+' '+n)
-  .replace(/\b1 (fighters|elite warriors|war canoes|warriors|defenders)\b/gi,(m,n)=>'1 '+n.slice(0,-1));
+  .replace(/\b1 (fighters|elite warriors|war canoes|warriors|defenders|recruits)\b/gi,(m,n)=>'1 '+n.slice(0,-1));
 }
 export function pacificSummary(army){
  return [[army.soldiers,'fighter'],[army.knights,'elite warrior'],[army.catapults,'war canoe']].map(([n,label])=>n+' '+label+(n===1?'':'s')).join(' / ');
