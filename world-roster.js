@@ -558,7 +558,7 @@ const SIX_USA_RANKS=Object.freeze({...USA_START_RANK,'Benedict Arnold':'Strong',
 const SIX_CLASSIC_LORDS=Object.freeze(['Wolfric the Wild','Geoffrey Longsword','Cedric of Rotherwood','Wilfred of Ivanhoe']);
 export function sixRealmsRoster(startRanks,shorts,ladies){
  const roster={};
- for(const [name,rank] of Object.entries(startRanks))roster[name]={short:shorts[name],asset:'portrait_'+shorts[name].toLowerCase()+'.png',gender:'male',rank:rank==='Exalted'?'Excellent':rank,story:'six-realms-classic',flavor:'A ruler of the medieval realm.'};
+ for(const name of SIX_CLASSIC_LORDS)roster[name]={short:shorts[name],asset:'amiga_'+shorts[name].toLowerCase()+'.png',gender:'male',rank:startRanks[name],story:'six-realms-classic',flavor:'A ruler of the medieval realm.'};
  for(const [name,record] of Object.entries(ladies))roster[name]={...record,short:name,gender:'female',rank:'Average',story:'six-realms-classic',originalLady:true};
  for(const [name,record] of Object.entries(HISTORICAL_ROSTER))roster[name]={...record,rank:SIX_WORLD_RANKS[name],story:'known-world'};
  for(const [name,record] of Object.entries(ENGLAND_ROSTER))roster[name]={...record,rank:ENGLAND_START_RANK[name],story:'england-custom'};
