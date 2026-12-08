@@ -1668,6 +1668,7 @@ function drawCharacterProfile(){
  profileFit(profileLord===VIKINGS?VIKING_LEADER:profileLord,426,106,'name',682);
  rule(183);
  drawPortrait(profileLord,[223,210,629,675],false);
+ buttons.push({key:'profile_enlarge',rect:[223,210,629,675]});
  profileFit(details.subtitle,426,694,'body',680);
  let flavorY=754;
  for(const line of wrap(details.flavor||'','small',650)){text(line,426,flavorY,'small',LIGHT,'center');flavorY+=49;}
@@ -1685,6 +1686,15 @@ function drawCharacterProfile(){
  button('profile_back','Back',[165,1640,687,1728]);
 }
 
+// Show the exact artwork used by the dossier, uncropped and without a frame.
+function drawEnlargedProfile(){
+ const im=portraitPath(profileLord);
+ c.fillStyle='#000';c.fillRect(0,0,W,H);
+ const availableH=H-112,ratio=Math.min(W/im.width,availableH/im.height),dw=im.width*ratio,dh=im.height*ratio;
+ c.save();c.imageSmoothingEnabled=false;
+ c.drawImage(im,(W-dw)/2,(availableH-dh)/2,dw,dh);c.restore();
+ button('profile_image_continue','Continue',[165,H-86,687,H-14],'body',false,true);
+}
 function drawOrders(){
  header('Your orders?',status());
  [['conquest','Seek Conquest',1186],['army','Build Army',1284],['read','Read Map',1382],['end','End Month',1480],['history','Chronicle',1578]].forEach(([k,s,y])=>button(k,s,[85,y,505,y+90]));
@@ -2371,7 +2381,7 @@ function secondGuideTap(key){
 }
 function drawGuide(){if(guide==='off'||!['orders','conquest','transfer','move','army'].includes(mode)||(guide==='border_hint'&&mode!=='move'))return;let target={conquest:'conquest',transfer:'transfer',plus:'transfer_right:soldiers',confirm:'transfer_confirm',move:'move',...SECOND_GUIDE_TARGETS}[guide],btn=buttons.find(b=>b.key===target);const correction=correctiveGuideTarget();if(isCorrectiveGuide()&&!correction)return;if(correction?.key)btn=buttons.find(b=>b.key===correction.key);let x,y;if(guide==='province'||guide==='border_hint'||correction?.province){const id=correction?.province||guideTarget;let pt=mapInfo?.type==='random'?mapInfo.horses[id]:HORSES[id];if(!pt)return;[x,y]=isPacificMap(mapInfo)?pacificPoint(pt):pt;y-=37;}else if(btn){x=(btn.rect[0]+btn.rect[2])/2;y=btn.rect[1]-23;}else return;c.fillStyle='#ffd34f';c.strokeStyle=uiColor('#5e3513');c.lineWidth=4;let dy=Math.sin(guideTicks/3)*8;c.beginPath();c.moveTo(x-18,y-35+dy);c.lineTo(x+18,y-35+dy);c.lineTo(x+18,y-10+dy);c.lineTo(x+29,y-10+dy);c.lineTo(x,y+17+dy);c.lineTo(x-29,y-10+dy);c.lineTo(x-18,y-10+dy);c.closePath();c.fill();c.stroke();}
 function render(){warbandPulsePoint=null;try{renderFrame();}finally{syncWarbandPulse();}}
-function renderFrame(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(isPacific()&&scene===WRATH_ART.throne)drawNafanuaAudience(true);else if(isPacific()&&(Object.hasOwn(PACIFIC_CHALLENGE_CAPTIONS,scene)||Object.hasOwn(WRATH_CAPTIONS,scene)||Object.values(PACIFIC_ENDING_ART).includes(scene)))drawPacificChallengeScene(scene);else if(isPacific()&&(scene===LUAU_ARRIVAL||scene===LUAU_FIRE))drawLuauScene(scene);else if(scene===NAFANUA_ART&&isPacific())drawNafanuaAudience();else if(scene==='oneida_audience'&&isOneida())drawOneidaAudience();else if(scene==='scots_audience'&&isScots())drawScotsAudience();else if(scene==='sea_people_audience'&&isSeaPeople())drawSeaPeopleAudience();else if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'luau_result':drawLuauResult();break;case 'pacific_wrath_revolt':drawPacificWrathRevolt();break;case 'pacific_ending':drawPacificEnding();break;case 'pacific_challenge_offer':drawPacificChallengeOffer();break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
+function renderFrame(){if(!fontMetrics)return;startSecondGuide();gameCanvas.style.touchAction=['report','army','transfer','map_gallery'].includes(mode)?'none':'manipulation';buttons.length=0;c.clearRect(0,0,W,H);if(mode==='splash'){fullScreen('title_splash.png');return;}if(mode==='scene'){if(isPacific()&&scene===WRATH_ART.throne)drawNafanuaAudience(true);else if(isPacific()&&(Object.hasOwn(PACIFIC_CHALLENGE_CAPTIONS,scene)||Object.hasOwn(WRATH_CAPTIONS,scene)||Object.values(PACIFIC_ENDING_ART).includes(scene)))drawPacificChallengeScene(scene);else if(isPacific()&&(scene===LUAU_ARRIVAL||scene===LUAU_FIRE))drawLuauScene(scene);else if(scene===NAFANUA_ART&&isPacific())drawNafanuaAudience();else if(scene==='oneida_audience'&&isOneida())drawOneidaAudience();else if(scene==='scots_audience'&&isScots())drawScotsAudience();else if(scene==='sea_people_audience'&&isSeaPeople())drawSeaPeopleAudience();else if(scene==='world_forest_audience'&&state?.world)drawWorldForestAudience();else fullScreen(scene,sceneOverlay);return;}if(mode==='setup'){renderSetup();return;}if(mode==='map_gallery'){renderMapGallery();return;}if(mode==='upload_preview'){renderUploadPreview();return;}if(mode==='profile'){drawCharacterProfile();return;}if(mode==='profile_image'){drawEnlargedProfile();return;}renderMap();switch(mode){case 'orders':drawOrders();break;case 'read':drawRead();break;case 'conquest':drawConquest();break;case 'army':drawArmy();break;case 'castle_pick':drawCastlePick();break;case 'transfer':drawTransfer();break;case 'move':drawMove();break;case 'battle':drawBattle();break;case 'passage':drawPassage();break;case 'report':drawReport();break;case 'history':drawHistory();break;case 'accounts':drawAccounts();break;case 'notice':drawNotice();break;case 'random_event':drawRandomEvent();break;case 'betrayal':drawBetrayal();break;case 'tournament_offer':drawInvitation(false);break;case 'luau_result':drawLuauResult();break;case 'pacific_wrath_revolt':drawPacificWrathRevolt();break;case 'pacific_ending':drawPacificEnding();break;case 'pacific_challenge_offer':drawPacificChallengeOffer();break;case 'maiden_offer':drawInvitation(true);break;case 'ai_phase':drawAi();break;}drawGuide();}
 function alertText(s,back=mode,face=null,illustration=null,title='A Royal Message'){noticeTitle=title;message=s;backMode=back;noticePortrait=isPacific()?(state.lords[face]?face:null):(classicPortraitCampaign()&&face==='Robin Hood'||options.map==='random'&&NORMANS.includes(face))?null:face;noticeIllustration=isPacific()?(illustration===LUAU_FIRE?illustration:null):campaignArt(illustration);mode='notice';render();}
 function sceneShow(file,returnMode=mode,notice='',noticeBack=returnMode,overlay=''){scene=campaignArt(file);sceneReturn=returnMode;sceneNotice=notice;sceneNoticeBack=noticeBack;sceneOverlay=overlay;mode='scene';render();}
 function drawPacificEnding(){
@@ -2860,12 +2870,13 @@ function prepareMapShortcut(){
 const CONTINUE_MODES={pacific_wrath_revolt:'pacific_wrath_ok',notice:'notice_ok',report:'report_ok',random_event:'random_event_ok',betrayal:'betrayal_ok'};
 const FOREST_VISIT_MODES=new Set(['orders','conquest','move','battle','passage','read','history','accounts','army','transfer','castle_pick']);
 function lowerContinueKey(x,y){
+  if(mode==='profile_image'&&x>=0&&x<=W&&y>=0&&y<=H)return 'profile_image_continue';
   return x>=0&&x<=W&&y>=H/2&&y<=H?(mode==='luau_result'?(luauReveal?.phase===2?'luau_result_ok':null):CONTINUE_MODES[mode]||null):null;
 }
 function handleClick(x,y){if(arnoldFlash||atlanticReveal||vikingFlash||wrathFlashing)return;if(mode==='splash'){mode='setup';render();return;}if(mode==='scene'){let back=sceneReturn;if(sceneNotice){let n=sceneNotice,b=sceneNoticeBack;sceneNotice='';alertText(n,b,(['world_forest_audience','sea_people_audience','scots_audience','oneida_audience'].includes(scene)&&state?.world)?benefactor():!classicPortraitCampaign()&&/Robin pledges/.test(n)?'Robin Hood':null,null,scene===WRATH_ART.throne?BETRAYED_TITLE:scene===NAFANUA_ART?NAFANUA_TITLE:scene==='oneida_audience'?'A Dispatch':undefined);return;}if(back==='__wrath_next__')advancePacificWrathScene();else if(back==='__pacific_challenge_next__')advancePacificChallengeScene();else if(back==='__luau_result__')showLuauResult();else if(back==='__story__')storyNext();else if(back==='__new_campaign__'){freshSetup();render();}else if(back==='__home_attack_intro__')afterHomeIntro();else if(back==='__resume_ai__')resumeAi();else{mode=back;render();}return;}if(mode==='ai_phase')return;
   let key=lowerContinueKey(x,y)||buttons.slice().reverse().find(b=>x>=b.rect[0]&&y>=b.rect[1]&&x<=b.rect[2]&&y<=b.rect[3])?.key;
   if(key){try{action(key);}catch(e){console.error(e);if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'){uploadError=e.message;uploadBusy=false;mode='upload_preview';}else alertText(e.message);}render();if(!['ai_phase'].includes(mode))return;}
-  if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile'||mode==='luau_result'||mode==='pacific_challenge_offer'||mode==='pacific_wrath_revolt'||mode==='pacific_ending'||(isPacific()&&state.outcome&&['history','accounts'].includes(mode)))return;
+  if(mode==='setup'||mode==='upload_preview'||mode==='map_gallery'||mode==='profile'||mode==='profile_image'||mode==='luau_result'||mode==='pacific_challenge_offer'||mode==='pacific_wrath_revolt'||mode==='pacific_ending'||(isPacific()&&state.outcome&&['history','accounts'].includes(mode)))return;
   // The longship is a historical marker, not a movement or assistance target.
   if(mode==='read'&&isScots()&&state.viking_spawned&&state.viking_boat&&Math.abs(x-state.viking_boat[0])<=25&&Math.abs(y-state.viking_boat[1])<=19){
     profileLord=VIKINGS;profileReturnMode='read';mode='profile';render();return;
@@ -2950,6 +2961,9 @@ function action(k){
     if(mode==='history'){if(k==='history_newer')historyScroll=Math.max(0,historyScroll-1);else if(k==='history_older')historyScroll++;else if(k==='accounts')mode='accounts';else if(k==='back')mode='pacific_ending';return;}
     if(mode==='accounts'){if(k==='back_history'||k==='back')mode='history';return;}
   }
+  // Profile artwork navigation is purely visual and must not advance or dismiss tutorials.
+  if(mode==='profile_image'){if(k==='profile_image_continue')mode='profile';return;}
+  if(mode==='profile'&&k==='profile_enlarge'){mode='profile_image';return;}
   secondGuideTap(k);
   // Dismiss the first-turn arrow if the player chooses an unrelated action,
   // just as the second-turn recruitment tutorial is dismissed on deviation.
