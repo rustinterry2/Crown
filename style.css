@@ -2,3 +2,9 @@
 
 /* The canvas is an interactive game surface, not selectable page content. */
 html,body,.game-shell,canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+
+/* Human-turn warband marker: animate only this layer, never the canvas. */
+.warband-pulse{position:fixed;z-index:2;pointer-events:none;border:2px solid #ffdf24;border-radius:50%;box-shadow:0 0 3px #674210,0 0 5px #ffe560;transform:translate(-50%,-50%);animation:warband-pulse 1.25s ease-in-out infinite;will-change:transform,opacity}
+.warband-pulse[hidden]{display:none}
+@keyframes warband-pulse{0%,100%{transform:translate(-50%,-50%) scale(.92);opacity:.68}50%{transform:translate(-50%,-50%) scale(1.18);opacity:1}}
+@media(prefers-reduced-motion:reduce){.warband-pulse{animation:none;opacity:1}}
