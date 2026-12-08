@@ -3248,7 +3248,7 @@ function action(k){
     const rank=state.changeRank(state.human,1),ally=pendingMaiden,captive=state.lady,home=T[state.lords[ally].home_province][0];
     storyBegin([
       ['text_top',`By night thou dost approach ${T[state.world.rescue.captiveHome][0]} Stronghold. ${captive} awaits rescue within its walls.`,'rescue_castle_night.png','A Lord in Peril'],
-      ['scene',rescueScene(state.human)],
+      ['scene','amiga_'+SHORT[captive].toLowerCase()+'.png'],
       ['text_portrait',`Thy courage overcomes the guards. ${captive} is freed from captivity and pledges his devotion to thee.`,captive,'A Lord Rescued'],
       ['action','union'],
       ['text_portrait',`${captive} takes thee as his wife. The lands of ${SHORT[ally]} now stand with thine. Thirty soldiers await thee at ${home} Stronghold. Thy leadership is now ${rank}.`,captive,'A Royal Union']
