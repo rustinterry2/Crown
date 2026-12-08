@@ -1,5 +1,5 @@
-import {pacificMap,pacificClanMap,pacificClanId,pacificChiefdomMap,PACIFIC_CHIEFDOM_NEW_ISLANDS,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=chiefdom-v1';
-import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-clan-v1';
+import {pacificMap,pacificClanMap,pacificClanId,pacificChiefdomMap,randomPacificMap,PACIFIC_CHIEFDOM_NEW_ISLANDS,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=regenerate-v1';
+import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-regenerate-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-priority-terms-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
@@ -290,10 +290,14 @@ function chiefdomArtwork(){
    else if((x>0&&mask[i-1])||(x<w-1&&mask[i+1])||(y>0&&mask[i-w])||(y<h-1&&mask[i+w])){d[k]=74;d[k+1]=48;d[k+2]=30;d[k+3]=255;}
  }
  lx.putImageData(im,0,0);
+ const originalLand=document.createElement('canvas');originalLand.width=w;originalLand.height=h;originalLand.getContext('2d').drawImage(land,0,0);
  for(const islands of Object.values(PACIFIC_CHIEFDOM_NEW_ISLANDS))for(const [x,y,rx,ry] of islands){
    lx.beginPath();lx.moveTo(x-rx,y);lx.lineTo(x-rx*.5,y-ry);lx.lineTo(x+rx*.6,y-ry*.8);lx.lineTo(x+rx,y+ry*.3);lx.lineTo(x+rx*.2,y+ry);lx.closePath();lx.fillStyle='#f5e8bf';lx.fill();lx.strokeStyle='#4a301e';lx.lineWidth=1;lx.stroke();
  }
- const art=document.createElement('canvas');art.width=w;art.height=h;const ax=art.getContext('2d');
+ return {land,originalLand,art:pacificBoundaryArtwork(m,land)};
+}
+function pacificBoundaryArtwork(m,land){
+ const [ox,oy,w,h]=PACIFIC_RECT,art=document.createElement('canvas');art.width=w;art.height=h;const ax=art.getContext('2d');
  ax.strokeStyle='#785536';ax.lineWidth=1.35;ax.lineJoin='round';ax.beginPath();
  const at=(x,y)=>x>=0&&x<m.w&&y>=0&&y<m.h?m.cells[y*m.w+x]:0;
  for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){
@@ -303,13 +307,41 @@ function chiefdomArtwork(){
    if(!at(x+1,y)){ax.moveTo(px+4,py);ax.lineTo(px+4,py+4);}
    if(!at(x,y+1)){ax.moveTo(px,py+4);ax.lineTo(px+4,py+4);}
  }
- ax.stroke();ax.drawImage(land,0,0);return {land,art};
+ ax.stroke();ax.drawImage(land,0,0);return art;
 }
-const pacificArt=m=>m?.pacificSize==='clan'?img.pacificClanParchment:m?.pacificSize==='chiefdom'?img.pacificChiefdomParchment:img.pacificParchment;
+const randomPacificArtCache=new WeakMap();
+const pacificLandArt=m=>m?.pacificSize==='chiefdom'?img.pacificChiefdomLand:m?.pacificRandom?img.pacificOriginalLand:img.pacificMap;
+function pacificArt(m){
+ if(m?.pacificRandom){if(!randomPacificArtCache.has(m))randomPacificArtCache.set(m,pacificBoundaryArtwork(m,pacificLandArt(m)));return randomPacificArtCache.get(m);}
+ return m?.pacificSize==='clan'?img.pacificClanParchment:m?.pacificSize==='chiefdom'?img.pacificChiefdomParchment:img.pacificParchment;
+}
+const pacificLandMasks=new Map();
+function pacificGenerationMask(count){
+ const key=count===40?40:18;if(pacificLandMasks.has(key))return pacificLandMasks.get(key);
+ const im=key===40?img.pacificChiefdomLand:img.pacificOriginalLand;
+ const pixels=im.getContext('2d',{willReadFrequently:true}).getImageData(0,0,im.width,im.height).data,mask=new Uint8Array(im.width*im.height);
+ for(let i=0;i<mask.length;i++){const k=i*4;mask[i]=pixels[k+3]>0&&pixels[k]>110&&pixels[k]-pixels[k+2]>14&&pixels[k+1]-pixels[k+2]>10?1:0;}
+ pacificLandMasks.set(key,mask);return mask;
+}
+const fixedPacificMap=size=>size===0?pacificClanMap():size===1?pacificMap():pacificChiefdomMap();
+function generatePacificPreview(){
+ const previous=uploadPreview,size=uploadSize,ticket=++uploadTicket;
+ uploadBusy=true;uploadError='';uploadPreview=null;render();
+ setTimeout(()=>{
+   if(ticket!==uploadTicket)return;
+   try{
+     const count=[12,18,40][size];let next=null;
+     for(let attempt=0;attempt<3;attempt++){next=randomPacificMap(newMapSeed(),count,pacificGenerationMask(count));if(!previous||next.cells.some((id,i)=>id!==previous.cells[i]))break;next=null;}
+     if(!next)throw Error('Try Regenerate Map again.');
+     uploadPreview=next;
+   }catch(e){uploadError=e.message;uploadPreview=previous;}
+   finally{uploadBusy=false;render();}
+ },40);
+}
 function drawChiefdomLabels(ctx,m,dx,dy,sx,sy){
  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
  for(const [id,place] of Object.entries(m.territoryNames)){
-   const [x,y]=m.labelPositions[id],words=place.label.split(' '),lines=[];
+   const point=m.labelPositions[id];if(!point)continue;const [x,y]=point,words=place.label.split(' '),lines=[];
    if(place.label.length>12&&words.length>1){const mid=Math.ceil(words.length/2);lines.push(words.slice(0,mid).join(' '),words.slice(mid).join(' '));}else lines.push(place.label);
    const size=12*sx;ctx.font='bold '+size+'px Georgia, serif';ctx.lineWidth=2.3*sx;ctx.strokeStyle='#e8d3a7';ctx.fillStyle='#482d1c';
    lines.forEach((line,i)=>{const tx=dx+(x-PACIFIC_RECT[0])*sx,ty=dy+(y-PACIFIC_RECT[1])*sy+(i-(lines.length-1)/2)*size*1.03;ctx.strokeText(line,tx,ty,94*sx);ctx.fillText(line,tx,ty,94*sx);});
@@ -327,7 +359,7 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   img.pacificMap=cleanPacificMap(img.pacificMap);
   img.pacificParchment=pacificParchment(img.pacificMap);
   img.pacificClanParchment=clanParchment();
-  const chiefdom=chiefdomArtwork();img.pacificChiefdomLand=chiefdom.land;img.pacificChiefdomParchment=chiefdom.art;
+  const chiefdom=chiefdomArtwork();img.pacificChiefdomLand=chiefdom.land;img.pacificOriginalLand=chiefdom.originalLand;img.pacificChiefdomParchment=chiefdom.art;
   // Use the original landing illustration for both the full-screen scene
   // and a close crop of the foreground warrior and his raised axe.
   img['viking_landing_close']=vikingLandingClose(img['viking_landing.webp']);
@@ -587,7 +619,7 @@ let pacificLandAnchors=null,pacificLandRaster=null;
 function getPacificLandRaster(){
  if(pacificLandRaster)return pacificLandRaster;
  const [ox,oy,mw,mh]=PACIFIC_RECT,cv=document.createElement('canvas');cv.width=mw;cv.height=mh;
- const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(mapInfo?.pacificSize==='chiefdom'?img.pacificChiefdomLand:img.pacificMap,0,0,mw,mh);
+ const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(pacificLandArt(mapInfo),0,0,mw,mh);
  const raw=ctx.getImageData(0,0,mw,mh).data,ids=new Uint8Array(mw*mh),best={},anchors={};
  for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
    const j=y*mw+x,k=j*4,r=raw[k],g=raw[k+1],b=raw[k+2];
@@ -648,7 +680,7 @@ function horse(x,y,isHuman=false,lord=null){
   c.restore();
 }
 const cachedCanvas=document.createElement('canvas');cachedCanvas.width=W;cachedCanvas.height=H;let cachedCtx=cachedCanvas.getContext('2d');
-function sherwoodCenter(){return isPacificMap(mapInfo)?pacificPoint(NAFANUA_CENTER):isOneidaMap(mapInfo)?(mapInfo.longhouse||oneidaCenter(mapInfo)):isScotsMap(mapInfo)?(mapInfo.fort||scotsFortCenter(mapInfo)):isSeaMap(mapInfo)?(mapInfo.boat||SEA_BOAT_CENTER):mapInfo?.type==='random'?(mapInfo.forest||[474,330]):[474,330];}
+function sherwoodCenter(){return isPacificMap(mapInfo)?pacificPoint(mapInfo.nafanuaCenter||NAFANUA_CENTER):isOneidaMap(mapInfo)?(mapInfo.longhouse||oneidaCenter(mapInfo)):isScotsMap(mapInfo)?(mapInfo.fort||scotsFortCenter(mapInfo)):isSeaMap(mapInfo)?(mapInfo.boat||SEA_BOAT_CENTER):mapInfo?.type==='random'?(mapInfo.forest||[474,330]):[474,330];}
 // Small pixel-art sailboat with a wooden hull, cream sails and red pennant.
 function drawSeaBoat(ctx,center=SEA_BOAT_CENTER){
   const [x,y]=center;
@@ -761,7 +793,7 @@ function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.ma
       }
     }
     x.globalAlpha=1;drawPacificLand(x,palette);x.restore();
-    if(mapInfo.pacificSize==='chiefdom')drawChiefdomLabels(x,mapInfo,PACIFIC_RECT[0],PACIFIC_VIEW_Y,1,PACIFIC_VIEW_H/PACIFIC_RECT[3]);else drawNewGuineaLabel(x,107,pacificY(430));
+    if(mapInfo.pacificRandom||mapInfo.pacificSize==='chiefdom')drawChiefdomLabels(x,mapInfo,PACIFIC_RECT[0],PACIFIC_VIEW_Y,1,PACIFIC_VIEW_H/PACIFIC_RECT[3]);else drawNewGuineaLabel(x,107,pacificY(430));
     for(const id of state.ids){const p=state.provinces[id];if(p.home_castle||p.secondary_castle){const [cx,cy]=pacificCastlePosition(id);drawMapCastle(x,id,cx,cy,p.home_castle);}}
   }else if(mapInfo?.type==='random'){
     x.drawImage(img['board.png'],0,0);
@@ -1262,13 +1294,14 @@ function renderUploadPreview(){
   // A neutral preview of the actual territory grid; faction colors are assigned in game.
   if(isPacificMap(m)){
    const im=pacificArt(m),s=Math.min(712/im.width,740/PACIFIC_VIEW_H),dw=im.width*s,dh=PACIFIC_VIEW_H*s,dx=(W-dw)/2,dy=300+(740-dh)/2;
-   if(m.pacificSize==='clan'||m.pacificSize==='chiefdom'){
+   if(m.pacificRandom||m.pacificSize==='clan'||m.pacificSize==='chiefdom'){
      c.save();c.translate(dx,dy);c.scale(s,dh/im.height);c.beginPath();c.rect(0,0,im.width,im.height);c.clip();c.globalAlpha=.6;
      const [ox,oy]=PACIFIC_RECT,colors=['#b49b6b','#c9b47b','#aeb382','#c3a27b','#b9bc8e','#d3bc91','#aab8b5','#b9a5a2','#cfb191','#b1af82','#9eb5ae','#c3ad8a'],ids=Object.keys(m.neighbors).map(Number),byId=Object.fromEntries(ids.map((id,i)=>[id,colors[i%colors.length]]));
      for(let yy=0;yy<m.h;yy++){let xx=0;while(xx<m.w){const id=m.cells[yy*m.w+xx],start=xx++;while(xx<m.w&&m.cells[yy*m.w+xx]===id)xx++;if(id){c.fillStyle=byId[id];c.fillRect(start*4-ox,yy*4-oy,(xx-start)*4,4);}}}
      c.restore();
    }
-   c.drawImage(im,dx,dy,dw,dh);if(m.pacificSize==='chiefdom')drawChiefdomLabels(c,m,dx,dy,s,dh/im.height);else drawNewGuineaLabel(c,dx+(107-PACIFIC_RECT[0])*s,dy+(pacificY(430)-PACIFIC_VIEW_Y)*s,17*s);
+   c.drawImage(im,dx,dy,dw,dh);if(m.pacificRandom||m.pacificSize==='chiefdom')drawChiefdomLabels(c,m,dx,dy,s,dh/im.height);else drawNewGuineaLabel(c,dx+(107-PACIFIC_RECT[0])*s,dy+(pacificY(430)-PACIFIC_VIEW_Y)*s,17*s);
+   const [nx,ny]=m.nafanuaCenter||NAFANUA_CENTER,club=img[NAFANUA_CLUB],ch=62*s,cw=ch*club.width/club.height;c.drawImage(club,dx+(nx-PACIFIC_RECT[0])*s-cw/2,dy+(ny-PACIFIC_RECT[1])*dh/im.height-ch/2,cw,ch);
   }else{
   c.save();c.translate(0,100);for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){
    const i=y*m.w+x,id=m.cells[i];if(!id)continue;
@@ -1282,11 +1315,14 @@ function renderUploadPreview(){
  }else{
   const notice=uploadBusy?(usaPreview()?'Creating your map...':'Creating thy kingdom...'):(uploadError||(previewKind==='random'?'Regenerate to create thy kingdom.':'Choose an image of a closed island outline.'));
   let y=400;for(const line of wrap(notice,'body',615)){text(line,426,y,'body',INK,'center');y+=72;}
-  if(!uploadBusy&&previewKind!=='random'){let y=850;for(const line of wrap('Use a plain background, a contrasting closed coastline, and optional enclosed lakes.','small',615)){text(line,426,y,'small',LIGHT,'center');y+=54;}}
+  if(!uploadBusy&&previewKind!=='random'&&!pacificPreview()){let y=850;for(const line of wrap('Use a plain background, a contrasting closed coastline, and optional enclosed lakes.','small',615)){text(line,426,y,'small',LIGHT,'center');y+=54;}}
  }
  const random=previewKind==='random';
  if(!uploadBusy&&pacificPreview()){
   PACIFIC_MAP_SIZE_LABELS.forEach((label,i)=>button('upload_size:'+i,label,[122+i*206,1320,318+i*206,1410],'small',uploadSize===i));
+  button('upload_regenerate','Regenerate Map',[122,1420,730,1510]);
+  if(uploadPreview?.pacificRandom)button('pacific_restore','Restore Original Map',[122,1520,730,1605],'small');
+  if(uploadError)boundedLines([uploadError],426,1015,1060,680,'small',4,INK);
  }else if(!uploadBusy&&(random||uploadLand)){
   MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,usaPreview()?USA_MAP_SIZE_LABELS[i]:s.name,[122+i*206,1320,318+i*206,1410],'small',(random?randomDraftSize:uploadSize)===i));
   button('upload_regenerate','Regenerate Map',[122,1420,730,1510]);
@@ -2807,8 +2843,9 @@ function handleClick(x,y){if(arnoldFlash||atlanticReveal||vikingFlash||wrathFlas
   if(mode==='read'&&isScots()&&state.viking_spawned&&state.viking_boat&&Math.abs(x-state.viking_boat[0])<=25&&Math.abs(y-state.viking_boat[1])<=19){
     profileLord=VIKINGS;profileReturnMode='read';mode='profile';render();return;
   }
-  const artworkTarget=castleHitAt(x,y)||horseHitAt(x,y);
-  const forestTap=!artworkTarget&&isSherwood(x,y);
+  const sacredTap=Boolean(mapInfo?.pacificRandom&&isSherwood(x,y));
+  const artworkTarget=sacredTap?0:castleHitAt(x,y)||horseHitAt(x,y);
+  const forestTap=sacredTap||(!artworkTarget&&isSherwood(x,y));
   const id=artworkTarget||(!forestTap&&provinceAt(x,y));
   if(!id&&!forestTap)return;
   // A land/forest tap acknowledges any map-based Continue-only screen
@@ -2907,13 +2944,17 @@ function action(k){
     if(k==='upload_back'){uploadTicket++;uploadBusy=false;uploadPreview=null;mode=random?'setup':'map_gallery';}
     else if(k.startsWith('upload_size:')&&pacificPreview()&&!uploadBusy){
       const next=Number(k.split(':')[1]);
-      if(Number.isInteger(next)&&next>=0&&next<PACIFIC_MAP_SIZE_LABELS.length){uploadSize=next;uploadPreview=next===0?pacificClanMap():next===1?pacificMap():pacificChiefdomMap();}
+      if(Number.isInteger(next)&&next>=0&&next<PACIFIC_MAP_SIZE_LABELS.length){uploadSize=next;uploadError='';uploadPreview=fixedPacificMap(next);}
     }
     else if(k.startsWith('upload_size:')&&(random||uploadLand)&&!uploadBusy){
       const next=Number(k.split(':')[1]);
       if(MAP_SIZES[next]&&next!==(random?randomDraftSize:uploadSize)){
         if(random){randomDraftSize=next;generateRandomPreview();}else{uploadSize=next;generateUpload();}
       }
+    }else if(k==='upload_regenerate'&&pacificPreview()&&!uploadBusy){
+      generatePacificPreview();
+    }else if(k==='pacific_restore'&&pacificPreview()&&!uploadBusy){
+      uploadError='';uploadPreview=fixedPacificMap(uploadSize);
     }else if(k==='upload_regenerate'&&(random||uploadLand)&&!uploadBusy){
       if(random)generateRandomPreview();else generateUpload();
     }else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){

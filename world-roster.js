@@ -330,11 +330,13 @@ export const HISTORICAL_NAMES=Object.keys(HISTORICAL_ROSTER);
 export const WORLD_ASSETS=Object.values(HISTORICAL_ROSTER).map(p=>p.asset);
 export function worldChoices(rng,kind='known-world',map=null){
  if(kind==='pacific-islands'){
-   const used=new Set();
-   return WORLD_RANKS.map(rank=>{
-     const choices=Object.keys(PACIFIC_ROSTER).filter(n=>PACIFIC_ROSTER[n].rank===rank&&!used.has(map?.homeByOrigin?.[PACIFIC_ROSTER[n].origin]??PACIFIC_ROSTER[n].origin));
-     const name=rng.choice(choices);used.add(map?.homeByOrigin?.[PACIFIC_ROSTER[name].origin]??PACIFIC_ROSTER[name].origin);return name;
-   });
+   const home=n=>map?.homeByOrigin?.[PACIFIC_ROSTER[n].origin]??PACIFIC_ROSTER[n].origin;
+   const pool=WORLD_RANKS.map(rank=>rng.shuffle(Object.keys(PACIFIC_ROSTER).filter(n=>PACIFIC_ROSTER[n].rank===rank)));
+   function pick(i,chosen,used){if(i===pool.length)return chosen;
+     for(const n of pool[i]){const id=home(n);if(used.has(id))continue;const result=pick(i+1,[...chosen,n],new Set([...used,id]));if(result)return result;}
+     return null;
+   }
+   const chosen=pick(0,[],new Set());if(!chosen)throw Error('No distinct Pacific chiefdoms for all four ranks');return chosen;
  }
  if(kind==='england-custom'||kind==='united-states'){
    // Draw one uniformly random member of each fixed tier in rank order.

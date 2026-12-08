@@ -54,3 +54,162 @@ export function pacificChiefdomMap(){
  }
  return {...tribe,seed:2061206,territoryCount:40,pacificSize:'chiefdom',cells,neighbors:Object.fromEntries(Object.entries(neighbors).map(([id,ns])=>[id,[...ns].sort((a,b)=>a-b)])),castles,horses,territoryNames,homeByOrigin,labelPositions};
 }
+
+/* Regenerated maps use the same maritime footprint and actual artwork land mask.
+   Land components are atomic (except deliberate subdivisions of large landmasses).
+   A seeded multi-source flood partitions the ocean; adjacent regions can be merged
+   for the smaller game sizes. The Sacred Realm is an overlay, not a province. */
+export function randomPacificMap(seed,count,landMask){
+ if(![12,18,40].includes(count))throw Error('Invalid Pacific territory count');
+ const base=pacificMap(),chief=pacificChiefdomMap(),{w,h}=base,[ox,oy,mw,mh]=PACIFIC_RECT,N=w*h;
+ if(!landMask||landMask.length!==mw*mh)throw Error('Pacific land artwork is unavailable');
+ const coords=i=>[i%w*4+2,Math.floor(i/w)*4+2];
+ const around=i=>[i%w?i-1:-1,i%w<w-1?i+1:-1,i-w,i+w].filter(j=>j>=0&&j<N&&base.cells[j]);
+ const land=new Uint16Array(N);
+ for(let y=0;y<mh;y++)for(let x=0;x<mw;x++)if(landMask[y*mw+x]){
+   const i=Math.floor((y+oy)/4)*w+Math.floor((x+ox)/4);if(base.cells[i])land[i]++;
+ }
+ const seen=new Uint8Array(N),atoms=[],atomAt=new Int32Array(N);atomAt.fill(-1);
+ for(let i=0;i<N;i++)if(land[i]&&!seen[i]){
+   const cells=[i];seen[i]=1;
+   for(let k=0;k<cells.length;k++)for(const j of around(cells[k]))if(land[j]&&!seen[j]){seen[j]=1;cells.push(j);}
+   // Allow subdivision only of the very large New Guinea landmass. Respect the
+   // fixed east/west geographic division; every other island stays intact.
+   if(cells.length>250&&cells.some(j=>base.cells[j]===5)){
+     const local=new Set(cells);for(const j of cells)seen[j]=0;
+     for(const j of cells)if(!seen[j]){
+       const part=[j];seen[j]=1;for(let k=0;k<part.length;k++)for(const n of around(part[k]))if(local.has(n)&&!seen[n]&&chief.cells[n]===chief.cells[j]){seen[n]=1;part.push(n);}
+       atoms.push(part);
+     }
+   }else atoms.push(cells);
+ }
+ let geo=Object.entries(PACIFIC_CHIEFDOM_GROUPS).flatMap(([parent,rs])=>rs.map(([id,name,x,y])=>({id,name,parent:+parent,x:x+ox,y:y+oy}))).filter(g=>count===40||![35,36,40,41].includes(g.id));
+ // If a stylized island touches another at the four-pixel resolution,
+ // divide only the largest landmass into connected regions as needed.
+ // The physical artwork never changes.
+ while(atoms.length<geo.length&&count===40){
+   let index=atoms.reduce((best,a,i)=>a.length>atoms[best].length?i:best,0),large=atoms[index];
+   if(large.length<100)break;
+   const allowed=new Set(large),part=[large[0]],taken=new Set(part);
+   for(let k=0;k<part.length&&part.length<Math.floor(large.length/3);k++)for(const n of around(part[k]))if(allowed.has(n)&&!taken.has(n)&&part.length<Math.floor(large.length/3)){taken.add(n);part.push(n);}
+   const rest=new Set(large.filter(i=>!taken.has(i))),pieces=[part];
+   while(rest.size){const q=[rest.values().next().value];rest.delete(q[0]);for(let k=0;k<q.length;k++)for(const n of around(q[k]))if(rest.delete(n))q.push(n);pieces.push(q);}
+   if(pieces.some(q=>q.length<12))break;
+   atoms.splice(index,1,...pieces);
+ }
+ if(atoms.length<geo.length&&count!==40)geo=[...geo.filter(g=>g.id===g.parent),...geo.filter(g=>g.id!==g.parent)].slice(0,atoms.length);
+ if(atoms.length<geo.length||geo.length<count||geo.filter(g=>g.id===g.parent).length!==18)throw Error('Not enough independent island regions for this map size');
+ atoms.forEach((cells,id)=>cells.forEach(i=>atomAt[i]=id));
+ const dist=(i,x,y)=>{const [a,b]=coords(i);return (a-x)**2+(b-y)**2;};
+ const nearest=(cells,x,y)=>{let p=cells[0],d=Infinity;for(const i of cells){const v=dist(i,x,y);if(v<d){d=v;p=i;}}return {p,d};};
+ const fixedHome=new Map(geo.filter(g=>g.id===g.parent).map(g=>[g.parent,g]));
+ const sacredCandidates=[];
+ // The hit rectangle is 62 x 76 in the stretched map view. Reserve a
+ // larger source rectangle so the icon is clear of land, borders and forts.
+ for(let y=oy+205;y<=oy+465;y+=4)for(let x=ox+365;x<=ox+690;x+=4){
+   const center=Math.floor(y/4)*w+Math.floor(x/4),inside=Boolean(base.cells[center]);let ok=true;
+   for(let dy=-11;dy<=11&&ok;dy++)for(let dx=-12;dx<=12;dx++){
+     const i=center+dy*w+dx;
+     if(land[i]||(Math.abs(dx)<=9&&Math.abs(dy)<=9&&Boolean(base.cells[i])!==inside)){ok=false;break;}
+   }
+   if(ok)sacredCandidates.push(center);
+ }
+ if(!sacredCandidates.length)throw Error('No clear open-water location for the Sacred Realm');
+ const makeRng=s=>{let t=s>>>0;return()=>{t+=0x6D2B79F5;let z=Math.imul(t^(t>>>15),t|1);z^=z+Math.imul(z^(z>>>7),z|61);return ((z^(z>>>14))>>>0)/4294967296;};};
+ const ids=geo.map(g=>g.id);
+ for(let attempt=0;attempt<24;attempt++){
+   const rnd=makeRng((seed+Math.imul(attempt,0x9e3779b9))>>>0);
+   const realm=sacredCandidates[Math.floor(rnd()*sacredCandidates.length)],realmPoint=coords(realm);
+   const realmCells=[];if(base.cells[realm])for(let dy=-9;dy<=9;dy++)for(let dx=-9;dx<=9;dx++)realmCells.push(realm+dy*w+dx);
+   const realmSet=new Set(realmCells),used=new Set(),anchors={},geoAtom={};
+   // Historical anchor names take priority, then assign the other geographic
+   // groups to their closest available actual island, with bounded variation.
+   const ordered=[...geo].sort((a,b)=>(b.id===b.parent)-(a.id===a.parent)||a.id-b.id);
+   for(const g of ordered){
+     const jitter=g.id===g.parent?5:35,tx=g.x+(rnd()-.5)*jitter,ty=g.y+(rnd()-.5)*jitter;
+     let best=null;
+     for(let j=0;j<atoms.length;j++)if(!used.has(j)){
+       const n=nearest(atoms[j],tx,ty);
+       if(!best||n.d<best.d)best={...n,j};
+     }
+     if(!best)break;used.add(best.j);geoAtom[g.id]=best.j;anchors[g.id]=best.p;
+   }
+   if(Object.keys(anchors).length!==geo.length)continue;
+   // Flood with positive, seeded edge weights. A whole island or sacred
+   // rectangle is claimed together, so all resulting regions are connected.
+   const cells=new Uint8Array(N),cost=new Float64Array(N);cost.fill(Infinity);
+   const heap=[];function push(item){let i=heap.length;heap.push(item);while(i){const p=(i-1)>>1;if(heap[p][0]<=item[0])break;heap[i]=heap[p];i=p;}heap[i]=item;}
+   function pop(){const top=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let j=i*2+1;if(j+1<heap.length&&heap[j+1][0]<heap[j][0])j++;if(heap[j][0]>=last[0])break;heap[i]=heap[j];i=j;}heap[i]=last;}return top;}
+   const islandOwner=new Int16Array(atoms.length);let realmOwner=0;
+   function claim(i,id,d){
+     if(cells[i])return;
+     const a=atomAt[i],block=a>=0?atoms[a]:realmSet.has(i)?realmCells:null;
+     if(a>=0&&islandOwner[a]&&islandOwner[a]!==id)return;
+     if(realmSet.has(i)&&realmOwner&&realmOwner!==id)return;
+     if(a>=0)islandOwner[a]=id;else if(realmSet.has(i))realmOwner=id;
+     for(const j of block||[i])if(!cells[j]){cells[j]=id;cost[j]=d;push([d,j,id]);}
+   }
+   for(const id of ids)claim(anchors[id],id,0);
+   // Expand from claimed nodes; pending candidates are committed only when
+   // popped at minimum cost. Seeded random costs create genuinely new borders.
+   while(heap.length){const [d,i,id]=pop();if(cells[i]&&cells[i]!==id)continue;if(!cells[i]){claim(i,id,d);continue;}if(cost[i]!==d)continue;
+     for(const j of around(i))if(!cells[j]){
+       const nd=d+0.65+rnd()*1.7;if(nd<cost[j]){cost[j]=nd;push([nd,j,id]);}
+     }
+   }
+   if(base.cells.some((v,i)=>v&&!cells[i]))continue;
+   let root=Object.fromEntries(ids.map(id=>[id,id])),groups=Object.fromEntries(ids.map(id=>[id,[id]])),areas=Object.fromEntries(ids.map(id=>[id,0]));
+   for(const id of cells)if(id)areas[id]++;
+   const find=id=>{while(root[id]!==id)id=root[id];return id;};
+   const edges=new Map();for(let i=0;i<N;i++)if(cells[i])for(const j of [i%w===w-1?-1:i+1,i+w]){
+     if(j<0||j>=N||!cells[j]||cells[j]===cells[i])continue;const a=Math.min(cells[i],cells[j]),b=Math.max(cells[i],cells[j]),key=a+','+b;edges.set(key,(edges.get(key)||0)+1);
+   }
+   const homeSet=new Set([...fixedHome.keys()]);
+   const total=base.cells.filter(Boolean).length,average=total/count;
+   while(Object.keys(groups).length>count){
+     const pairs=new Map();for(const [key,border] of edges){const [x,y]=key.split(',').map(Number),a=find(x),b=find(y);if(a===b)continue;const k=Math.min(a,b)+','+Math.max(a,b);pairs.set(k,(pairs.get(k)||0)+border);}
+     let best=null;
+     const numHomes=Object.values(groups).filter(g=>g.some(id=>homeSet.has(id))).length;
+     for(const [key,border] of pairs){const [a,b]=key.split(',').map(Number),ha=groups[a].some(id=>homeSet.has(id)),hb=groups[b].some(id=>homeSet.has(id));
+       if(ha&&hb&&numHomes<=9)continue;
+       const size=areas[a]+areas[b];if(size>average*2.5)continue;
+       const score=(size/average)*1.25+(ha&&hb?.8:0)+rnd()*2.4-Math.min(.4,border/100);
+       if(!best||score<best.score)best={a,b,score};
+     }
+     if(!best)break;
+     let {a,b}=best;if(areas[b]>areas[a])[a,b]=[b,a];root[b]=a;groups[a].push(...groups[b]);areas[a]+=areas[b];delete groups[b];
+   }
+   if(Object.keys(groups).length!==count)continue;
+   // Assign engine-supported IDs from the original anchors, and regenerate
+   // adjacency from the exact same grid that the player sees and taps.
+   const merged=Array.from(cells,id=>id?find(id):0),neighbors={},territoryNames={},castles={},horses={},labelPositions={},homeByOrigin={},originAnchors={},indices={};
+   for(const id of Object.keys(groups)){neighbors[id]=new Set();indices[id]=[];}
+   for(let i=0;i<N;i++)if(merged[i]){const id=merged[i];indices[id].push(i);for(const j of [i%w===w-1?-1:i+1,i+w])if(j>=0&&j<N&&merged[j]&&merged[j]!==id){neighbors[id].add(merged[j]);neighbors[merged[j]].add(id);}}
+   // Reject overly tiny/large areas and disconnected maps; all territories
+   // contain an original seed island and all individual islands are intact.
+   if(Object.values(indices).some(a=>a.length<Math.max(32,average*.045)||a.length>average*4))continue;
+   const reach=new Set([+Object.keys(groups)[0]]);for(const id of reach)for(const n of neighbors[id])reach.add(n);if(reach.size!==count)continue;
+   const avoidRealm=(i,rx=50,ry=40)=>{const [x,y]=coords(i);return Math.abs(x-realmPoint[0])>rx||Math.abs(y-realmPoint[1])>ry;};
+   const geoById=Object.fromEntries(geo.map(g=>[g.id,g]));
+   for(const [key,members] of Object.entries(groups)){
+     const id=+key,arr=indices[id],primary=[...members].sort((a,b)=>areas[b]-areas[a]||a-b)[0],names=members.map(n=>geoById[n].name),main=geoById[primary].name;
+     const name=members.length===1?main:members.length===2?main+' & '+geoById[members.find(n=>n!==primary)].name:main+' Group';
+     territoryNames[id]={name,label:name.length>30?main+' Group':name,members:names};
+     const landCells=arr.filter(i=>land[i]);if(!landCells.length)throw Error('Pacific region lost its island');
+     const p=anchors[primary];castles[id]=coords(p);
+     let cx=0,cy=0;for(const i of arr){const [x,y]=coords(i);cx+=x;cy+=y;}cx/=arr.length;cy/=arr.length;
+     const labels=arr.filter(i=>avoidRealm(i,83,53)),clearHorse=arr.filter(i=>avoidRealm(i,55,44));
+     // Very small regions may lack a safe caption position. Omit their
+     // on-map caption instead of covering the sacred icon; read mode still names them.
+     labelPositions[id]=labels.length?coords(nearest(labels,cx,cy).p):null;
+     horses[id]=coords(nearest(clearHorse.length?clearHorse:landCells,cx,cy).p);
+   }
+   for(const [parent,g] of fixedHome){
+     const id=find(g.id),name=base.territoryNames[parent].name;
+     homeByOrigin[name]=id;originAnchors[name]={castle:coords(anchors[g.id]),horse:[...horses[id]]};
+   }
+   if(new Set(Object.values(homeByOrigin)).size<9)continue;
+   return {...base,seed:seed>>>0,territoryCount:count,pacificSize:count===12?'clan':count===18?'tribe':'chiefdom',pacificRandom:true,cells:merged,neighbors:Object.fromEntries(Object.entries(neighbors).map(([id,ns])=>[id,[...ns].sort((a,b)=>a-b)])),castles,horses,territoryNames,homeByOrigin,originAnchors,labelPositions,nafanuaCenter:realmPoint};
+ }
+ throw Error('Could not generate a balanced Pacific map. Try Regenerate Map again.');
+}
