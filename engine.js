@@ -318,10 +318,17 @@ export class CrownState{
     const q=this.pacific_challenge,hero=this.lords[this.human],home=this.lords[q.ally].home_province;
     const owned=this.ids.filter(id=>this.provinces[id].owner===this.human&&id!==hero.home_province);
     const count=Math.min(owned.length,Math.floor(this.territoryCount(this.human)/2));
-    const former=owned.filter(id=>id!==home&&q.former_territories.includes(id));
-    const rest=owned.filter(id=>id!==home&&!q.former_territories.includes(id));
-    const lost=[...(owned.includes(home)?[home]:[]),...former,...this.pacific_challenge_rng.shuffle(rest)].slice(0,count);
-    return {ally:q.ally,home,lost};
+    // If wrath interrupts victory, restore the last defeated rival at their own chiefdom.
+    // The returned chiefdom counts toward the usual half-loss when it belongs to the player.
+    const finalDefeat=!Object.values(this.lords).some(p=>p.alive&&p.faction==='Norman')?
+      [...this.ledger].reverse().find(e=>e.action==='lord_defeated'&&e.defeated!==q.ally&&this.lords[e.defeated]?.faction==='Norman'&&this.lords[e.defeated].home_province===e.province&&e.province!==hero.home_province):null;
+    const restored=finalDefeat?{lord:finalDefeat.defeated,province:finalDefeat.province}:null;
+    const priority=owned.includes(restored?.province)?[restored.province]:[];
+    if(owned.includes(home)&&!priority.includes(home))priority.push(home);
+    const former=owned.filter(id=>!priority.includes(id)&&q.former_territories.includes(id));
+    const rest=owned.filter(id=>!priority.includes(id)&&!q.former_territories.includes(id));
+    const lost=[...priority,...former,...this.pacific_challenge_rng.shuffle(rest)].slice(0,count);
+    return {ally:q.ally,home,lost,restored};
   }
   reclaimPacificWeapon(){
     const q=this.pacific_challenge;if(!this.pacificWrathDue()||q.weapon_reclaimed)return false;
@@ -340,16 +347,27 @@ export class CrownState{
     }
     friend.alive=false;friend.home_army=EMPTY();friend.campaign_army=EMPTY();friend.spouse=null;friend.spouse_ally=null;
     this.hostilities=this.hostilities.filter(pair=>!pair.split('|').includes(ally));
+    const restored=plan.restored;
+    if(restored){
+      const rival=this.lords[restored.lord],id=restored.province,fort=this.provinces[id];
+      if(!rival||rival.alive||rival.faction!=='Norman'||rival.home_province!==id||id===hero.home_province||restored.lord===ally||Object.values(this.lords).some(p=>p.alive&&p.faction==='Norman'))throw Error('Invalid restored rival');
+      fort.owner=restored.lord;fort.home_castle=true;fort.secondary_castle=false;
+      fort.castle_garrison=0;fort.castle_equipment={knights:0,catapults:0};fort.vassals_claimed=true;
+      rival.alive=true;rival.home_army={soldiers:30,knights:0,catapults:0};rival.campaign_army=EMPTY();rival.campaign_province=id;
+      rival.treasury=Math.max(11,rival.treasury);rival.spouse=null;rival.spouse_ally=null;
+      if(!this.norman_home_ids.includes(id))this.norman_home_ids.push(id);
+    }
     this.ai_goals={};this.outcome=null;this.robin_pending=false;hero.robin_uses_remaining=0;
     for(const [name,p] of Object.entries(this.lords)){
-      if(name===ally||!p.alive||!plan.lost.includes(p.campaign_province))continue;
+      if(name===ally||!p.alive||!plan.lost.includes(p.campaign_province)&&p.campaign_province!==restored?.province)continue;
       const owner=this.provinces[p.campaign_province].owner;
       if(owner!==name&&(name===l||!owner||!this.friendly(name,owner)))this.retreat(name);
     }
     const previous=this.rank(l),rank=this.changeRank(l,-2,{reason:'pacific_wrath'});
-    this.event('pacific_wrath',l,home,{ally,territories:plan.lost.length,province_ids:[...plan.lost],returned:[],warriors:0,ally_departed:true});
+    this.event('pacific_wrath',l,home,{ally,territories:plan.lost.length,province_ids:[...plan.lost],returned:restored?[restored.province]:[],warriors:restored?30:0,ally_departed:true,restored_rival:restored?.lord??null,restored_province:restored?.province??null});
+    if(restored)this.event('pacific_rival_restored',restored.lord,restored.province,{warriors:30});
     this.checkEnd();
-    return {ally,home,lost:[...plan.lost],previous,rank};
+    return {ally,home,lost:[...plan.lost],previous,rank,restored};
   }
   attackerCasualties(l,f,complete=false){let army=this.lords[l].campaign_army,loss=EMPTY();for(let u of U)loss[u]=complete?army[u]:Math.min(army[u],pyround(army[u]*f));if(COUNT(loss))this.casualties(l,'campaign',loss);return COUNT(loss);}
   defenderCasualties(id,f,captured=false){let owner=this.provinces[id].owner;if(!owner)return 0;let stacks=this.stacks(id);let fullHome=captured&&this.provinces[id].home_castle&&this.lords[owner].home_province===id;let losses=stacks.map(()=>EMPTY());for(let u of U){let partial=[];stacks.forEach((s,i)=>{let full=captured&&(s.kind==='viking_garrison'||s.kind==='castle'||s.kind==='home'||(fullHome&&s.lord===owner)||(owner===VIKINGS&&this.territoryCount(VIKINGS)===1&&s.lord===VIKINGS));if(full)losses[i][u]=s.stack[u];else if(s.stack[u])partial.push([i,s.stack[u]]);});let total=partial.reduce((x,[,q])=>x+q,0);if(!total)continue;let wanted=Math.min(total,Math.max(0,pyround(total*f))),assigned=0,remainder=[];for(let [i,q] of partial){let raw=wanted*q/total,w=Math.floor(raw);losses[i][u]=w;assigned+=w;remainder.push([raw-w,i]);}remainder.sort((a,b)=>b[0]-a[0]||a[1]-b[1]);for(let j=0;j<wanted-assigned;j++)losses[remainder[j][1]][u]++;}

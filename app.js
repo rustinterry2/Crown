@@ -3,7 +3,7 @@ import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=random-kingdom-name-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
 import {BUILTIN_MAPS,builtinLand} from './map-library.js?v=gallery-order-v1';
-import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-wrath-rivals-v1';
+import {CrownState,VIKINGS,Rng,T,SAXON,NORMAN,SAXONS,NORMANS,SHORT,TIERS,START_RANK,COLORS,HORSES,CASTLE_POS,PRICES,U,SUMMARY as engineSummary,COUNT,MONTH,ENGLAND,CASTLES,LADIES} from './engine.js?v=pacific-wrath-last-rival-v1';
 const W=852,H=1846,A='assets/';const gameCanvas=document.getElementById('game'),c=gameCanvas.getContext('2d',{alpha:false});
 const color=(a)=>`rgb(${a.join(',')})`;const INK='#432018',LIGHT='#663021',BEIGE='#d3ab73';
 // All campaigns share the original warm parchment UI palette.
@@ -966,7 +966,7 @@ function renderMap(){
   drawTerritoryLabels([...castleRects,...placed,...(boatRect?[boatRect]:[])]);
   if(selected>0&&['read','move','castle_pick','battle','passage','random_event'].includes(mode))c.drawImage(territoryOutline(selected),0,0);
   if(flashVisible&&flashId)c.drawImage(territoryOutline(flashId),0,0);
-  if(wrathFlashing&&wrathFlashVisible&&wrathPlan)for(const id of wrathPlan.lost)c.drawImage(territoryOutline(id),0,0);
+  if(wrathFlashing&&wrathFlashVisible&&wrathPlan)for(const id of new Set([...wrathPlan.lost,...(wrathPlan.restored?[wrathPlan.restored.province]:[])]))c.drawImage(territoryOutline(id),0,0);
   }finally{
     if(hold){for(const id of state.ids)Object.assign(state.provinces[id],hold.castles[id],{owner:hold.owners[id]});coloredMapKey='';}
   }
@@ -1754,6 +1754,7 @@ function ledgerEntry(r,chronicle=false){
     case 'pacific_weapon_evacuated':text=WEAPON_NAME+' was carried to the field from '+p+'.';break;
     case 'pacific_weapon_reclaimed':text="Nafanua reclaimed Fa'amategataua.";break;
     case 'pacific_wrath':text='Nafanua’s wrath cost thee '+r.territories+' territories. '+r.ally+' renounced the union and departed.';break;
+    case 'pacific_rival_restored':text='Nafanua restored '+r.lord+' to '+p+' with '+r.warriors+' warriors. The conquest must continue.';break;
     case 'pacific_weapon_union':text='United with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' warriors at '+p+' Stronghold.';break;
     case 'perpetual_union':text='Signed the Articles of Union with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' soldiers at '+p+' Headquarters.';break;
     case 'trial_union':text='Won the trial by combat. Joined forces with '+r.ally+'; gained '+r.territories+' territories and '+r.garrison_added+' soldiers at '+p+'.';break;
@@ -2048,7 +2049,7 @@ function advancePacificWrathScene(){
     if(state!==game||wrathPlan!==plan||mode!=='pacific_wrath_revolt'){clearInterval(timer);return;}
     if(++ticks>=6){
       clearInterval(timer);wrathFlashing=false;wrathFlashVisible=false;
-      wrathResult=state.resolvePacificWrath(plan);clearVisualState();render();return;
+      wrathResult=state.resolvePacificWrath(plan);if(wrathResult?.restored)queueIndex=queue.length;clearVisualState();render();return;
     }
     wrathFlashVisible=!wrathFlashVisible;render();
   },160);
@@ -2852,7 +2853,7 @@ function action(k){
   if(k==='pacific_wrath_ok'&&mode==='pacific_wrath_revolt'){
     if(wrathFlashing||!wrathResult)return;
     const r=wrathResult,n=r.lost.length;
-    luauReveal={kind:'wrath',previous:r.previous,rank:r.rank,phase:0,text:`${n} of thy territories have forsaken thee. ${r.ally} has renounced the union and departed from thy court.`};showLuauResult();return;
+    luauReveal={kind:'wrath',previous:r.previous,rank:r.rank,phase:0,text:`${n} of thy territories have forsaken thee. ${r.ally} has renounced the union and departed from thy court.`+(r.restored?` Nafanua has restored ${r.restored.lord} to ${T[r.restored.province][0]}. Thy conquest is not yet complete.`:'')};showLuauResult();return;
   }
   if(k==='luau_result_ok'&&mode==='luau_result'){
     if(luauReveal?.phase!==2)return;
