@@ -1171,6 +1171,18 @@ function renderMapGallery(){
 }
 const usaPreview=()=>previewKind==='upload'&&(uploadPreview?isOneidaMap(uploadPreview):uploadMapId==='united-states');
 const USA_MAP_SIZE_LABELS=Object.freeze(['District','Colony','Confederation']);
+const PACIFIC_MAP_SIZE_LABELS=Object.freeze(['Clan','Tribe','Chiefdom']);
+const pacificPreview=()=>previewKind==='upload'&&uploadMapId==='pacific-islands';
+const PACIFIC_SIZE_PROPOSALS=Object.freeze({
+  0:{title:'Clan - 12 Territories',lines:['Six fixed unions of neighboring territories:','Mariana Islands + Palau','Marshall Islands + Gilbert Islands','New Guinea + Solomon Islands','Vanuatu + New Caledonia','Samoa + Tonga','Cook Islands + Tahiti','Six other territories remain unchanged.']},
+  2:{title:'Chiefdom - 40 Territories',lines:['Divide the present 18 territories into 36.','Marianas 2 / Carolines 4 / Marshalls 2','New Guinea 2 / Solomons 3 / Hawaii 3','Fiji 2 / Vanuatu 2 / New Caledonia 2','Samoa 2 / New Zealand 2 / Tonga 2','Cook Islands 2 / Tahiti 2','Palau, Gilbert, Marquesas and Rapa Nui remain whole.','Add Norfolk, Chatham, Austral and Gambier Islands.']}
+});
+function drawPacificSizeProposal(){
+  const proposal=PACIFIC_SIZE_PROPOSALS[uploadSize];
+  boundedLine(proposal.title,426,244,'name',700,76,INK);
+  boundedLines(proposal.lines,426,352,1080,670,'small',14,INK);
+  boundedLines(['Proposed fixed layout - not yet playable.','Select Tribe to play the current map.'],426,1130,1290,670,'small',10);
+}
 function uploadAcceptButton(rect){
   const key='upload_accept',pressed=pressedKey===key;
   const [x,y,x2,y2]=rect,cx=(x+x2)/2,cy=(y+y2)/2;
@@ -1191,7 +1203,9 @@ function uploadAcceptButton(rect){
 function renderUploadPreview(){
  c.drawImage(img['board.png'],0,0);c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
  if(usaPreview())profileFit('The Thirteen Colonies',426,111,'title',700);else text('Thy New Kingdom',426,111,'title',INK,'center');rule(210);
- if(uploadPreview){
+ if(pacificPreview()&&PACIFIC_SIZE_PROPOSALS[uploadSize]){
+  drawPacificSizeProposal();
+ }else if(uploadPreview){
   const m=uploadPreview,palette=['#b49b6b','#c9b47b','#aeb382','#c3a27b','#b9bc8e','#d3bc91'];
   // A neutral preview of the actual territory grid; faction colors are assigned in game.
   if(isPacificMap(m)){const im=img.pacificParchment,s=Math.min(712/im.width,740/PACIFIC_VIEW_H),dw=im.width*s,dh=PACIFIC_VIEW_H*s,dx=(W-dw)/2,dy=300+(740-dh)/2;c.drawImage(im,dx,dy,dw,dh);drawNewGuineaLabel(c,dx+(107-PACIFIC_RECT[0])*s,dy+(pacificY(430)-PACIFIC_VIEW_Y)*s,17*s);}else{
@@ -1203,7 +1217,6 @@ function renderUploadPreview(){
   for(const id of CASTLES){const [x,y]=m.castles[id];drawMapCastle(c,id,x,y,true,m.artScale,isOneidaMap(m),m);}
   if(isOneidaMap(m))drawOneidaLonghouse(c,oneidaCenter(m));else if(isScotsMap(m))drawScotsFort(c,scotsFortCenter(m));else if(isSeaMap(m))drawSeaBoat(c);else drawSherwood(c,m.forest,m.artScale);c.restore();}
   profileFit(`${m.territoryCount} Territories - 6 ${usaPreview()?'Commanders':'Lords'}`,426,1070,'body',700);
-  if(isPacificMap(m))button('pacific_fixed_size','Duchy (fixed map)',[122,1320,730,1410],'small',true,false,false);
   uploadAcceptButton([122,1130,730,1310]);
  }else{
   const notice=uploadBusy?(usaPreview()?'Creating your map...':'Creating thy kingdom...'):(uploadError||(previewKind==='random'?'Regenerate to create thy kingdom.':'Choose an image of a closed island outline.'));
@@ -1211,7 +1224,9 @@ function renderUploadPreview(){
   if(!uploadBusy&&previewKind!=='random'){let y=850;for(const line of wrap('Use a plain background, a contrasting closed coastline, and optional enclosed lakes.','small',615)){text(line,426,y,'small',LIGHT,'center');y+=54;}}
  }
  const random=previewKind==='random';
- if(!uploadBusy&&(random||uploadLand)){
+ if(!uploadBusy&&pacificPreview()){
+  PACIFIC_MAP_SIZE_LABELS.forEach((label,i)=>button('upload_size:'+i,label,[122+i*206,1320,318+i*206,1410],'small',uploadSize===i));
+ }else if(!uploadBusy&&(random||uploadLand)){
   MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,usaPreview()?USA_MAP_SIZE_LABELS[i]:s.name,[122+i*206,1320,318+i*206,1410],'small',(random?randomDraftSize:uploadSize)===i));
   button('upload_regenerate','Regenerate Map',[122,1420,730,1510]);
  }
@@ -2829,6 +2844,10 @@ function action(k){
   if(mode==='upload_preview'){
     const random=previewKind==='random';
     if(k==='upload_back'){uploadTicket++;uploadBusy=false;uploadPreview=null;mode=random?'setup':'map_gallery';}
+    else if(k.startsWith('upload_size:')&&pacificPreview()&&!uploadBusy){
+      const next=Number(k.split(':')[1]);
+      if(Number.isInteger(next)&&next>=0&&next<PACIFIC_MAP_SIZE_LABELS.length){uploadSize=next;uploadPreview=next===1?pacificMap():null;}
+    }
     else if(k.startsWith('upload_size:')&&(random||uploadLand)&&!uploadBusy){
       const next=Number(k.split(':')[1]);
       if(MAP_SIZES[next]&&next!==(random?randomDraftSize:uploadSize)){
@@ -2836,7 +2855,7 @@ function action(k){
       }
     }else if(k==='upload_regenerate'&&(random||uploadLand)&&!uploadBusy){
       if(random)generateRandomPreview();else generateUpload();
-    }else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){
+    }else if(k==='upload_accept'&&uploadPreview&&!uploadBusy&&(!pacificPreview()||uploadSize===1)){
       if(random){
         acceptedRandom=uploadPreview;options.randomSize=randomDraftSize;options.map='random';worldSetupChoices=[];
         if(HISTORICAL_ROSTER[options.character])options.character=null;
