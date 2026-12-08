@@ -2159,6 +2159,42 @@ function drawNotice(){
   }
   button('notice_ok','Continue',[165,1626,687,1708],'body',false,false,!atlanticReveal&&!vikingFlash);
 }
+// Animate only the existing leadership rank rectangle. Preserve the portrait,
+// narrative, label, map and button exactly as before.
+const LEADERSHIP_RANK_RECT=Object.freeze([514,1503,254,62]);
+const LEADERSHIP_RANK_DURATION=2000;
+function leadershipRankFrame(previous,rank,elapsed,reduced=false){
+ const t=Math.max(0,Math.min(LEADERSHIP_RANK_DURATION,elapsed));
+ const delta=TIERS.indexOf(rank)-TIERS.indexOf(previous);
+ const normal={rank,alpha:1,scale:1,glow:0,ink:INK};
+ if(!delta||reduced||t>=LEADERSHIP_RANK_DURATION)return normal;
+ if(t<500)return {...normal,rank:previous};
+ if(t<800)return {...normal,rank:previous,alpha:1-(t-500)/300};
+ const tint=delta>0?'#a57409':'#a33929';
+ if(t<1200){const p=(t-800)/400;return {...normal,alpha:p,glow:p,ink:tint};}
+ // Two smooth, small pulses; the last frame returns to the exact original
+ // text size and ink. Neither text nor glow may leave the old rank box.
+ const p=(t-1200)/800,wave=Math.sin(2*Math.PI*p)**2,decay=1-p;
+ return {...normal,scale:1+.10*wave,glow:decay*(.25+.75*wave),ink:p<.85?tint:INK};
+}
+let leadershipRankBackdrop=null;
+function drawLeadershipRank(r,capture=false){
+ const [x,y,w,h]=LEADERSHIP_RANK_RECT;
+ if(capture){
+   if(!leadershipRankBackdrop){leadershipRankBackdrop=document.createElement('canvas');leadershipRankBackdrop.width=w;leadershipRankBackdrop.height=h;}
+   const bg=leadershipRankBackdrop.getContext('2d');bg.clearRect(0,0,w,h);
+   bg.drawImage(gameCanvas,x,y,w,h,0,0,w,h);
+ }else if(leadershipRankBackdrop)c.drawImage(leadershipRankBackdrop,x,y);
+ const f=leadershipRankFrame(r.previous,r.rank,r.elapsed||0,r.reduced);
+ if(f.alpha<=0)return;
+ c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+ c.globalAlpha=f.alpha;
+ if(f.glow){c.shadowColor=TIERS.indexOf(r.rank)>TIERS.indexOf(r.previous)?'#ffde58':'#ef6751';c.shadowBlur=3+8*f.glow;}
+ const cx=x+w/2,cy=y+h/2;
+ c.translate(cx,cy);c.scale(f.scale,f.scale);
+ boundedLine(f.rank,0,-h/(2*f.scale),'body',w/f.scale,h/f.scale,f.ink);
+ c.restore();
+}
 function drawLuauResult(){
   const r=luauReveal;
   header(r.kind==='wrath'?'A Kingdom Divided':r.kind==='union'?PACIFIC_UNION_TITLE:'A Chief of Renown',status());
@@ -2167,16 +2203,25 @@ function drawLuauResult(){
   c.save();c.imageSmoothingEnabled=false;c.drawImage(im,...pacificSetupCrop(l,im,w,h),x,y,w,h);c.restore();
   boundedLine(l,x+w/2,1400,'small',274,53,INK);
   boundedLine('Leadership',x+w/2,1456,'small',250,42,INK);
-  if(r.phase!==1)boundedLine(r.phase===0?r.previous:r.rank,x+w/2,1503,'body',254,62,INK);
+  drawLeadershipRank(r,true);
   drawNoticeText(r.kind==='wrath'?r.text:r.kind==='union'?'Thou hast earned the allegiance of another kingdom. Its lands and warriors are now thine. Thirty additional warriors await thee at thy newly acquired stronghold.':'As fire dancers perform, thou dost feast with thy warriors and speak of unity among the islands. Thy generosity earns their admiration.',294,1180,1600,416);
   button('luau_result_ok','Continue',[165,1626,687,1708],'body',false,false,r.phase===2);
 }
 function showLuauResult(){
   const r=luauReveal;if(!r)return;
-  mode='luau_result';r.phase=0;render();
-  // Use the captured reveal object to prevent stale timers affecting a new screen or campaign.
-  setTimeout(()=>{if(mode==='luau_result'&&luauReveal===r){r.phase=1;render();}},1000);
-  setTimeout(()=>{if(mode==='luau_result'&&luauReveal===r){r.phase=2;render();}},2000);
+  mode='luau_result';r.phase=0;r.elapsed=0;r.reduced=Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  const started=performance.now();let last=-Infinity;
+  render();
+  // Only repaint the tiny text rectangle during animation; redraw the full
+  // screen once at completion to enable the original Continue button.
+  function frame(now){
+    if(mode!=='luau_result'||luauReveal!==r)return;
+    r.elapsed=Math.min(LEADERSHIP_RANK_DURATION,now-started);
+    if(r.elapsed>=LEADERSHIP_RANK_DURATION){r.phase=2;render();return;}
+    if(!r.reduced&&r.previous!==r.rank&&now-last>=32){last=now;drawLeadershipRank(r);}
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
 }
 function nafanuaPreviouslyBlessed(){return state.ledger.some(e=>e.action==='robin_pledged'&&e.lord===state.human);}
 function betrayedTrustLines(){

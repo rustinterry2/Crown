@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v130-leadership-original';
+const CACHE=PREFIX+'v131-leadership-rank-pulse';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=warband-pulse-v1",
-  "app.js?v=leadership-original-v1",
+  "app.js?v=leadership-rank-pulse-v1",
   "pacific-map.js?v=regenerate-v3",
   "campaign-identity.js?v=pacific-priority-terms-v1",
   "world-roster.js?v=pacific-regenerate-v1",
