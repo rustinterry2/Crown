@@ -550,3 +550,60 @@ function prepareUnanchored(map,choices,selected,rng,saxon,norman,enemyRanks,kind
  if(!american){mapped.fort=scotsFortCenter(mapped);delete mapped.forest;}
  return {map:mapped,world:{kind,human,allies,enemies,ranks,benefactor,...(american?{rescuePool}:{}),forest:american?'The Wilderness':'Scottish Fort',shorts:Object.fromEntries([human,...allies,...enemies].map(n=>[n,roster[n].short]))}};
 }
+
+
+// Six Realms crossover: the selected ruler determines the story, not the geography.
+const SIX_WORLD_RANKS=Object.freeze({'Charlemagne':'Excellent','Joan of Arc':'Strong','Genghis Khan':'Excellent','Saladin':'Excellent','Pachacuti':'Strong','Shaka Zulu':'Strong','Kamehameha I':'Excellent','Wu Zetian':'Fair','Hatshepsut':'Fair','Queen Nzinga':'Strong','Rani Lakshmibai':'Fair','Queen Liliuokalani':'Excellent'});
+const SIX_USA_RANKS=Object.freeze({...USA_START_RANK,'Benedict Arnold':'Strong','Thomas Hutchinson':'Average','Joseph Galloway':'Average','John Butler':'Strong','Peggy Shippen':'Fair','Molly Brant':'Fair'});
+const SIX_CLASSIC_LORDS=Object.freeze(['Wolfric the Wild','Geoffrey Longsword','Cedric of Rotherwood','Wilfred of Ivanhoe']);
+export function sixRealmsRoster(startRanks,shorts,ladies){
+ const roster={};
+ for(const [name,rank] of Object.entries(startRanks))roster[name]={short:shorts[name],asset:'portrait_'+shorts[name].toLowerCase()+'.png',gender:'male',rank:rank==='Exalted'?'Excellent':rank,story:'six-realms-classic',flavor:'A ruler of the medieval realm.'};
+ for(const [name,record] of Object.entries(ladies))roster[name]={...record,short:name,gender:'female',rank:'Average',story:'six-realms-classic',originalLady:true};
+ for(const [name,record] of Object.entries(HISTORICAL_ROSTER))roster[name]={...record,rank:SIX_WORLD_RANKS[name],story:'known-world'};
+ for(const [name,record] of Object.entries(ENGLAND_ROSTER))roster[name]={...record,rank:ENGLAND_START_RANK[name],story:'england-custom'};
+ for(const [name,record] of Object.entries(USA_ROSTER))roster[name]={...record,rank:SIX_USA_RANKS[name],story:'united-states'};
+ // Deduplicate Liliuokalani; she receives her Pacific storyline.
+ for(const [name,record] of Object.entries(PACIFIC_ROSTER))roster[name]={...record,story:'pacific-islands'};
+ if(Object.values(roster).some(r=>!WORLD_RANKS.includes(r.rank)))throw Error('Six Realms ruler without starting tier');
+ return Object.freeze(roster);
+}
+export function sixRealmsChoices(roster){return Object.keys(roster).sort((a,b)=>WORLD_RANKS.indexOf(roster[a].rank)-WORLD_RANKS.indexOf(roster[b].rank)||a.localeCompare(b));}
+export function prepareSixRealms(map,roster,selected,rng,saxon,norman,difficulty='easy'){
+ const choices=sixRealmsChoices(roster),human=choices.includes(selected)?selected:rng.choice(choices);
+ const hero=roster[human],kind=hero.story,classic=kind==='six-realms-classic',republic=kind==='united-states';
+ const captivePool=classic?(hero.originalLady?SIX_CLASSIC_LORDS:choices.filter(n=>roster[n].originalLady)):[];
+ const captive=captivePool.length?rng.choice(captivePool):null;
+ const mandatory=republic&&human!==ARNOLD?[ARNOLD]:[];
+ const pool=rng.shuffle(choices.filter(n=>n!==human&&n!==captive&&!mandatory.includes(n)));
+ const allyCount=republic?({easy:3,medium:2,hard:1}[difficulty]||3):2;
+ const allies=[...mandatory,...pool.splice(0,allyCount-mandatory.length)],enemies=pool.splice(0,5-allyCount);
+ const active=[human,...allies,...enemies],slots=[...saxon,...norman],shuffled=rng.shuffle([...slots]);
+ if(active.length!==6||new Set(active).size!==6||active.includes(captive))throw Error('Invalid Six Realms roster');
+ const mapped=relabelHomes(map,Object.fromEntries(shuffled.map((id,i)=>[id,slots[i]])));
+ mapped.storyKind=kind;
+ const homes=Object.fromEntries(active.map((name,i)=>[name,slots[i]]));
+ const world={kind,sixRealms:true,human,allies,enemies,homes,ranks:Object.fromEntries(active.map(n=>[n,roster[n].rank])),shorts:Object.fromEntries(active.map(n=>[n,roster[n].short])),rescuePool:captive?[captive]:[]};
+ const landmark=mapped.forest;
+ if(classic){world.benefactor='Robin Hood';world.forest='Sherwood Forest';}
+ if(kind==='england-custom'){
+   world.benefactor=SCOTS;world.forest='Scottish Fort';world.vikingCoasts=vikingCoasts(mapped);
+   const points=Object.values(world.vikingCoasts).map(c=>c.shore).filter(pt=>Object.values(mapped.castles).every(p=>distance(p,pt)>75));
+   mapped.fort=points.sort((a,b)=>distance(a,landmark)-distance(b,landmark))[0]||landmark;
+ }
+ if(kind==='known-world'){
+   world.benefactor=SEA_PEOPLE;world.forest='Sea People Anchorage';world.homeGeo=Object.fromEntries(slots.map(id=>[id,mapped.castles[id]]));
+   const points=Object.values(vikingCoasts(mapped)).map(c=>c.boat).filter(pt=>Object.values(mapped.castles).every(p=>distance(p,pt)>75));
+   mapped.boat=points.sort((a,b)=>distance(a,landmark)-distance(b,landmark))[0]||landmark;
+   world.atlantic=null;
+ }
+ if(republic){world.benefactor=ONEIDA;world.forest='Oneida Longhouse';mapped.longhouse=landmark;}
+ if(kind==='pacific-islands'){world.forest='Sacred Realm';mapped.sacredRealm=landmark;}
+ return {map:mapped,world};
+}
+export function sixRealmsRescue(game,allies,rng){
+ if(!game.world?.sixRealms||game.world.kind!=='six-realms-classic'||!allies.length)return null;
+ const unused=game.world.rescuePool.filter(n=>!game.lords[n]);
+ const foes=Object.keys(game.lords).filter(n=>game.lords[n].alive&&game.lords[n].faction==='Norman');
+ return unused.length&&foes.length?{name:rng.choice(unused),ally:rng.choice(allies),captiveHome:game.lords[rng.choice(foes)].home_province}:null;
+}
