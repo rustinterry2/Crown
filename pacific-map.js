@@ -19,3 +19,38 @@ export function pacificClanMap(){
   }
   return {...tribe,seed:2061205,territoryCount:12,pacificSize:'clan',cells,neighbors:Object.fromEntries(Object.entries(neighbors).map(([id,ns])=>[id,[...ns].sort((a,b)=>a-b)])),castles,horses,territoryNames,homeByOrigin,originAnchors};
 }
+
+ // Fixed 40-territory Chiefdom. All seed coordinates are local to PACIFIC_RECT.
+ // The original outer maritime outline is retained; the new island groups
+ // occupy southern waters formerly assigned to New Zealand or Tahiti.
+export const PACIFIC_CHIEFDOM_GROUPS=Object.freeze({"1":[[20,"Northern Marianas",114,64],[1,"Guam",102,128]],"2":[[2,"Palau",38,177]],"3":[[21,"Yap",151,162],[22,"Chuuk",209,171],[3,"Pohnpei",266,181],[23,"Kosrae",309,183]],"4":[[24,"Ralik Islands",358,143],[4,"Ratak Islands",411,150]],"5":[[25,"Western New Guinea",65,277],[5,"Eastern New Guinea",157,285]],"6":[[6,"Gilbert Islands",440,240]],"7":[[26,"Bougainville",224,267],[7,"Western Solomons",259,302],[27,"Eastern Solomons",300,331]],"8":[[28,"Northwestern Hawaii",575,37],[8,"Oahu",641,53],[29,"Hawaii",707,91]],"9":[[9,"Viti Levu",351,429],[30,"Vanua Levu",392,400]],"10":[[10,"Northern Vanuatu",239,373],[31,"Southern Vanuatu",256,412]],"12":[[12,"Grande Terre",212,451],[32,"Loyalty Islands",252,482]],"13":[[33,"Savai'i",470,355],[13,"Upolu",500,360]],"14":[[14,"North Island",380,530],[34,"South Island",320,602],[35,"Norfolk Island",249,548],[36,"Chatham Islands",480,592]],"15":[[37,"Vava'u",466,426],[15,"Tongatapu",451,475]],"16":[[38,"Northern Cook Islands",565,405],[16,"Southern Cook Islands",601,449]],"17":[[17,"Society Islands",667,409],[39,"Tuamotu Islands",704,380],[40,"Austral Islands",642,482],[41,"Gambier Islands",705,451]],"18":[[18,"Rapa Nui",770,478]],"19":[[19,"Marquesas Islands",751,309]]});
+export const PACIFIC_CHIEFDOM_NEW_ISLANDS=Object.freeze({35:[[249,548,5,3]],36:[[480,592,7,4],[491,597,3,2]],40:[[642,482,4,2],[651,485,3,2],[635,476,3,2]],41:[[705,451,4,3],[713,455,2,2],[699,458,2,2]]});
+export function pacificChiefdomMap(){
+ const tribe=pacificMap(),[ox,oy]=PACIFIC_RECT,{w,h}=tribe,groups=PACIFIC_CHIEFDOM_GROUPS;
+ const parentOf={},territoryNames={},homeByOrigin={},castles={},horses={},neighbors={},labelPositions={},points={};
+ for(const [parent,regions] of Object.entries(groups)){
+   homeByOrigin[tribe.territoryNames[parent].name]=+parent;
+   for(const [id,name,x,y] of regions){parentOf[id]=+parent;territoryNames[id]={name,label:name};points[id]=[x+ox,y+oy];neighbors[id]=new Set();}
+ }
+ const cells=tribe.cells.map((parent,i)=>{
+   if(!parent)return 0;
+   const x=i%w*4+2-ox,y=Math.floor(i/w)*4+2-oy;
+   return groups[parent].reduce((best,r)=>(x-r[2])**2+(y-r[3])**2<(x-best[2])**2+(y-best[3])**2?r:best)[0];
+ });
+ const stats={},edges={};
+ for(let i=0;i<cells.length;i++){
+   const id=cells[i];if(!id)continue;const x=i%w*4+2,y=Math.floor(i/w)*4+2;
+   const s=stats[id]??={x:0,y:0,n:0,indices:[]};s.x+=x;s.y+=y;s.n++;s.indices.push(i);
+   for(const j of [i%w===w-1?-1:i+1,i+w]){const n=cells[j];if(!n||n===id)continue;const key=[Math.min(id,n),Math.max(id,n)].join(',');edges[key]=(edges[key]||0)+1;}
+ }
+ for(const [key,count] of Object.entries(edges)){
+   const [a,b]=key.split(',').map(Number);
+   if(count>=2&&(parentOf[a]===parentOf[b]||tribe.neighbors[parentOf[a]].includes(parentOf[b]))){neighbors[a].add(b);neighbors[b].add(a);}
+ }
+ for(const [key,s] of Object.entries(stats)){
+   const id=+key,[px,py]=points[id],cx=s.x/s.n,cy=s.y/s.n;
+   function closest(tx,ty){let best=s.indices[0],d=Infinity;for(const i of s.indices){const x=i%w*4+2,y=Math.floor(i/w)*4+2,score=(x-tx)**2+(y-ty)**2;if(score<d){d=score;best=i;}}return [best%w*4+2,Math.floor(best/w)*4+2];}
+   castles[id]=closest(px,py);horses[id]=closest(.6*cx+.4*px,.6*cy+.4*py+12);labelPositions[id]=closest(cx,cy);
+ }
+ return {...tribe,seed:2061206,territoryCount:40,pacificSize:'chiefdom',cells,neighbors:Object.fromEntries(Object.entries(neighbors).map(([id,ns])=>[id,[...ns].sort((a,b)=>a-b)])),castles,horses,territoryNames,homeByOrigin,labelPositions};
+}

@@ -1,4 +1,4 @@
-import {pacificMap,pacificClanMap,pacificClanId,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=clan-v1';
+import {pacificMap,pacificClanMap,pacificClanId,pacificChiefdomMap,PACIFIC_CHIEFDOM_NEW_ISLANDS,PACIFIC_RECT,PACIFIC_IMAGE} from './pacific-map.js?v=chiefdom-v1';
 import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-clan-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-priority-terms-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
@@ -272,7 +272,50 @@ function clanParchment(){
  }
  x.putImageData(pixels,0,0);return pacificParchment(cv);
 }
-const pacificArt=m=>m?.pacificSize==='clan'?img.pacificClanParchment:img.pacificParchment;
+// Reconstruct island silhouettes from the existing source raster; the Chiefdom
+// draws its new maritime borders and labels independently of the old baked labels.
+function chiefdomArtwork(){
+ const m=pacificChiefdomMap(),[ox,oy,w,h]=PACIFIC_RECT;
+ const src=document.createElement('canvas');src.width=w;src.height=h;
+ const sx=src.getContext('2d',{willReadFrequently:true});sx.drawImage(img.pacificMap,0,0);
+ const raw=sx.getImageData(0,0,w,h).data,mask=new Uint8Array(w*h);
+ for(let i=0;i<mask.length;i++){const k=i*4,r=raw[k],g=raw[k+1],b=raw[k+2];mask[i]=r>110&&r-b>14&&g-b>10?1:0;}
+ // Fill narrow lettering holes in the New Guinea mainland.
+ const land=document.createElement('canvas');land.width=w;land.height=h;const lx=land.getContext('2d');
+ const im=lx.createImageData(w,h),d=im.data;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=y*w+x,k=i*4;let inside=mask[i];
+   if(!inside&&x>0&&x<w-1&&y>0&&y<h-1&&mask[i-1]&&mask[i+1]&&mask[i-w]&&mask[i+w])inside=1;
+   if(inside){d[k]=245;d[k+1]=232;d[k+2]=191;d[k+3]=255;}
+   else if((x>0&&mask[i-1])||(x<w-1&&mask[i+1])||(y>0&&mask[i-w])||(y<h-1&&mask[i+w])){d[k]=74;d[k+1]=48;d[k+2]=30;d[k+3]=255;}
+ }
+ lx.putImageData(im,0,0);
+ for(const islands of Object.values(PACIFIC_CHIEFDOM_NEW_ISLANDS))for(const [x,y,rx,ry] of islands){
+   lx.beginPath();lx.moveTo(x-rx,y);lx.lineTo(x-rx*.5,y-ry);lx.lineTo(x+rx*.6,y-ry*.8);lx.lineTo(x+rx,y+ry*.3);lx.lineTo(x+rx*.2,y+ry);lx.closePath();lx.fillStyle='#f5e8bf';lx.fill();lx.strokeStyle='#4a301e';lx.lineWidth=1;lx.stroke();
+ }
+ const art=document.createElement('canvas');art.width=w;art.height=h;const ax=art.getContext('2d');
+ ax.strokeStyle='#785536';ax.lineWidth=1.35;ax.lineJoin='round';ax.beginPath();
+ const at=(x,y)=>x>=0&&x<m.w&&y>=0&&y<m.h?m.cells[y*m.w+x]:0;
+ for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){
+   const id=at(x,y);if(!id)continue;const px=x*4-ox,py=y*4-oy;
+   if(at(x-1,y)!==id){ax.moveTo(px,py);ax.lineTo(px,py+4);}
+   if(at(x,y-1)!==id){ax.moveTo(px,py);ax.lineTo(px+4,py);}
+   if(!at(x+1,y)){ax.moveTo(px+4,py);ax.lineTo(px+4,py+4);}
+   if(!at(x,y+1)){ax.moveTo(px,py+4);ax.lineTo(px+4,py+4);}
+ }
+ ax.stroke();ax.drawImage(land,0,0);return {land,art};
+}
+const pacificArt=m=>m?.pacificSize==='clan'?img.pacificClanParchment:m?.pacificSize==='chiefdom'?img.pacificChiefdomParchment:img.pacificParchment;
+function drawChiefdomLabels(ctx,m,dx,dy,sx,sy){
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+ for(const [id,place] of Object.entries(m.territoryNames)){
+   const [x,y]=m.labelPositions[id],words=place.label.split(' '),lines=[];
+   if(place.label.length>12&&words.length>1){const mid=Math.ceil(words.length/2);lines.push(words.slice(0,mid).join(' '),words.slice(mid).join(' '));}else lines.push(place.label);
+   const size=12*sx;ctx.font='bold '+size+'px Georgia, serif';ctx.lineWidth=2.3*sx;ctx.strokeStyle='#e8d3a7';ctx.fillStyle='#482d1c';
+   lines.forEach((line,i)=>{const tx=dx+(x-PACIFIC_RECT[0])*sx,ty=dy+(y-PACIFIC_RECT[1])*sy+(i-(lines.length-1)/2)*size*1.03;ctx.strokeText(line,tx,ty,94*sx);ctx.fillText(line,tx,ty,94*sx);});
+ }
+ ctx.restore();
+}
 async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png','paint_alpha.png','title_splash.png','robin_sherwood.png','norman_castle.png','saxon_castle.png','maiden_swordfight.png','rescue_castle_night.png','rescue_fireplace.png',...Object.values(LADIES).map(l=>l.asset),'the_end.png','tournament_joust.png','tournament_trumpets.png','tournament_field.png','tournament_knight.png','home_castle_under_attack.png','home_castle_fallen.png','stronghold_fallen_message.png','victory_message.png','conquest_complete.jpg','castle_under_construction.webp','revolt_council.webp'];
   all.push('sea_people_scene.webp','sea_people_portrait.webp','stolen_gold.webp','scots_scene.webp','scots_portrait.webp','trial_arena.webp','trial_duel.webp','trial_yield.webp','oneida_scene.webp','union_hall.webp','union_congress.webp','union_articles.webp','treason_dispatch.webp','treason_meeting.webp','rev_battlefield.webp','rev_siege.webp','rev_muster.webp','rev_victory.webp','rev_defeat.webp','rev_fort.webp','discovery_charts.webp','discovery_voyage.webp','viking_warning.webp','viking_landing.webp','viking_chieftain.webp','viking_raven_banner.svg','longbow_invitation.webp','longbow_gathering.webp','longbow_aim.webp','longbow_bullseye.webp','sea_debt_arrival.webp','sea_debt_damage.webp','sea_debt_repair.webp','sea_debt_farewell.webp');
   all.push(...Object.values(CUSTOM_ENGLAND_ART),...KNOWN_WORLD_ART_FILES,NAFANUA_CLUB,NAFANUA_PORTRAIT,LUAU_ARRIVAL,LUAU_FIRE,LUAU_CHIEF,...Object.values(PACIFIC_CHALLENGE_ART),...Object.values(WRATH_ART),...Object.values(PACIFIC_ENDING_ART));
@@ -284,6 +327,7 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   img.pacificMap=cleanPacificMap(img.pacificMap);
   img.pacificParchment=pacificParchment(img.pacificMap);
   img.pacificClanParchment=clanParchment();
+  const chiefdom=chiefdomArtwork();img.pacificChiefdomLand=chiefdom.land;img.pacificChiefdomParchment=chiefdom.art;
   // Use the original landing illustration for both the full-screen scene
   // and a close crop of the foreground warrior and his raised axe.
   img['viking_landing_close']=vikingLandingClose(img['viking_landing.webp']);
@@ -543,7 +587,7 @@ let pacificLandAnchors=null,pacificLandRaster=null;
 function getPacificLandRaster(){
  if(pacificLandRaster)return pacificLandRaster;
  const [ox,oy,mw,mh]=PACIFIC_RECT,cv=document.createElement('canvas');cv.width=mw;cv.height=mh;
- const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img.pacificMap,0,0,mw,mh);
+ const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(mapInfo?.pacificSize==='chiefdom'?img.pacificChiefdomLand:img.pacificMap,0,0,mw,mh);
  const raw=ctx.getImageData(0,0,mw,mh).data,ids=new Uint8Array(mw*mh),best={},anchors={};
  for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
    const j=y*mw+x,k=j*4,r=raw[k],g=raw[k+1],b=raw[k+2];
@@ -717,7 +761,7 @@ function coloredBoard(){const palette=mapDisplayColors();let owners=state.ids.ma
       }
     }
     x.globalAlpha=1;drawPacificLand(x,palette);x.restore();
-    drawNewGuineaLabel(x,107,pacificY(430));
+    if(mapInfo.pacificSize==='chiefdom')drawChiefdomLabels(x,mapInfo,PACIFIC_RECT[0],PACIFIC_VIEW_Y,1,PACIFIC_VIEW_H/PACIFIC_RECT[3]);else drawNewGuineaLabel(x,107,pacificY(430));
     for(const id of state.ids){const p=state.provinces[id];if(p.home_castle||p.secondary_castle){const [cx,cy]=pacificCastlePosition(id);drawMapCastle(x,id,cx,cy,p.home_castle);}}
   }else if(mapInfo?.type==='random'){
     x.drawImage(img['board.png'],0,0);
@@ -1193,15 +1237,6 @@ const usaPreview=()=>previewKind==='upload'&&(uploadPreview?isOneidaMap(uploadPr
 const USA_MAP_SIZE_LABELS=Object.freeze(['District','Colony','Confederation']);
 const PACIFIC_MAP_SIZE_LABELS=Object.freeze(['Clan','Tribe','Chiefdom']);
 const pacificPreview=()=>previewKind==='upload'&&uploadMapId==='pacific-islands';
-const PACIFIC_SIZE_PROPOSALS=Object.freeze({
-  2:{title:'Chiefdom - 40 Territories',lines:['Divide the present 18 territories into 36.','Marianas 2 / Carolines 4 / Marshalls 2','New Guinea 2 / Solomons 3 / Hawaii 3','Fiji 2 / Vanuatu 2 / New Caledonia 2','Samoa 2 / New Zealand 2 / Tonga 2','Cook Islands 2 / Tahiti 2','Palau, Gilbert, Marquesas and Rapa Nui remain whole.','Add Norfolk, Chatham, Austral and Gambier Islands.']}
-});
-function drawPacificSizeProposal(){
-  const proposal=PACIFIC_SIZE_PROPOSALS[uploadSize];
-  boundedLine(proposal.title,426,244,'name',700,76,INK);
-  boundedLines(proposal.lines,426,352,1080,670,'small',14,INK);
-  boundedLines(['Proposed fixed layout - not yet playable.','Select Tribe to play the current map.'],426,1130,1290,670,'small',10);
-}
 function uploadAcceptButton(rect){
   const key='upload_accept',pressed=pressedKey===key;
   const [x,y,x2,y2]=rect,cx=(x+x2)/2,cy=(y+y2)/2;
@@ -1222,20 +1257,18 @@ function uploadAcceptButton(rect){
 function renderUploadPreview(){
  c.drawImage(img['board.png'],0,0);c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
  if(usaPreview())profileFit('The Thirteen Colonies',426,111,'title',700);else text('Thy New Kingdom',426,111,'title',INK,'center');rule(210);
- if(pacificPreview()&&PACIFIC_SIZE_PROPOSALS[uploadSize]){
-  drawPacificSizeProposal();
- }else if(uploadPreview){
+ if(uploadPreview){
   const m=uploadPreview,palette=['#b49b6b','#c9b47b','#aeb382','#c3a27b','#b9bc8e','#d3bc91'];
   // A neutral preview of the actual territory grid; faction colors are assigned in game.
   if(isPacificMap(m)){
    const im=pacificArt(m),s=Math.min(712/im.width,740/PACIFIC_VIEW_H),dw=im.width*s,dh=PACIFIC_VIEW_H*s,dx=(W-dw)/2,dy=300+(740-dh)/2;
-   if(m.pacificSize==='clan'){
+   if(m.pacificSize==='clan'||m.pacificSize==='chiefdom'){
      c.save();c.translate(dx,dy);c.scale(s,dh/im.height);c.beginPath();c.rect(0,0,im.width,im.height);c.clip();c.globalAlpha=.6;
-     const [ox,oy]=PACIFIC_RECT,colors=['#b49b6b','#c9b47b','#aeb382','#c3a27b','#b9bc8e','#d3bc91','#aab8b5','#b9a5a2','#cfb191','#b1af82','#9eb5ae','#c3ad8a'],ids=Object.keys(m.neighbors).map(Number),byId=Object.fromEntries(ids.map((id,i)=>[id,colors[i]]));
+     const [ox,oy]=PACIFIC_RECT,colors=['#b49b6b','#c9b47b','#aeb382','#c3a27b','#b9bc8e','#d3bc91','#aab8b5','#b9a5a2','#cfb191','#b1af82','#9eb5ae','#c3ad8a'],ids=Object.keys(m.neighbors).map(Number),byId=Object.fromEntries(ids.map((id,i)=>[id,colors[i%colors.length]]));
      for(let yy=0;yy<m.h;yy++){let xx=0;while(xx<m.w){const id=m.cells[yy*m.w+xx],start=xx++;while(xx<m.w&&m.cells[yy*m.w+xx]===id)xx++;if(id){c.fillStyle=byId[id];c.fillRect(start*4-ox,yy*4-oy,(xx-start)*4,4);}}}
      c.restore();
    }
-   c.drawImage(im,dx,dy,dw,dh);drawNewGuineaLabel(c,dx+(107-PACIFIC_RECT[0])*s,dy+(pacificY(430)-PACIFIC_VIEW_Y)*s,17*s);
+   c.drawImage(im,dx,dy,dw,dh);if(m.pacificSize==='chiefdom')drawChiefdomLabels(c,m,dx,dy,s,dh/im.height);else drawNewGuineaLabel(c,dx+(107-PACIFIC_RECT[0])*s,dy+(pacificY(430)-PACIFIC_VIEW_Y)*s,17*s);
   }else{
   c.save();c.translate(0,100);for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){
    const i=y*m.w+x,id=m.cells[i];if(!id)continue;
@@ -2874,7 +2907,7 @@ function action(k){
     if(k==='upload_back'){uploadTicket++;uploadBusy=false;uploadPreview=null;mode=random?'setup':'map_gallery';}
     else if(k.startsWith('upload_size:')&&pacificPreview()&&!uploadBusy){
       const next=Number(k.split(':')[1]);
-      if(Number.isInteger(next)&&next>=0&&next<PACIFIC_MAP_SIZE_LABELS.length){uploadSize=next;uploadPreview=next===0?pacificClanMap():next===1?pacificMap():null;}
+      if(Number.isInteger(next)&&next>=0&&next<PACIFIC_MAP_SIZE_LABELS.length){uploadSize=next;uploadPreview=next===0?pacificClanMap():next===1?pacificMap():pacificChiefdomMap();}
     }
     else if(k.startsWith('upload_size:')&&(random||uploadLand)&&!uploadBusy){
       const next=Number(k.split(':')[1]);
@@ -2883,7 +2916,7 @@ function action(k){
       }
     }else if(k==='upload_regenerate'&&(random||uploadLand)&&!uploadBusy){
       if(random)generateRandomPreview();else generateUpload();
-    }else if(k==='upload_accept'&&uploadPreview&&!uploadBusy&&(!pacificPreview()||uploadSize!==2)){
+    }else if(k==='upload_accept'&&uploadPreview&&!uploadBusy){
       if(random){
         acceptedRandom=uploadPreview;options.randomSize=randomDraftSize;options.map='random';worldSetupChoices=[];
         if(HISTORICAL_ROSTER[options.character])options.character=null;
