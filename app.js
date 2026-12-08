@@ -2238,6 +2238,7 @@ function drawPacificEnding(){
   header(win?'Sovereign of the Islands':'Thy Reign Has Ended',status());
   c.strokeStyle='#61391f';c.lineWidth=5;c.strokeRect(x-3,y-3,w+6,h+6);
   c.save();c.imageSmoothingEnabled=false;c.drawImage(im,...pacificSetupCrop(l,im,w,h),x,y,w,h);c.restore();
+  buttons.push({key:'profile:'+l,rect:[x-3,y-3,x+w+3,y+h+3]});
   boundedLine(l,560,1180,'name',374,68,INK);
   boundedLine('Leadership',560,1250,'small',340,48,LIGHT);
   boundedLine(stats.rank,560,1300,'body',340,58,INK);
@@ -2798,7 +2799,12 @@ function handleClick(x,y){if(arnoldFlash||atlanticReveal||vikingFlash||wrathFlas
 function action(k){
   if(arnoldFlash||atlanticReveal||vikingFlash)return;
   if(isPacific()&&state.outcome&&['pacific_ending','history','accounts'].includes(mode)){
-    if(mode==='pacific_ending'){if(k==='history'){historyScroll=0;mode='history';}else if(k==='pacific_ending_done'){freshSetup();}return;}
+    if(mode==='pacific_ending'){
+      if(k==='profile:'+state.human&&characterDetails(state,state.human)){profileLord=state.human;profileReturnMode='pacific_ending';mode='profile';}
+      else if(k==='history'){historyScroll=0;mode='history';}
+      else if(k==='pacific_ending_done'){freshSetup();}
+      return;
+    }
     if(mode==='history'){if(k==='history_newer')historyScroll=Math.max(0,historyScroll-1);else if(k==='history_older')historyScroll++;else if(k==='accounts')mode='accounts';else if(k==='back')mode='pacific_ending';return;}
     if(mode==='accounts'){if(k==='back_history'||k==='back')mode='history';return;}
   }
