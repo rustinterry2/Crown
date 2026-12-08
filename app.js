@@ -1169,6 +1169,8 @@ function renderMapGallery(){
   button('gallery_upload','Upload Your Own Map',[122,1520,730,1610]);
   button('gallery_back','Back',[122,1620,730,1710]);
 }
+const usaPreview=()=>previewKind==='upload'&&(uploadPreview?isOneidaMap(uploadPreview):uploadMapId==='united-states');
+const USA_MAP_SIZE_LABELS=Object.freeze(['District','Colony','Confederation']);
 function uploadAcceptButton(rect){
   const key='upload_accept',pressed=pressedKey===key;
   const [x,y,x2,y2]=rect,cx=(x+x2)/2,cy=(y+y2)/2;
@@ -1182,13 +1184,13 @@ function uploadAcceptButton(rect){
   c.fillStyle=g;c.fillRect(x+10,y+10,x2-x-20,y2-y-20);
   c.strokeStyle='#80512d';c.lineWidth=3;c.strokeRect(x+16,y+16,x2-x-32,y2-y-32);
   c.strokeStyle='#f0ce93';c.lineWidth=2;c.strokeRect(x+22,y+22,x2-x-44,y2-y-44);
-  const label='Accept Kingdom',style=width(label,'title')<=x2-x-64?'title':'name';
+  const label=usaPreview()?'Accept Map':'Accept Kingdom',style=width(label,'title')<=x2-x-64?'title':'name';
   text(label,cx+(pressed?2:0),cy-fontMetrics[style].tile[1]/2+(pressed?4:0),style,INK,'center');
   c.restore();
 }
 function renderUploadPreview(){
  c.drawImage(img['board.png'],0,0);c.fillStyle='#e4bb81';c.fillRect(49,80,754,1692);c.strokeStyle='#61391f';c.lineWidth=9;c.strokeRect(49,80,754,1692);
- text('Thy New Kingdom',426,111,'title',INK,'center');rule(210);
+ if(usaPreview())profileFit('The Thirteen Colonies',426,111,'title',700);else text('Thy New Kingdom',426,111,'title',INK,'center');rule(210);
  if(uploadPreview){
   const m=uploadPreview,palette=['#b49b6b','#c9b47b','#aeb382','#c3a27b','#b9bc8e','#d3bc91'];
   // A neutral preview of the actual territory grid; faction colors are assigned in game.
@@ -1200,17 +1202,17 @@ function renderUploadPreview(){
   }
   for(const id of CASTLES){const [x,y]=m.castles[id];drawMapCastle(c,id,x,y,true,m.artScale,isOneidaMap(m),m);}
   if(isOneidaMap(m))drawOneidaLonghouse(c,oneidaCenter(m));else if(isScotsMap(m))drawScotsFort(c,scotsFortCenter(m));else if(isSeaMap(m))drawSeaBoat(c);else drawSherwood(c,m.forest,m.artScale);c.restore();}
-  text(`${m.territoryCount} Territories - 6 Lords`,426,1070,'body',INK,'center');
+  profileFit(`${m.territoryCount} Territories - 6 ${usaPreview()?'Commanders':'Lords'}`,426,1070,'body',700);
   if(isPacificMap(m))button('pacific_fixed_size','Duchy (fixed map)',[122,1320,730,1410],'small',true,false,false);
   uploadAcceptButton([122,1130,730,1310]);
  }else{
-  const notice=uploadBusy?'Creating thy kingdom...':(uploadError||(previewKind==='random'?'Regenerate to create thy kingdom.':'Choose an image of a closed island outline.'));
+  const notice=uploadBusy?(usaPreview()?'Creating your map...':'Creating thy kingdom...'):(uploadError||(previewKind==='random'?'Regenerate to create thy kingdom.':'Choose an image of a closed island outline.'));
   let y=400;for(const line of wrap(notice,'body',615)){text(line,426,y,'body',INK,'center');y+=72;}
   if(!uploadBusy&&previewKind!=='random'){let y=850;for(const line of wrap('Use a plain background, a contrasting closed coastline, and optional enclosed lakes.','small',615)){text(line,426,y,'small',LIGHT,'center');y+=54;}}
  }
  const random=previewKind==='random';
  if(!uploadBusy&&(random||uploadLand)){
-  MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,s.name,[122+i*206,1320,318+i*206,1410],'small',(random?randomDraftSize:uploadSize)===i));
+  MAP_SIZES.forEach((s,i)=>button('upload_size:'+i,usaPreview()?USA_MAP_SIZE_LABELS[i]:s.name,[122+i*206,1320,318+i*206,1410],'small',(random?randomDraftSize:uploadSize)===i));
   button('upload_regenerate','Regenerate Map',[122,1420,730,1510]);
  }
  button('upload_back','Back',[122,1620,730,1710]);
