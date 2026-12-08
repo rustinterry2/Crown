@@ -1,4 +1,4 @@
-import {pacificMap,pacificClanMap,pacificClanId,pacificChiefdomMap,randomPacificMap,PACIFIC_CHIEFDOM_NEW_ISLANDS,PACIFIC_RECT,PACIFIC_IMAGE,PACIFIC_FIXED_REALM} from './pacific-map.js?v=regenerate-v2';
+import {pacificMap,pacificClanMap,pacificClanId,pacificChiefdomMap,randomPacificMap,PACIFIC_CHIEFDOM_NEW_ISLANDS,PACIFIC_RECT,PACIFIC_IMAGE,PACIFIC_FIXED_REALM} from './pacific-map.js?v=regenerate-v3';
 import {ALL_HISTORICAL_ROSTER as HISTORICAL_ROSTER,WORLD_RANKS,choiceRanks,WORLD_ASSETS,ENGLAND_ASSETS,USA_ASSETS,PACIFIC_ASSETS,PACIFIC_ROSTER,preparePacific,ARNOLD,ARNOLD_LOYALIST_ASSET,ONEIDA,ONEIDA_HALF_W,ONEIDA_HALF_H,oneidaCenter,SEA_PEOPLE,SEA_BOAT_CENTER,SCOTS,SCOTS_FORT_HALF_W,SCOTS_FORT_TOP,SCOTS_FORT_BOTTOM,scotsFortCenter,worldChoices,prepareWorld,prepareEngland,prepareUSA,royalRescue,goldRaidTarget} from './world-roster.js?v=pacific-regenerate-v1';
 import {campaignConfig,campaignText,territoryNames,minimumAssignment,pacificCopy,pacificSummary} from './campaign-identity.js?v=pacific-priority-terms-v1';
 import {randomMap,uploadedMap,MAP_SIZES} from './random-map.js?v=realm-sizes-v2';
@@ -331,7 +331,7 @@ function generatePacificPreview(){
    if(ticket!==uploadTicket)return;
    try{
      const count=[12,18,40][size];let next=null;
-     for(let attempt=0;attempt<3;attempt++){next=randomPacificMap(newMapSeed(),count,pacificGenerationMask(count));if(!previous||next.cells.some((id,i)=>id!==previous.cells[i]))break;next=null;}
+     for(let attempt=0;attempt<3;attempt++){next=randomPacificMap(newMapSeed(),count,pacificGenerationMask(count),previous?.nafanuaCenter||NAFANUA_CENTER);if(!previous||next.cells.some((id,i)=>id!==previous.cells[i]))break;next=null;}
      if(!next)throw Error('Try Regenerate Map again.');
      uploadPreview=next;
    }catch(e){uploadError=e.message;uploadPreview=previous;}

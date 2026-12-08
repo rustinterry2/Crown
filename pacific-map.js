@@ -76,7 +76,7 @@ export function pacificRandomFootprint(base=pacificMap()){
  for(const i of hole)mask[i]=1;
  return mask;
 }
-export function randomPacificMap(seed,count,landMask){
+export function randomPacificMap(seed,count,landMask,previousRealm=PACIFIC_FIXED_REALM){
  if(![12,18,40].includes(count))throw Error('Invalid Pacific territory count');
  const base=pacificMap(),chief=pacificChiefdomMap(),{w,h}=base,[ox,oy,mw,mh]=PACIFIC_RECT,N=w*h;
  if(!landMask||landMask.length!==mw*mh)throw Error('Pacific land artwork is unavailable');
@@ -121,24 +121,38 @@ export function randomPacificMap(seed,count,landMask){
  const dist=(i,x,y)=>{const [a,b]=coords(i);return (a-x)**2+(b-y)**2;};
  const nearest=(cells,x,y)=>{let p=cells[0],d=Infinity;for(const i of cells){const v=dist(i,x,y);if(v<d){d=v;p=i;}}return {p,d};};
  const fixedHome=new Map(geo.filter(g=>g.id===g.parent).map(g=>[g.parent,g]));
+ // Cover the whole Pacific artwork, not only the waters near Samoa.
+ // In source coordinates the 62 x 76 display hit box is about 62 x 67.
+ // Reserve a 68 x 68 square for borders and keep land clear by 36 x 36
+ // pixels on either side. The additional margin protects nearby forts.
+ const realmRadius=8,landRadius=9,previous=previousRealm||PACIFIC_FIXED_REALM;
  const sacredCandidates=[];
- // The hit rectangle is 62 x 76 in the stretched map view. Reserve a
- // larger source rectangle so the icon is clear of land, borders and forts.
- for(let y=oy+205;y<=oy+465;y+=4)for(let x=ox+365;x<=ox+690;x+=4){
+ for(let y=oy+40;y<=oy+mh-40;y+=4)for(let x=ox+40;x<=ox+mw-40;x+=4){
    const center=Math.floor(y/4)*w+Math.floor(x/4),inside=Boolean(footprint[center]);let ok=true;
-   for(let dy=-11;dy<=11&&ok;dy++)for(let dx=-12;dx<=12;dx++){
+   for(let dy=-landRadius;dy<=landRadius&&ok;dy++)for(let dx=-landRadius;dx<=landRadius;dx++){
      const i=center+dy*w+dx;
-     if(land[i]||(Math.abs(dx)<=9&&Math.abs(dy)<=9&&Boolean(footprint[i])!==inside)){ok=false;break;}
+     if(land[i]||(Math.abs(dx)<=realmRadius&&Math.abs(dy)<=realmRadius&&Boolean(footprint[i])!==inside)){ok=false;break;}
    }
-   if(ok)sacredCandidates.push(center);
+   if(ok){
+     const [cx,cy]=coords(center),col=Math.min(2,Math.floor((cx-ox)*3/mw)),row=Math.min(2,Math.floor((cy-oy)*3/mh));
+     sacredCandidates.push({center,zone:row*3+col,distance:Math.hypot(cx-previous[0],(cy-previous[1])*1.14)});
+   }
  }
  if(!sacredCandidates.length)throw Error('No clear open-water location for the Sacred Realm');
+ // Prefer at least 180 displayed pixels of separation. For pathological
+ // masks use the most distant eligible locations, never the old location.
+ const farthest=Math.max(...sacredCandidates.map(c=>c.distance));
+ const minimum=Math.min(180,farthest);
+ const eligible=sacredCandidates.filter(c=>c.distance>=minimum);
+ const sacredZones=new Map();
+ for(const c of eligible){if(!sacredZones.has(c.zone))sacredZones.set(c.zone,[]);sacredZones.get(c.zone).push(c.center);}
+ const zones=[...sacredZones.values()];
  const makeRng=s=>{let t=s>>>0;return()=>{t+=0x6D2B79F5;let z=Math.imul(t^(t>>>15),t|1);z^=z+Math.imul(z^(z>>>7),z|61);return ((z^(z>>>14))>>>0)/4294967296;};};
  const ids=geo.map(g=>g.id);
  for(let attempt=0;attempt<24;attempt++){
    const rnd=makeRng((seed+Math.imul(attempt,0x9e3779b9))>>>0);
-   const realm=sacredCandidates[Math.floor(rnd()*sacredCandidates.length)],realmPoint=coords(realm);
-   const realmCells=[];if(footprint[realm])for(let dy=-9;dy<=9;dy++)for(let dx=-9;dx<=9;dx++)realmCells.push(realm+dy*w+dx);
+   const zone=zones[Math.floor(rnd()*zones.length)],realm=zone[Math.floor(rnd()*zone.length)],realmPoint=coords(realm);
+   const realmCells=[];if(footprint[realm])for(let dy=-realmRadius;dy<=realmRadius;dy++)for(let dx=-realmRadius;dx<=realmRadius;dx++)realmCells.push(realm+dy*w+dx);
    const realmSet=new Set(realmCells),used=new Set(),anchors={},geoAtom={};
    // Historical anchor names take priority, then assign the other geographic
    // groups to their closest available actual island, with bounded variation.
