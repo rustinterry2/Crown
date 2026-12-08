@@ -1,18 +1,18 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v132-ferocious-cavalry';
+const CACHE=PREFIX+'v133-viking-optimal';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=warband-pulse-v1",
-  "app.js?v=ferocious-cavalry-v1",
+  "app.js?v=viking-optimal-v1",
   "pacific-map.js?v=regenerate-v3",
   "campaign-identity.js?v=pacific-priority-terms-v1",
   "world-roster.js?v=pacific-regenerate-v1",
   "world-geography.js?v=capital-v1",
   "map-library.js?v=gallery-order-v1",
   "random-map.js?v=realm-sizes-v2",
-  "engine.js?v=ferocious-cavalry-v1",
+  "engine.js?v=viking-optimal-v1",
   "manifest.webmanifest",
   "pwa.js",
   "icon-180.png",

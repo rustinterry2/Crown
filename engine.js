@@ -686,7 +686,7 @@ export class CrownState{
     // Prefer the weakest eligible neighboring province; no siege, recruitment or allied passage.
     targets.sort((a,b)=>this.defensePower(a)-this.defensePower(b)||a-b);
     if(!targets.length)return 'Vikings: Held their occupied lands.';
-    const id=targets[0],r=this.move(VIKINGS,id,'Ferocious Attack',false);
+    const id=targets[0],[tactic]=this.aiTactic(VIKINGS,id),r=this.move(VIKINGS,id,tactic,false);
     return 'Vikings: '+r.text;
   }
   vikingCapture(from,id){
