@@ -38,7 +38,8 @@ const isSixSetup=()=>options.map==='upload'&&acceptedUpload?.identityId==='six-r
 const isWorldSetup=()=>options.map==='upload'&&['known-world','england-custom','united-states','pacific-islands','six-realms'].includes(acceptedUpload?.identityId);
 const isHistoricalEngland=()=>options.map==='upload'&&acceptedUpload?.identityId==='england-custom';
 const isHistoricalUSA=()=>options.map==='upload'&&acceptedUpload?.identityId==='united-states';
-const resetWorldChoices=()=>{stopSixMomentum();sixRosterScroll=0;worldSetupChoices=isSixSetup()?sixRealmsChoices(SIX_ROSTER):worldChoices(new Rng((Math.random()*4294967296)>>>0),acceptedUpload?.identityId,acceptedUpload);options.character=null;};
+function sixDisplayChoices(){const choices=sixRealmsChoices(SIX_ROSTER),sampson=choices.indexOf('Deborah Sampson');if(sampson>=0&&choices.includes('Kupe')){choices.splice(sampson,1);choices.splice(choices.indexOf('Kupe')+1,0,'Deborah Sampson');}return choices;}
+const resetWorldChoices=()=>{stopSixMomentum();sixRosterScroll=0;worldSetupChoices=isSixSetup()?sixDisplayChoices():worldChoices(new Rng((Math.random()*4294967296)>>>0),acceptedUpload?.identityId,acceptedUpload);options.character=null;};
 function freshSetup(){if(isWorldSetup())resetWorldChoices();mode='setup';}
 function yearLabel(year,game=state){if(!game?.world||game.world.kind==='united-states')return year;let n=year,roman='';for(const [v,s] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']])while(n>=v){roman+=s;n-=v;}return 'Year '+roman;}
 function rescueDetails(l){return state?.world&&l===state.lady?HISTORICAL_ROSTER[l]:LADIES[l];}
