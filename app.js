@@ -1223,7 +1223,7 @@ const GALLERY={left:108,right:744,top:245,bottom:1490,row:402,gap:16};
 function sixRosterMax(){return Math.max(0,worldSetupChoices.length*188-738);}
 function sixRosterHit(x,y){return mode==='setup'&&isSixSetup()&&x>=57&&x<=795&&y>=167&&y<=489;}
 function setSixRosterScroll(value){const next=Math.max(0,Math.min(sixRosterMax(),value));if(next!==sixRosterScroll){sixRosterScroll=next;render();}}
-const SIX_SCROLL_DECAY=.0048,SIX_SCROLL_MAX_SPEED=6.5;
+const SIX_SCROLL_GAIN=1.3,SIX_SCROLL_DECAY=.0048,SIX_SCROLL_MAX_SPEED=8.45;
 function stopSixMomentum(){if(sixMomentum){cancelAnimationFrame(sixMomentum.frame);sixMomentum=null;}}
 function sixScrollStep(position,velocity,dt,max){
  const decay=Math.exp(-SIX_SCROLL_DECAY*dt),next=position+velocity*(1-decay)/SIX_SCROLL_DECAY;
@@ -1233,7 +1233,7 @@ function sixScrollStep(position,velocity,dt,max){
 function sampleSixSwipe(drag,x,now){
  const dt=now-drag.lastTime,dx=drag.lastX-x;
  if(dt>0){
-   const speed=Math.max(-SIX_SCROLL_MAX_SPEED,Math.min(SIX_SCROLL_MAX_SPEED,dx/dt));
+   const speed=Math.max(-SIX_SCROLL_MAX_SPEED,Math.min(SIX_SCROLL_MAX_SPEED,SIX_SCROLL_GAIN*dx/dt));
    drag.velocity=dt>100?speed:.35*drag.velocity+.65*speed;
    drag.lastX=x;drag.lastTime=now;
    if(dx!==0)drag.lastMotion=now;
@@ -3341,7 +3341,7 @@ gameCanvas.addEventListener('pointerdown',ev=>{
 });
 gameCanvas.addEventListener('pointermove',ev=>{
   if(continuePress&&pressedPointer===ev.pointerId){const [x,y]=pointerPosition(ev);if(Math.abs(x-continuePress.x)>12||Math.abs(y-continuePress.y)>12)continuePress.moved=true;}
-  if(galleryDrag?.id===ev.pointerId){const [x,y]=pointerPosition(ev);if(galleryDrag.horizontal)sampleSixSwipe(galleryDrag,x,performance.now());if(Math.abs(y-galleryDrag.y)>12||Math.abs(x-galleryDrag.x)>12)galleryDrag.moved=true;if(galleryDrag.moved){pressedKey=null;if(galleryDrag.horizontal)setSixRosterScroll(galleryDrag.scroll+galleryDrag.x-x);else setGalleryScroll(galleryDrag.scroll+galleryDrag.y-y);render();}return;}
+  if(galleryDrag?.id===ev.pointerId){const [x,y]=pointerPosition(ev);if(galleryDrag.horizontal)sampleSixSwipe(galleryDrag,x,performance.now());if(Math.abs(y-galleryDrag.y)>12||Math.abs(x-galleryDrag.x)>12)galleryDrag.moved=true;if(galleryDrag.moved){pressedKey=null;if(galleryDrag.horizontal){const before=sixRosterScroll;setSixRosterScroll(galleryDrag.scroll+SIX_SCROLL_GAIN*(galleryDrag.x-x));if(before===sixRosterScroll)render();}else{setGalleryScroll(galleryDrag.scroll+galleryDrag.y-y);render();}}return;}
   if(repeatPress&&repeatPress.pointer===ev.pointerId&&!repeatPress.cancelled){
     const [x,y]=pointerPosition(ev),[l,t,r,b]=repeatPress.rect;
     if(x<l||x>r||y<t||y>b){repeatPress.cancelled=true;stopTroopRepeat();pressedKey=null;render();}
@@ -3352,7 +3352,7 @@ gameCanvas.addEventListener('pointermove',ev=>{
   if(reportDrag.moved)setReportScroll(reportDrag.scroll+reportDrag.y-y);
 });
 gameCanvas.addEventListener('wheel',ev=>{
-  const [x,y]=pointerPosition(ev);if(sixRosterHit(x,y)){ev.preventDefault();stopSixMomentum();const r=gameCanvas.getBoundingClientRect();setSixRosterScroll(sixRosterScroll+(ev.deltaX||ev.deltaY)*W/r.width);return;}if(galleryHit(x,y)){ev.preventDefault();const r=gameCanvas.getBoundingClientRect();const delta=ev.deltaMode===1?ev.deltaY*18:ev.deltaMode===2?ev.deltaY*r.height:ev.deltaY;setGalleryScroll(galleryScroll+delta*H/r.height);return;}if(!reportHit(x,y))return;
+  const [x,y]=pointerPosition(ev);if(sixRosterHit(x,y)){ev.preventDefault();stopSixMomentum();const r=gameCanvas.getBoundingClientRect();setSixRosterScroll(sixRosterScroll+SIX_SCROLL_GAIN*(ev.deltaX||ev.deltaY)*W/r.width);return;}if(galleryHit(x,y)){ev.preventDefault();const r=gameCanvas.getBoundingClientRect();const delta=ev.deltaMode===1?ev.deltaY*18:ev.deltaMode===2?ev.deltaY*r.height:ev.deltaY;setGalleryScroll(galleryScroll+delta*H/r.height);return;}if(!reportHit(x,y))return;
   ev.preventDefault();const r=gameCanvas.getBoundingClientRect();
   const delta=ev.deltaMode===1?ev.deltaY*18:ev.deltaMode===2?ev.deltaY*r.height:ev.deltaY;
   setReportScroll(reportScroll+delta*H/r.height);
