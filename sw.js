@@ -1,6 +1,6 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v144-pacific-union-complete-roster';
+const CACHE=PREFIX+'v145-pacific-shadow-retrieval';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
