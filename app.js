@@ -75,6 +75,12 @@ const LUAU_TITLE='The Great Luau',LUAU_ARRIVAL='pacific_luau_arrival.webp',LUAU_
 let luauReveal=null,noticeRankReveal=null,rankRevealSeen=0;
 const PACIFIC_CHALLENGE_TITLE='The Challenge of the Chief',PACIFIC_UNION_TITLE='A Kingdom United';
 const PACIFIC_CHALLENGE_ART=Object.freeze({messenger:'pacific_challenge_messenger.webp',cavern:'pacific_challenge_cavern.webp',weapon:'pacific_challenge_weapon.webp',retrieval:'pacific_challenge_retrieval.webp',union:'pacific_challenge_union.webp'});
+const PACIFIC_UNION_BACKGROUND='pacific_union_background.png';
+const PACIFIC_UNION_HEROES=Object.freeze({
+  'Koloka Naime':Object.freeze({sprite:'pacific_union_koloka.png',width:166,height:414,centerX:423,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:413,shadowWidth:120}),
+  'Queen Liliuokalani':Object.freeze({sprite:'pacific_union_liliuokalani.png',width:233,height:404,centerX:430,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:430,shadowWidth:180})
+});
+const PACIFIC_UNION_CAPTION='Before the assembled elders, thou raisest the sacred weapon in triumph. Two kingdoms shall henceforth stand as one.';
 const WRATH_ART=Object.freeze({throne:'pacific_wrath_throne.webp',storm:'pacific_wrath_storm.webp',emerges:'pacific_wrath_emerges.webp',reclaimed:'pacific_wrath_reclaimed.webp'});
 const WRATH_CAPTIONS=Object.freeze({
   [WRATH_ART.storm]:'The skies darken, the seas rise, and the earth trembles beneath thy strongholds.',
@@ -374,6 +380,8 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   img['sea_debt_woman_close']=seaDebtCrop(img['sea_debt_farewell.webp'],.58,.075,.42,.48);
   // Missing historical portrait assets must never prevent other campaigns from opening.
   await Promise.all([...WORLD_ASSETS,...ENGLAND_ASSETS,...USA_ASSETS,...PACIFIC_ASSETS].map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
+  // Optional hero art: an unavailable pilot asset must not block startup or other campaigns.
+  await Promise.all([PACIFIC_UNION_BACKGROUND,...Object.values(PACIFIC_UNION_HEROES).map(h=>h.sprite)].map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
   fontMetrics=await (await fetch(A+'font_metrics.json')).json();atlas=img['font_atlas.png'];hit=img['hitmask.png'];paint=img['paint_alpha.png'];
   const temp=document.createElement('canvas');temp.width=W;temp.height=H;let ctx=temp.getContext('2d',{willReadFrequently:true});ctx.drawImage(img['board.png'],0,0);baseData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(hit,0,0);hitData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(paint,0,0);paintData=ctx.getImageData(0,0,W,H);englandSelectionMask=buildEnglandSelectionMask(hitData.data);buildHomeCastleSprites();}
 const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='report'?'small':style,metric=fontMetrics[source];
@@ -1098,11 +1106,30 @@ function renderMap(){
     if(hold){for(const id of state.ids)Object.assign(state.provinces[id],hold.castles[id],{owner:hold.owners[id]});coloredMapKey='';}
   }
 }
+function getPacificUnionHero(file,human,images){
+  if(file!==PACIFIC_CHALLENGE_ART.union||!Object.hasOwn(PACIFIC_UNION_HEROES,human))return null;
+  const hero=PACIFIC_UNION_HEROES[human];
+  return images[PACIFIC_UNION_BACKGROUND]&&images[hero.sprite]?hero:null;
+}
+function drawPacificUnionHero(ctx,hero,images,y){
+  ctx.drawImage(images[PACIFIC_UNION_BACKGROUND],0,y,852,480);
+  const w=hero.width*hero.scale,h=hero.height*hero.scale;
+  const x=Math.round(hero.centerX+hero.offsetX-w/2),feet=hero.feetY+hero.offsetY;
+  ctx.save();
+  ctx.translate(hero.shadowX+hero.offsetX,y+feet-1);
+  ctx.scale(hero.shadowWidth*hero.scale/2,8*hero.scale);
+  const shadow=ctx.createRadialGradient(0,0,0,0,0,1);
+  shadow.addColorStop(0,'rgba(48,19,8,0.52)');
+  shadow.addColorStop(1,'rgba(48,19,8,0)');
+  ctx.fillStyle=shadow;ctx.fillRect(-1,-1,2,2);ctx.restore();
+  ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(images[hero.sprite],x,y+feet-h,w,h);
+}
 function drawPacificChallengeScene(file){
   c.fillStyle='#000';c.fillRect(0,0,W,H);
-  const im=img[file],w=W,h=w*im.height/im.width,y=Math.round((H-h-240)/2);
-  c.save();c.imageSmoothingEnabled=false;c.drawImage(im,0,y,w,h);c.restore();
-  boundedLines([PACIFIC_CHALLENGE_CAPTIONS[file]||WRATH_CAPTIONS[file]||pacificEndingCaption(file)],W/2,y+h+40,y+h+250,750,'body',7,'#bdbdbd');
+  const hero=getPacificUnionHero(file,state?.human,img),im=img[file],w=W,h=hero?480:w*im.height/im.width,y=Math.round((H-h-240)/2);
+  c.save();c.imageSmoothingEnabled=false;if(hero)drawPacificUnionHero(c,hero,img,y);else c.drawImage(im,0,y,w,h);c.restore();
+  boundedLines([hero?PACIFIC_UNION_CAPTION:PACIFIC_CHALLENGE_CAPTIONS[file]||WRATH_CAPTIONS[file]||pacificEndingCaption(file)],W/2,y+h+40,y+h+250,750,'body',7,'#bdbdbd');
   button('scene_continue','Continue',[165,H-86,687,H-14],'body',false,true);
 }
 function drawLuauScene(file){
