@@ -1,6 +1,6 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v145-pacific-shadow-retrieval';
+const CACHE=PREFIX+'v146-pacific-victory-landscape';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
