@@ -90,7 +90,11 @@ const PACIFIC_UNION_HEROES=Object.freeze({
   'Tem Binoka':Object.freeze({sprite:'pacific_union_tem_binoka.webp',width:244,height:410,centerX:415,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:193}),
   'Ataï':Object.freeze({sprite:'pacific_union_atai.webp',width:242,height:410,centerX:406,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:182}),
   'Seru Cakobau':Object.freeze({sprite:'pacific_union_seru_cakobau.webp',width:266,height:404,centerX:422,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:184}),
-  'Isokelekel':Object.freeze({sprite:'pacific_union_isokelekel.webp',width:261,height:410,centerX:407,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:192})
+  'Isokelekel':Object.freeze({sprite:'pacific_union_isokelekel.webp',width:261,height:410,centerX:407,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:192}),
+  'Hurao':Object.freeze({sprite:'pacific_union_hurao.webp',width:220,height:410,centerX:410,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:170}),
+  'Bilung Ngerdokou':Object.freeze({sprite:'pacific_union_bilung_ngerdokou.webp',width:221,height:404,centerX:406,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:153}),
+  'Dorothy Kabua':Object.freeze({sprite:'pacific_union_dorothy_kabua.webp',width:210,height:410,centerX:403,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:159}),
+  'Roi Mata':Object.freeze({sprite:'pacific_union_roi_mata.webp',width:232,height:404,centerX:404,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:159})
 });
 const PACIFIC_UNION_CAPTION='Before the assembled elders, thou raisest the sacred weapon in triumph. Two kingdoms shall henceforth stand as one.';
 const WRATH_ART=Object.freeze({throne:'pacific_wrath_throne.webp',storm:'pacific_wrath_storm.webp',emerges:'pacific_wrath_emerges.webp',reclaimed:'pacific_wrath_reclaimed.webp'});
