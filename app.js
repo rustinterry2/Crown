@@ -82,7 +82,11 @@ const PACIFIC_UNION_HEROES=Object.freeze({
   'Temoana':Object.freeze({sprite:'pacific_union_temoana.webp',width:219,height:410,centerX:424,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:172}),
   'Hotu Matua':Object.freeze({sprite:'pacific_union_hotu_matua.webp',width:174,height:410,centerX:423,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:165}),
   'Makea Takau Ariki':Object.freeze({sprite:'pacific_union_makea_takau_ariki.webp',width:179,height:406,centerX:414,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:151}),
-  'Queen Salamasina':Object.freeze({sprite:'pacific_union_salamasina.webp',width:157,height:404,centerX:419,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:129})
+  'Queen Salamasina':Object.freeze({sprite:'pacific_union_salamasina.webp',width:157,height:404,centerX:419,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:129}),
+  'Pomare II':Object.freeze({sprite:'pacific_union_pomare.webp',width:193,height:410,centerX:423,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:161}),
+  'George Tupou I':Object.freeze({sprite:'pacific_union_george_tupou.webp',width:182,height:404,centerX:424,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:143}),
+  'Kupe':Object.freeze({sprite:'pacific_union_kupe.webp',width:172,height:410,centerX:423,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:141}),
+  'Ingava':Object.freeze({sprite:'pacific_union_ingava.webp',width:193,height:410,centerX:417,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:150})
 });
 const PACIFIC_UNION_CAPTION='Before the assembled elders, thou raisest the sacred weapon in triumph. Two kingdoms shall henceforth stand as one.';
 const WRATH_ART=Object.freeze({throne:'pacific_wrath_throne.webp',storm:'pacific_wrath_storm.webp',emerges:'pacific_wrath_emerges.webp',reclaimed:'pacific_wrath_reclaimed.webp'});
