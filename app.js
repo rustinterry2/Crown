@@ -75,7 +75,7 @@ const LUAU_TITLE='The Great Luau',LUAU_ARRIVAL='pacific_luau_arrival.webp',LUAU_
 let luauReveal=null,noticeRankReveal=null,rankRevealSeen=0;
 const PACIFIC_CHALLENGE_TITLE='The Challenge of the Chief',PACIFIC_UNION_TITLE='A Kingdom United';
 const PACIFIC_CHALLENGE_ART=Object.freeze({messenger:'pacific_challenge_messenger.webp',cavern:'pacific_challenge_cavern.webp',weapon:'pacific_challenge_weapon.webp',retrieval:'pacific_challenge_retrieval.webp',union:'pacific_challenge_union.webp'});
-const PACIFIC_UNION_BACKGROUND='pacific_union_background.png';
+const PACIFIC_UNION_BACKGROUND='pacific_union_celebrating_background.png';
 const PACIFIC_UNION_HEROES=Object.freeze({
   'Koloka Naime':Object.freeze({sprite:'pacific_union_koloka.png',width:166,height:414,centerX:423,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:413,shadowWidth:120}),
   'Queen Liliuokalani':Object.freeze({sprite:'pacific_union_liliuokalani.png',width:233,height:404,centerX:430,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:430,shadowWidth:180})
