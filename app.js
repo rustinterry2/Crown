@@ -78,7 +78,11 @@ const PACIFIC_CHALLENGE_ART=Object.freeze({messenger:'pacific_challenge_messenge
 const PACIFIC_UNION_BACKGROUND='pacific_union_celebrating_background.png';
 const PACIFIC_UNION_HEROES=Object.freeze({
   'Koloka Naime':Object.freeze({sprite:'pacific_union_koloka.png',width:166,height:414,centerX:423,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:413,shadowWidth:120}),
-  'Queen Liliuokalani':Object.freeze({sprite:'pacific_union_liliuokalani.png',width:233,height:404,centerX:430,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:430,shadowWidth:180})
+  'Queen Liliuokalani':Object.freeze({sprite:'pacific_union_liliuokalani.png',width:233,height:404,centerX:430,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:430,shadowWidth:180}),
+  'Temoana':Object.freeze({sprite:'pacific_union_temoana.webp',width:219,height:410,centerX:424,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:172}),
+  'Hotu Matua':Object.freeze({sprite:'pacific_union_hotu_matua.webp',width:174,height:410,centerX:423,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:165}),
+  'Makea Takau Ariki':Object.freeze({sprite:'pacific_union_makea_takau_ariki.webp',width:179,height:406,centerX:414,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:151}),
+  'Queen Salamasina':Object.freeze({sprite:'pacific_union_salamasina.webp',width:157,height:404,centerX:419,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:129})
 });
 const PACIFIC_UNION_CAPTION='Before the assembled elders, thou raisest the sacred weapon in triumph. Two kingdoms shall henceforth stand as one.';
 const WRATH_ART=Object.freeze({throne:'pacific_wrath_throne.webp',storm:'pacific_wrath_storm.webp',emerges:'pacific_wrath_emerges.webp',reclaimed:'pacific_wrath_reclaimed.webp'});
