@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v142-pacific-union-ten-heroes';
+const CACHE=PREFIX+'v143-pacific-union-fourteen-heroes';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=warband-pulse-v1",
-  "app.js?v=pacific-union-celebration-v3",
+  "app.js?v=pacific-union-celebration-v4",
   "pacific-map.js?v=regenerate-v3",
   "campaign-identity.js?v=pacific-priority-terms-v1",
   "world-roster.js?v=six-realms-polish-v1",
@@ -41,6 +41,10 @@ const PATHS=[
   "assets/pacific_union_george_tupou.webp",
   "assets/pacific_union_kupe.webp",
   "assets/pacific_union_ingava.webp",
+  "assets/pacific_union_tem_binoka.webp",
+  "assets/pacific_union_atai.webp",
+  "assets/pacific_union_seru_cakobau.webp",
+  "assets/pacific_union_isokelekel.webp",
   "assets/pacific_wrath_throne.webp",
   "assets/pacific_wrath_storm.webp",
   "assets/pacific_wrath_emerges.webp",

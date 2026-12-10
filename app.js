@@ -86,7 +86,11 @@ const PACIFIC_UNION_HEROES=Object.freeze({
   'Pomare II':Object.freeze({sprite:'pacific_union_pomare.webp',width:193,height:410,centerX:423,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:161}),
   'George Tupou I':Object.freeze({sprite:'pacific_union_george_tupou.webp',width:182,height:404,centerX:424,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:143}),
   'Kupe':Object.freeze({sprite:'pacific_union_kupe.webp',width:172,height:410,centerX:423,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:141}),
-  'Ingava':Object.freeze({sprite:'pacific_union_ingava.webp',width:193,height:410,centerX:417,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:150})
+  'Ingava':Object.freeze({sprite:'pacific_union_ingava.webp',width:193,height:410,centerX:417,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:150}),
+  'Tem Binoka':Object.freeze({sprite:'pacific_union_tem_binoka.webp',width:244,height:410,centerX:415,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:193}),
+  'Ataï':Object.freeze({sprite:'pacific_union_atai.webp',width:242,height:410,centerX:406,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:182}),
+  'Seru Cakobau':Object.freeze({sprite:'pacific_union_seru_cakobau.webp',width:266,height:404,centerX:422,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:184}),
+  'Isokelekel':Object.freeze({sprite:'pacific_union_isokelekel.webp',width:261,height:410,centerX:407,feetY:440,offsetX:0,offsetY:0,scale:1,shadowX:426,shadowWidth:192})
 });
 const PACIFIC_UNION_CAPTION='Before the assembled elders, thou raisest the sacred weapon in triumph. Two kingdoms shall henceforth stand as one.';
 const WRATH_ART=Object.freeze({throne:'pacific_wrath_throne.webp',storm:'pacific_wrath_storm.webp',emerges:'pacific_wrath_emerges.webp',reclaimed:'pacific_wrath_reclaimed.webp'});
