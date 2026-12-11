@@ -107,7 +107,11 @@ const PACIFIC_ENDING_ART=Object.freeze({"fleet":"pacific_ending_fleet.webp","cou
 const PACIFIC_COUNCIL_BACKGROUND='pacific_council_background.webp';
 const PACIFIC_COUNCIL_HEROES=Object.freeze({
   'Koloka Naime':Object.freeze({sprite:'pacific_council_koloka.webp',x:510,width:198,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:135}),
-  'George Tupou I':Object.freeze({sprite:'pacific_council_george_tupou.webp',x:481,width:253,height:242,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:618,shadowWidth:172})
+  'George Tupou I':Object.freeze({sprite:'pacific_council_george_tupou.webp',x:481,width:253,height:242,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:618,shadowWidth:172}),
+  'Temoana':Object.freeze({sprite:'pacific_council_temoana.webp',x:516,width:174,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:140}),
+  'Queen Liliuokalani':Object.freeze({sprite:'pacific_council_liliuokalani.webp',x:545,width:144,height:242,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:140}),
+  'Hotu Matua':Object.freeze({sprite:'pacific_council_hotu_matua.webp',x:548,width:142,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:140}),
+  'Makea Takau Ariki':Object.freeze({sprite:'pacific_council_makea_takau_ariki.webp',x:548,width:133,height:232,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:140})
 });
 const PACIFIC_ENDING_CAPTIONS=Object.freeze({
   [PACIFIC_ENDING_ART.fleet]:'The last of thy rivals has fallen. From the distant shores of Hawaii to the lands of Aotearoa, the islands stand united beneath thy rule.',
