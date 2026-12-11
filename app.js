@@ -119,7 +119,11 @@ const PACIFIC_COUNCIL_HEROES=Object.freeze({
   'Tem Binoka':Object.freeze({sprite:'pacific_council_tem_binoka.webp',x:536,width:162,height:242,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:140}),
   'Ataï':Object.freeze({sprite:'pacific_council_atai.webp',x:528,width:179,height:238,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:145}),
   'Seru Cakobau':Object.freeze({sprite:'pacific_council_seru_cakobau.webp',x:521,width:192,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:155}),
-  'Isokelekel':Object.freeze({sprite:'pacific_council_isokelekel.webp',x:546,width:143,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:130})
+  'Isokelekel':Object.freeze({sprite:'pacific_council_isokelekel.webp',x:546,width:143,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:130}),
+  'Hurao':Object.freeze({sprite:'pacific_council_hurao.webp',x:501,width:179,height:240,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:145}),
+  'Bilung Ngerdokou':Object.freeze({sprite:'pacific_council_bilung_ngerdokou.webp',x:516,width:168,height:240,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:145}),
+  'Dorothy Kabua':Object.freeze({sprite:'pacific_council_dorothy_kabua.webp',x:545,width:143,height:240,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:125}),
+  'Roi Mata':Object.freeze({sprite:'pacific_council_roi_mata.webp',x:541,width:149,height:240,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:125})
 });
 const PACIFIC_ENDING_CAPTIONS=Object.freeze({
   [PACIFIC_ENDING_ART.fleet]:'The last of thy rivals has fallen. From the distant shores of Hawaii to the lands of Aotearoa, the islands stand united beneath thy rule.',
