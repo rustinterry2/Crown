@@ -111,7 +111,11 @@ const PACIFIC_COUNCIL_HEROES=Object.freeze({
   'Temoana':Object.freeze({sprite:'pacific_council_temoana.webp',x:516,width:174,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:140}),
   'Queen Liliuokalani':Object.freeze({sprite:'pacific_council_liliuokalani.webp',x:545,width:144,height:242,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:140}),
   'Hotu Matua':Object.freeze({sprite:'pacific_council_hotu_matua.webp',x:548,width:142,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:140}),
-  'Makea Takau Ariki':Object.freeze({sprite:'pacific_council_makea_takau_ariki.webp',x:548,width:133,height:232,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:140})
+  'Makea Takau Ariki':Object.freeze({sprite:'pacific_council_makea_takau_ariki.webp',x:548,width:133,height:232,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:140}),
+  'Queen Salamasina':Object.freeze({sprite:'pacific_council_salamasina.webp',x:529,width:158,height:241,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:115}),
+  'Pomare II':Object.freeze({sprite:'pacific_council_pomare.webp',x:523,width:188,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:155}),
+  'Kupe':Object.freeze({sprite:'pacific_council_kupe.webp',x:531,width:166,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:135}),
+  'Ingava':Object.freeze({sprite:'pacific_council_ingava.webp',x:526,width:169,height:242,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:145})
 });
 const PACIFIC_ENDING_CAPTIONS=Object.freeze({
   [PACIFIC_ENDING_ART.fleet]:'The last of thy rivals has fallen. From the distant shores of Hawaii to the lands of Aotearoa, the islands stand united beneath thy rule.',

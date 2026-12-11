@@ -1,11 +1,11 @@
 /* Crown offline application shell. Bump CACHE and resource URLs with each published game revision. */
 const PREFIX='crown-offline-';
-const CACHE=PREFIX+'v148-pacific-council-six-heroes';
+const CACHE=PREFIX+'v149-pacific-council-ten-heroes';
 const ROOT=self.registration.scope;
 const PATHS=[
   "index.html",
   "style.css?v=warband-pulse-v1",
-  "app.js?v=pacific-council-heroes-v2",
+  "app.js?v=pacific-council-heroes-v3",
   "pacific-map.js?v=regenerate-v3",
   "campaign-identity.js?v=pacific-priority-terms-v1",
   "world-roster.js?v=six-realms-polish-v1",
@@ -62,6 +62,10 @@ const PATHS=[
   "assets/pacific_council_liliuokalani.webp",
   "assets/pacific_council_hotu_matua.webp",
   "assets/pacific_council_makea_takau_ariki.webp",
+  "assets/pacific_council_salamasina.webp",
+  "assets/pacific_council_pomare.webp",
+  "assets/pacific_council_kupe.webp",
+  "assets/pacific_council_ingava.webp",
   "assets/pacific_ending_celebration.webp",
   "assets/pacific_ending_fallen.webp",
   "assets/pacific_ending_voyage.webp",
