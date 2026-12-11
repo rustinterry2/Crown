@@ -104,6 +104,11 @@ const WRATH_CAPTIONS=Object.freeze({
   [WRATH_ART.reclaimed]:'Thou hast mistaken my mercy for weakness. What thou hast gained through disobedience shall now be taken from thee!'
 });
 const PACIFIC_ENDING_ART=Object.freeze({"fleet":"pacific_ending_fleet.webp","council":"pacific_ending_council.webp","celebration":"pacific_ending_celebration.webp","fallen":"pacific_ending_fallen.webp","voyage":"pacific_ending_voyage.webp","throne":"pacific_ending_throne.webp"});
+const PACIFIC_COUNCIL_BACKGROUND='pacific_council_background.webp';
+const PACIFIC_COUNCIL_HEROES=Object.freeze({
+  'Koloka Naime':Object.freeze({sprite:'pacific_council_koloka.webp',x:510,width:198,height:244,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:617,shadowWidth:135}),
+  'George Tupou I':Object.freeze({sprite:'pacific_council_george_tupou.webp',x:481,width:253,height:242,feetY:306,scale:1,offsetX:0,offsetY:0,shadowX:618,shadowWidth:172})
+});
 const PACIFIC_ENDING_CAPTIONS=Object.freeze({
   [PACIFIC_ENDING_ART.fleet]:'The last of thy rivals has fallen. From the distant shores of Hawaii to the lands of Aotearoa, the islands stand united beneath thy rule.',
   [PACIFIC_ENDING_ART.council]:'From across the great ocean, chiefs and elders gather to pledge their allegiance. Never before have so many islands stood beneath a single ruler.',
@@ -398,6 +403,7 @@ async function loadAssets(){let all=['board.png','font_atlas.png','hitmask.png',
   await Promise.all([...WORLD_ASSETS,...ENGLAND_ASSETS,...USA_ASSETS,...PACIFIC_ASSETS].map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
   // Optional hero art: an unavailable pilot asset must not block startup or other campaigns.
   await Promise.all([PACIFIC_UNION_BACKGROUND,...Object.values(PACIFIC_UNION_HEROES).map(h=>h.sprite)].map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
+  await Promise.all([PACIFIC_COUNCIL_BACKGROUND,...Object.values(PACIFIC_COUNCIL_HEROES).map(h=>h.sprite)].map(async f=>{try{img[f]=await loadImage(f);}catch(_){}}));
   fontMetrics=await (await fetch(A+'font_metrics.json')).json();atlas=img['font_atlas.png'];hit=img['hitmask.png'];paint=img['paint_alpha.png'];
   const temp=document.createElement('canvas');temp.width=W;temp.height=H;let ctx=temp.getContext('2d',{willReadFrequently:true});ctx.drawImage(img['board.png'],0,0);baseData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(hit,0,0);hitData=ctx.getImageData(0,0,W,H);ctx.clearRect(0,0,W,H);ctx.drawImage(paint,0,0);paintData=ctx.getImageData(0,0,W,H);englandSelectionMask=buildEnglandSelectionMask(hitData.data);buildHomeCastleSprites();}
 const glyphCache=new Map();function glyph(style,ch,ink){let source=style==='report'?'small':style,metric=fontMetrics[source];
@@ -1141,10 +1147,27 @@ function drawPacificUnionHero(ctx,hero,images,y){
   ctx.imageSmoothingEnabled=true;
   ctx.drawImage(images[hero.sprite],x,y+feet-h,w,h);
 }
+function getPacificCouncilHero(file,human,images){
+  if(file!==PACIFIC_ENDING_ART.council||!Object.hasOwn(PACIFIC_COUNCIL_HEROES,human))return null;
+  const hero=PACIFIC_COUNCIL_HEROES[human];
+  return images[PACIFIC_COUNCIL_BACKGROUND]&&images[hero.sprite]?hero:null;
+}
+function drawPacificCouncilHero(ctx,hero,images,y){
+  ctx.drawImage(images[PACIFIC_COUNCIL_BACKGROUND],0,y,852,480);
+  const w=hero.width*hero.scale,h=hero.height*hero.scale;
+  const x=hero.x+hero.offsetX,feet=hero.feetY+hero.offsetY;
+  ctx.save();
+  ctx.translate(hero.shadowX+hero.offsetX,y+feet-1);
+  ctx.scale(hero.shadowWidth/2,5);
+  const shade=ctx.createRadialGradient(0,0,0,0,0,1);
+  shade.addColorStop(0,'rgba(35,17,8,0.45)');shade.addColorStop(1,'rgba(35,17,8,0)');
+  ctx.fillStyle=shade;ctx.fillRect(-1,-1,2,2);ctx.restore();
+  ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(images[hero.sprite],x,y+feet-h,w,h);ctx.restore();
+}
 function drawPacificChallengeScene(file){
   c.fillStyle='#000';c.fillRect(0,0,W,H);
-  const hero=getPacificUnionHero(file,state?.human,img),im=img[file],w=W,h=hero?480:w*im.height/im.width,y=Math.round((H-h-240)/2);
-  c.save();c.imageSmoothingEnabled=false;if(hero)drawPacificUnionHero(c,hero,img,y);else c.drawImage(im,0,y,w,h);c.restore();
+  const hero=getPacificUnionHero(file,state?.human,img),councilHero=getPacificCouncilHero(file,state?.human,img),im=img[file],w=W,h=hero||councilHero?480:w*im.height/im.width,y=Math.round((H-h-240)/2);
+  c.save();c.imageSmoothingEnabled=false;if(hero)drawPacificUnionHero(c,hero,img,y);else if(councilHero)drawPacificCouncilHero(c,councilHero,img,y);else c.drawImage(im,0,y,w,h);c.restore();
   boundedLines([hero?PACIFIC_UNION_CAPTION:PACIFIC_CHALLENGE_CAPTIONS[file]||WRATH_CAPTIONS[file]||pacificEndingCaption(file)],W/2,y+h+40,y+h+250,750,'body',7,'#bdbdbd');
   button('scene_continue','Continue',[165,H-86,687,H-14],'body',false,true);
 }
